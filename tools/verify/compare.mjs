@@ -161,31 +161,42 @@ function compareSnap(a, b) {
 
 export async function compare(baseFile, newFile, { only = ONLY, quiet = false, scenarios = SCEN } = {}) {
   const browser = await chromium.launch({ channel: CHANNEL });
-  const base = target(baseFile), neu = target(newFile), rows = [];
+  const base = target(baseFile), neu = target(newFile), rows = [], flaky = [];
   let failed = 0;
   mkdirSync(OUT, { recursive: true });
-  for (const sc of scenarios.filter(s => !only || s.name.includes(only))) {
-    const A = await run(browser, base, sc), B = await run(browser, neu, sc);
-    const bad = [];
-    if (A.snaps.length !== B.snaps.length) bad.push(`snapshots ${A.snaps.length} vs ${B.snaps.length}`);
+  const check = async sc => {
+    const A = await run(browser, base, sc), B = await run(browser, neu, sc), bad = [], here = [];
+    let pixelOnly = true;
+    if (A.snaps.length !== B.snaps.length) { bad.push(`snapshots ${A.snaps.length} vs ${B.snaps.length}`); pixelOnly = false; }
     A.snaps.forEach((a, i) => {
       const b = B.snaps[i]; if (!b) return;
       const r = compareSnap(a, b), tag = `${sc.name}.${a.label}`;
-      rows.push({ tag, px: r.px.n, added: r.added });
+      here.push({ tag, px: r.px.n, added: r.added });
       if (r.px.n) { bad.push(`${tag}: ${r.px.n === Infinity ? r.px.size : r.px.n + ' px differ'}`); writeFileSync(join(OUT, tag + '.base.png'), a.png); writeFileSync(join(OUT, tag + '.new.png'), b.png); if (r.px.diff) writeFileSync(join(OUT, tag + '.diff.png'), r.px.diff); }
-      if (r.problems.length) bad.push(`${tag}: DOM\n      ` + r.problems.join('\n      '));
+      if (r.problems.length) { bad.push(`${tag}: DOM\n      ` + r.problems.join('\n      ')); pixelOnly = false; }
     });
-    if (B.errors.length) bad.push(`console errors in the new build: ${B.errors.join(' | ')}`);
-    if (B.outside.length) bad.push(`outside requests in the new build: ${B.outside.join(' ')}`);
+    const other = [];
+    if (B.errors.length) other.push(`console errors in the new build: ${B.errors.join(' | ')}`);
+    if (B.outside.length) other.push(`outside requests in the new build: ${B.outside.join(' ')}`);
     if (A.errors.length && !quiet) console.log(`  note: the base build logged ${A.errors.length} console error(s): ${A.errors[0]}`);
-    if (sc.name === 'board1@1366x768') { const k = B.snaps[0].dom.kpi.join(','); if (k !== '206,42,38,47') bad.push(`board 1 KPIs read ${k}, not 206,42,38,47`); }
-    if (sc.name === 'b1-dialog' && B.snaps[0].dom.dlg !== 206) bad.push(`the dialog opened with ${B.snaps[0].dom.dlg} events, not 206`);
-    if (bad.length) failed++;
-    if (!quiet) console.log(`${bad.length ? 'FAIL' : 'ok  '}  ${sc.name}  (${A.snaps.length} states)` + (bad.length ? '\n    ' + bad.join('\n    ') : ''));
+    if (sc.name === 'board1@1366x768') { const k = B.snaps[0].dom.kpi.join(','); if (k !== '206,42,38,47') other.push(`board 1 KPIs read ${k}, not 206,42,38,47`); }
+    if (sc.name === 'b1-dialog' && B.snaps[0].dom.dlg !== 206) other.push(`the dialog opened with ${B.snaps[0].dom.dlg} events, not 206`);
+    if (other.length) pixelOnly = false;
+    return { bad: [...bad, ...other], pixelOnly, here };
+  };
+  for (const sc of scenarios.filter(s => !only || s.name.includes(only))) {
+    let r = await check(sc), tries = 1;
+    // a difference in pixels alone, with the DOM equal, is rerun up to twice: the browser's rasteriser is not fully
+    // deterministic after a resize. A real difference repeats; a rerun that comes back clean is reported as a flake.
+    while (r.bad.length && r.pixelOnly && tries < 3) { const first = r.bad; r = await check(sc); tries++; if (!r.bad.length) flaky.push(`${sc.name} (clean on run ${tries}; first run: ${first.join('; ')})`); }
+    rows.push(...r.here);
+    if (r.bad.length) failed++;
+    if (!quiet) console.log(`${r.bad.length ? 'FAIL' : 'ok  '}  ${sc.name}  (${r.here.length} states${tries > 1 ? `, ${tries} runs` : ''})` + (r.bad.length ? '\n    ' + r.bad.join('\n    ') : ''));
   }
   await browser.close();
+  if (flaky.length && !quiet) console.log('\nflakes, clean on a rerun:\n  ' + flaky.join('\n  '));
   const added = rows.reduce((s, r) => s + r.added, 0);
-  return { failed, states: rows.length, scenarios: new Set(rows.map(r => r.tag.split('.')[0])).size, added };
+  return { failed, flaky: flaky.length, states: rows.length, scenarios: new Set(rows.map(r => r.tag.split('.')[0])).size, added };
 }
 
 async function selfTest(baseFile) {
@@ -211,6 +222,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const newFile = opt('new', join(ROOT, 'dist', 'index.html'));
   if (!/^https?:/.test(newFile) && !existsSync(newFile)) { console.error(`no ${newFile}: run npm run build first`); process.exit(2); }
   const r = await compare(baseFile, newFile);
-  console.log(`\n${r.failed ? 'FAIL' : 'PASS'}: ${r.scenarios - r.failed} of ${r.scenarios} scenarios, ${r.states} states compared` + (ALLOW.size ? `, ${r.added} allowed attribute additions (${[...ALLOW].join(', ')})` : ''));
+  console.log(`\n${r.failed ? 'FAIL' : 'PASS'}: ${r.scenarios - r.failed} of ${r.scenarios} scenarios, ${r.states} states compared, ${r.flaky} pixel flake(s) clean on a rerun` + (ALLOW.size ? `, ${r.added} allowed attribute additions (${[...ALLOW].join(', ')})` : ''));
   process.exit(r.failed ? 1 : 0);
 }

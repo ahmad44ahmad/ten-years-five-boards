@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, extname, join, posix, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
+import { charset } from './charset.mjs';
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = join(ROOT, 'src');
@@ -57,7 +58,18 @@ async function scripts(html, minify) {
   return html;
 }
 
+// The fonts are subsets: refuse a character the original face draws and the subset lost (re-run tools/fonts/subset.py)
+function fontCoverage() {
+  const cov = JSON.parse(read('fonts/coverage.json')), used = charset();
+  for (const [file, f] of Object.entries(cov.fonts)) {
+    const orig = new Set(f.original), sub = new Set(f.subset);
+    const lost = used.filter(c => orig.has(c) && !sub.has(c));
+    if (lost.length) fail(`${file} lacks ${lost.map(c => String.fromCodePoint(c) + ' U+' + c.toString(16).toUpperCase()).join(', ')}, which the page uses: run\n  uv run --no-project --with fonttools==4.69.1 --with brotli==1.2.1 python tools/fonts/subset.py`);
+  }
+}
+
 export async function build({ minify = true, out = join(ROOT, 'dist', 'index.html') } = {}) {
+  fontCoverage();
   let html = read('index.html');
   html = await styles(html, minify);
   html = includes(html);
