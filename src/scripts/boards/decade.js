@@ -4,7 +4,7 @@ import { st, F, outY, tog } from '../core/state.js';
 import { $, el, R, S, T, box, pt, arc } from '../core/dom.js';
 import { C } from '../core/palette.js';
 import { sum, pc, cnt, pts, cntPts } from '../core/format.js';
-import { hov, act, tipHtml } from '../tooltip.js';
+import { hov, act, keys, tipHtml } from '../tooltip.js';
 import { open } from '../evidence.js';
 import { MO, LEAD } from '../../data/copy.js';
 
@@ -23,6 +23,7 @@ function clock() {
       const c = tot[m].filter(e => e.y === y), gone = m === 11 && y === 2026, [col, op] = gone ? [C.navy, 1] : ramp(c.length), p = S(g, 'path', { d: arc(cx, cy, r0 + i * dr + .8, r0 + (i + 1) * dr - .8, a0, a1), fill: col, ...(gone ? { stroke: C.b60, 'stroke-dasharray': '3 3' } : {}), 'fill-opacity': outY(y) ? .25 : op });
       hov(p, gone ? tipHtml('ديسمبر 2026', 'خارج مدة السجل') : tipHtml(`${name} ${y}`, cntPts(c.length, sum(c, 'm'))));
       p.classList.add('hit'); p.addEventListener('click', () => c.length && open(name + ' ' + y, c));
+      if (c.length) keys(p, `${name} ${y}، ${cntPts(c.length, sum(c, 'm'))}`, () => open(name + ' ' + y, c));
       const k = sum(c, 'm'); for (let j = 0; j < k; j++) { const [x, yy] = pt(cx, cy, r0 + (i + .5) * dr, am + (j - (k - 1) / 2) * 9 / (r0 + i * dr)); S(g, 'circle', { cx: x, cy: yy, r: Math.max(2.4, dr * .23), fill: C.or, stroke: C.navy, 'stroke-width': 1, 'pointer-events': 'none' }); }
     });
     // the month's total as a bar outside the rings, its turning points in orange

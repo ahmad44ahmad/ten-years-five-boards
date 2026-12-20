@@ -4,7 +4,7 @@ import { st, F } from '../core/state.js';
 import { $, el, R, S, T, box } from '../core/dom.js';
 import { C } from '../core/palette.js';
 import { sum, pc, cnt, pts } from '../core/format.js';
-import { hov, act, tipHtml } from '../tooltip.js';
+import { hov, act, keys, tipHtml } from '../tooltip.js';
 import { open } from '../evidence.js';
 import { LENS } from '../../data/copy.js';
 
@@ -22,8 +22,8 @@ export function flow() {
   [1, 0].forEach(m => ks.forEach(k => ts.forEach(t => { const v = A[k].v.filter(e => e.t === t && e.m === m); if (v.length) (A[k].q ||= {})[m + t] = v; })));
   [1, 0].forEach(m => { ks.forEach(k => ts.forEach(t => { const v = A[k].q[m + t]; if (v) { v.y0 = A[k].o; A[k].o += v.length * u; } })); });
   [1, 0].forEach(m => ts.forEach(t => ks.forEach(k => { const v = A[k].q[m + t]; if (v) { v.y1 = M[t].in; M[t].in += v.length * u; } })));
-  [0, 1].forEach(m => ks.forEach(k => ts.forEach(t => { const v = A[k].q[m + t]; if (!v) return; const p = rib(xa, v.y0, xb + nw, v.y1, v.length, m, v, [k, t]); hov(p, tipHtml(`${L.o[k]} ← ${D.names[t]}`, m ? pts(v.length) : cnt(v.length) + ' بلا نقطة فارقة'), () => focus(q => q === p || (q._t[1] === t && q._t[0] === 'o' + m)), blur); p.classList.add('hit'); p.addEventListener('click', () => open(L.o[k] + '، ' + D.names[t], v)); })));
-  [1, 0].forEach(m => ts.forEach(t => { const v = M[t].v.filter(e => e.m === m); if (!v.length) return; const p = rib(xb, M[t].o, xc + nw, O[m].in, v.length, m, v, ['o' + m, t]); M[t].o += v.length * u; O[m].in += v.length * u; hov(p, tipHtml(D.names[t], m ? pts(v.length) : cnt(v.length) + ' بلا نقطة فارقة'), () => focus(q => q._t[1] === t), blur); p.classList.add('hit'); p.addEventListener('click', () => open(D.names[t], v)); }));
+  [0, 1].forEach(m => ks.forEach(k => ts.forEach(t => { const v = A[k].q[m + t]; if (!v) return; const p = rib(xa, v.y0, xb + nw, v.y1, v.length, m, v, [k, t]); hov(p, tipHtml(`${L.o[k]} ← ${D.names[t]}`, m ? pts(v.length) : cnt(v.length) + ' بلا نقطة فارقة'), () => focus(q => q === p || (q._t[1] === t && q._t[0] === 'o' + m)), blur); p.classList.add('hit'); p.addEventListener('click', () => open(L.o[k] + '، ' + D.names[t], v)); keys(p, `${L.o[k]} ← ${D.names[t]}، ${m ? pts(v.length) : cnt(v.length) + ' بلا نقطة فارقة'}`, () => open(L.o[k] + '، ' + D.names[t], v)); })));
+  [1, 0].forEach(m => ts.forEach(t => { const v = M[t].v.filter(e => e.m === m); if (!v.length) return; const p = rib(xb, M[t].o, xc + nw, O[m].in, v.length, m, v, ['o' + m, t]); M[t].o += v.length * u; O[m].in += v.length * u; hov(p, tipHtml(D.names[t], m ? pts(v.length) : cnt(v.length) + ' بلا نقطة فارقة'), () => focus(q => q._t[1] === t), blur); p.classList.add('hit'); p.addEventListener('click', () => open(D.names[t], v)); keys(p, `${D.names[t]}، ${m ? pts(v.length) : cnt(v.length) + ' بلا نقطة فارقة'}`, () => open(D.names[t], v)); }));
   const node = (x, n, c, label, q) => { const r = S(s, 'rect', { x, y: n.y, width: nw, height: Math.max(2, n.v.length * u), rx: 3, fill: c }); act(r, label + ' ' + cnt(n.v.length), () => open(label, n.v)); hov(r, tipHtml(label, `${cnt(n.v.length)}، منها ${pts(sum(n.v, 'm'))}`), () => focus(q), blur); };
   const two = (x, n, label, sub, at, halo) => { const y = n.y + n.v.length * u / 2; T(s, x, y - .62 * f, label, { s: f, w: 600, at, halo }); T(s, x, y + .62 * f, sub, { at, halo, c: 'var(--mut)' }); };
   const on = L.n; T(s, xa, .7 * f, on, { at: 'right', w: 600, c: 'var(--mut)' }); T(s, xb + nw, .7 * f, 'الموضوع', { at: 'left', w: 600, c: 'var(--mut)' }); T(s, xc + nw, .7 * f, 'النتيجة', { at: 'left', w: 600, c: 'var(--mut)' });

@@ -4,7 +4,7 @@ import { st } from '../core/state.js';
 import { $, el, R, S, T, box } from '../core/dom.js';
 import { C } from '../core/palette.js';
 import { sum, ltr, pc, form, cntPts } from '../core/format.js';
-import { hov, act, tipHtml } from '../tooltip.js';
+import { hov, act, keys, tipHtml } from '../tooltip.js';
 import { open } from '../evidence.js';
 
 /* the tracked programmes, each with its events by year; oldest cohort first, then the longest-lived */
@@ -34,6 +34,6 @@ export function cohort() {
   [0, .5, 1].forEach(v => { S(s, 'line', { x1: X(0), x2: X(7), y1: Y(v), y2: Y(v), stroke: C.b20 }); T(s, w - 2.7 * f, Y(v), 100 * v + '%', { at: 'right', c: 'var(--mut)' }); });
   const q = YS.slice(0, 8).map((_, k) => { const e = TH.filter(t => t.a <= 2019); return { k, n: e.length, v: e.filter(t => t.z - t.a >= k).length }; }), p = q.map(d => `${X(d.k)} ${Y(d.v / d.n)}`);
   S(s, 'path', { d: `M${X(0)} ${Y(0)}L${p.join('L')}L${X(7)} ${Y(0)}Z`, fill: C.t20, 'fill-opacity': .6 }); S(s, 'path', { d: 'M' + p.join('L'), fill: 'none', stroke: C.navy, 'stroke-width': 2.5, 'stroke-linejoin': 'round' });
-  q.forEach(d => { const big = [5, 7].includes(d.k), c = S(s, 'circle', { cx: X(d.k), cy: Y(d.v / d.n), r: big ? 6 : 4.5, fill: big ? C.teal : C.navy, stroke: C.white, 'stroke-width': 2 }); const hit = S(s, 'rect', { x: X(d.k) - W / 14, y: Y(1), width: W / 7, height: H, fill: 'transparent' }); hov(hit, tipHtml(`${pc(d.v, d.n)} بعد ${d.k ? form(d.k, 'سنة', 'سنتين', 'سنوات', 'سنة', 'سنة') : 'البداية'}`, `${d.v} من ${d.n} ظهرت في هذا العمر أو بعده`)); if (big) T(s, X(d.k), Y(d.v / d.n) + (d.k === 7 ? 1.3 : -1.15) * f, `${d.v} من ${d.n}`, { w: 800, s: 1.05 * f, halo: C.white }); T(s, X(d.k), Y(0) + f, d.k ? '+' + d.k : '0', { c: 'var(--mut)' }); });
+  q.forEach(d => { const big = [5, 7].includes(d.k), c = S(s, 'circle', { cx: X(d.k), cy: Y(d.v / d.n), r: big ? 6 : 4.5, fill: big ? C.teal : C.navy, stroke: C.white, 'stroke-width': 2 }); const hit = S(s, 'rect', { x: X(d.k) - W / 14, y: Y(1), width: W / 7, height: H, fill: 'transparent' }); const tl = `${pc(d.v, d.n)} بعد ${d.k ? form(d.k, 'سنة', 'سنتين', 'سنوات', 'سنة', 'سنة') : 'البداية'}`, tb = `${d.v} من ${d.n} ظهرت في هذا العمر أو بعده`; hov(hit, tipHtml(tl, tb)); keys(hit, tl + '، ' + tb); if (big) T(s, X(d.k), Y(d.v / d.n) + (d.k === 7 ? 1.3 : -1.15) * f, `${d.v} من ${d.n}`, { w: 800, s: 1.05 * f, halo: C.white }); T(s, X(d.k), Y(0) + f, d.k ? '+' + d.k : '0', { c: 'var(--mut)' }); });
   T(s, X(3.5), h - .6 * f, 'سنوات منذ أول ظهور', { c: 'var(--mut)' });
 }

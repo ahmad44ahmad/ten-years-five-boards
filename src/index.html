@@ -35,21 +35,21 @@
 </div>
 <main class="stage">
  <section class="board" id="b0">
-  <div class="card"><h2>ساعة السنة: كل حلقة سنة، وكل قطاع شهر</h2><p class="note">الحلقة الداخلية 2016 والخارجية 2026. الأعمدة حول الساعة مجموع الشهر، والبرتقالي نقاط فارقة. ديسمبر 2026 خارج مدة السجل.</p><div class="draw"><svg id="clock"></svg></div></div>
+  <div class="card"><h2>ساعة السنة: كل حلقة سنة، وكل قطاع شهر</h2><p class="note">الحلقة الداخلية 2016 والخارجية 2026. الأعمدة حول الساعة مجموع الشهر، والبرتقالي نقاط فارقة. ديسمبر 2026 خارج مدة السجل.</p><div class="draw"><svg id="clock" role="group" aria-label="ساعة السنة: كل حلقة سنة، وكل قطاع شهر"></svg></div></div>
   <div class="rt">
    <div class="card"><div class="hh"><h2>حرارة الموضوعات: أين تركّز العمل ومتى</h2><ul class="key"><li><i style="--k:rgba(38,151,152,.5)"></i>حدث واحد</li><li><i style="--k:var(--teal)"></i>حدثان</li><li><i style="--k:var(--t40)"></i>3 أو 4</li><li><i style="--k:#FFF"></i>5 فأكثر</li><li><i class="d" style="--k:var(--or)"></i>فيها نقطة فارقة</li></ul></div><div class="hm" id="heat"></div></div>
    <div class="low">
-    <div class="card"><div class="hh"><h2>من يتصدر الحدث</h2><p class="note">عدد الأحداث، ومنها النقاط الفارقة</p></div><div class="dn"><svg id="donut"></svg><ul id="dleg"></ul></div></div>
+    <div class="card"><div class="hh"><h2>من يتصدر الحدث</h2><p class="note">عدد الأحداث، ومنها النقاط الفارقة</p></div><div class="dn"><svg id="donut" role="group" aria-label="من يتصدر الحدث"></svg><ul id="dleg"></ul></div></div>
     <div class="card"><h2>ما تقوله الأرقام المعروضة</h2><ul class="ins" id="ins"></ul></div>
    </div>
   </div>
  </section>
  <section class="board" id="b1">
-  <div class="draw"><svg id="flow" class="flow"></svg></div>
+  <div class="draw"><svg id="flow" class="flow" role="group" aria-label="مسار التحول"></svg></div>
   <div class="card"><h2 id="rt"></h2><p class="note">الخط المتقطع متوسط الأحداث المعروضة.</p><div class="rate" id="rate"></div></div>
  </section>
  <section class="board" id="b2">
-  <div class="draw"><svg id="map"></svg></div>
+  <div class="draw"><svg id="map" role="group" aria-label="خارطة المحافظات"></svg></div>
   <div class="side">
    <div class="card"><h2>متى ظهر اسم كل مكان</h2><div class="pm" id="pm"></div></div>
    <div class="card"><h2 id="wh"></h2><div class="wf" id="wf"></div><p class="note">غياب الاسم لا يعني غياب الخدمة: بلغت قافلة نماء الباحة محطتها الثامنة، ولم يذكر سجل القطاع باسم المحافظة إلا محطتين: المندق والحجرة. ولم يُحسب ذكر «الباحة» وحدها لأنه قد يعني المنطقة.</p></div>
@@ -59,11 +59,11 @@
   <div class="card"><ul class="key"><li><i style="--k:var(--navy)"></i>عدد أحداث البرنامج في السنة</li><li><i style="--k:var(--or)"></i>سنة فيها نقطة فارقة</li></ul><div class="ln" id="ln"></div></div>
   <div class="side">
    <div class="card"><h2>مصفوفة الأفواج: كم برنامجاً ظهر في كل سنة من عمر الفوج</h2><p class="note">كلما غمق اللون زادت حصة ما ظهر من الفوج، والرمادي سنة بلا ظهور.</p><div class="co2" id="co"></div></div>
-   <div class="card"><h2>كم برنامجاً ظل يظهر مع تقدم العمر: 13 برنامجاً بدأت حتى 2019</h2><div class="draw"><svg id="surv"></svg></div></div>
+   <div class="card"><h2>كم برنامجاً ظل يظهر مع تقدم العمر: 13 برنامجاً بدأت حتى 2019</h2><div class="draw"><svg id="surv" role="group" aria-label="كم برنامجاً ظل يظهر مع تقدم العمر"></svg></div></div>
   </div>
  </section>
  <section class="board" id="b4">
-  <div class="card big"><ul class="key"><li><i class="d" style="--k:var(--navy3);box-shadow:0 0 0 1px var(--b40)"></i>منشورات مفحوصة</li><li><i class="d" style="--k:var(--t40)"></i>أحداث موثقة</li><li><i class="d" style="--k:var(--or)"></i>أحداث تتقاطع مع الوزارة</li><li>مساحات الدوائر بمقياس واحد</li></ul><div class="draw"><svg id="lens"></svg></div></div>
+  <div class="card big"><ul class="key"><li><i class="d" style="--k:var(--navy3);box-shadow:0 0 0 1px var(--b40)"></i>منشورات مفحوصة</li><li><i class="d" style="--k:var(--t40)"></i>أحداث موثقة</li><li><i class="d" style="--k:var(--or)"></i>أحداث تتقاطع مع الوزارة</li><li>مساحات الدوائر بمقياس واحد</li></ul><div class="draw"><svg id="lens" role="group" aria-label="عدسة الإمارة"></svg></div></div>
   <div class="card yc" id="yc"></div>
   <div class="st" id="st"></div>
  </section>

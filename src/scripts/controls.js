@@ -52,7 +52,8 @@ function play() {
 
 export function initControls() {
   hooks.render = render;
-  $('nav').append(...B.map((b, i) => { const n = el('button', '', b.n); n.onclick = () => go(i); return n; }));
+  $('nav').append(...B.map((b, i) => { const n = el('button', '', b.n); n.setAttribute('aria-controls', 'b' + i); n.onclick = () => go(i); return n; }));
+  $$('.board').forEach((s, i) => s.setAttribute('aria-label', B[i].n));
   const seg = (q, items, f) => $(q).append(...items.map(([v, l]) => { const b = el('button', '', l); b.dataset.v = v; b.onclick = () => f(v); return b; }));
   seg('.lens', Object.entries(LENS).map(([k, v]) => [k, v.n]), v => { st.lens = v; render(); });
   seg('.age', AGES, v => { st.age = v === '1'; render(); });
