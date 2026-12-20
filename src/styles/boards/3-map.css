@@ -1,0 +1,16 @@
+/* 3 */
+body[data-b="2"] #b2{display:grid;grid-template-columns:minmax(0,57fr) minmax(0,43fr)}
+#b2 .side{display:grid;grid-template-rows:minmax(0,1fr) auto;gap:1.2rem;min-height:0}
+.pm{flex:1;display:grid;grid-template-columns:7.5rem repeat(11,minmax(0,1fr)) 2.6rem;grid-auto-rows:minmax(0,1fr);gap:2px;min-height:0;margin-block-start:.4rem}
+.pm>*{display:grid;place-items:center;line-height:1}
+.pm .lb{justify-items:start;width:100%}
+.pm .lb:hover{text-decoration:underline}
+.pm .yl{font-size:var(--s);color:var(--fg2)}
+.pm .c{background:var(--soft);border-radius:3px;width:100%}
+.pm .c.f{background:var(--navy);color:#FFF;font-weight:600;font-size:var(--s)}
+.pm .c.f.m{background:var(--or);color:var(--navy)}
+.wf{display:flex;flex-wrap:wrap;gap:3px;margin-block:.6rem .5rem}
+.wf i{width:.62rem;height:.62rem;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--b40)}
+.wf i.f{background:var(--navy);box-shadow:none}
+.pop{animation:pop .5s}
+@keyframes pop{from{opacity:0}}

@@ -1,0 +1,12 @@
+/* 2 */
+body[data-b="1"] #b1{display:grid;grid-template-columns:minmax(0,74fr) minmax(0,26fr)}
+#b1 .draw{height:100%}
+.flow path{transition:opacity .2s}
+.flow.on path:not(.hi){opacity:.07}
+.rate{display:grid;flex:1;align-content:space-evenly;gap:.4rem}
+.rate button{display:block;width:100%}
+.rate .n{display:flex;justify-content:space-between;gap:.6rem}
+.rate .n b{font-weight:800;font-size:1.35rem;line-height:1.2}
+.bar{height:.8rem;background:var(--b20);border-radius:3px;position:relative;margin-block:.2rem}
+.bar i{position:absolute;inset-block:0;inset-inline-start:0;background:var(--or);border-radius:3px}
+.bar u{position:absolute;inset-block:-.3rem;width:0;border-inline-start:2px dashed var(--navy)}

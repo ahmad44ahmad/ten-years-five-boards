@@ -1,0 +1,14 @@
+/* fit-stage */
+(function(){
+ var W=1560,H=900,Q='screen and (max-width:559px), screen and (orientation:portrait)';
+ function fit(){
+  var r=document.documentElement,b=document.body;if(!b)return;
+  if(matchMedia(Q).matches||!innerWidth||!innerHeight){r.classList.remove('fit');b.style.transform='';window.__K=1;return}
+  r.classList.add('fit');
+  var k=Math.min(innerWidth/W,innerHeight/H),x=(innerWidth-W*k)/2,y=(innerHeight-H*k)/2;
+  b.style.transform='translate('+x+'px,'+y+'px) scale('+k+')';window.__K=k;
+ }
+ fit();
+ var t=document.getElementById('tip');if(t)document.documentElement.appendChild(t);
+ addEventListener('resize',fit);
+})();

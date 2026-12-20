@@ -1,0 +1,17 @@
+/* 5 */
+body[data-b="4"] #b4{display:grid;grid-template-columns:minmax(0,1fr) 19rem;grid-template-rows:minmax(0,1fr) auto}
+#b4 .big{background:var(--navy);color:#FFF;--ink:#FFF;--mut:var(--b20)}
+.yc{gap:.5rem}
+.yc .yy{font-size:2.6rem;font-weight:800;line-height:1.1}
+.yc dl{margin:0;display:grid;gap:.45rem}
+.yc dl div{display:flex;justify-content:space-between;align-items:baseline;gap:.6rem;border-block-start:1px solid var(--b20);padding-block-start:.4rem}
+.yc dd{margin:0;font-weight:800;font-size:1.35rem;line-height:1.2}
+.st{grid-column:1/-1;display:grid;grid-template-columns:1.25fr 1.35fr .9fr 1.15fr;gap:2rem;border-block-start:2px solid var(--navy);padding-block:.7rem .2rem}
+.us{display:flex;gap:1.1rem;margin-block-start:.4rem}
+.us>div{flex:var(--f)}
+.us .dots{display:flex;flex-wrap:wrap;gap:3px;margin-block-start:.3rem}
+.us .dots i{width:.55rem;height:.55rem;border-radius:2px;background:var(--teal)}
+.us b,.of b{font-weight:800;font-size:1.35rem;line-height:1.2}
+.us span{font-size:var(--s);color:var(--mut)}
+.of li{display:flex;gap:.5rem;align-items:baseline;font-size:var(--s);line-height:1.5}
+.of li b{min-width:3.6rem}

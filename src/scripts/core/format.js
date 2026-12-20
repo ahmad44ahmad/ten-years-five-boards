@@ -1,0 +1,8 @@
+/* number and Arabic plural formatting */
+export const sum = (a, k) => a.reduce((s, e) => s + e[k], 0);
+export const ltr = s => '<span dir="ltr">' + s + '</span>';
+export const pc = (a, b) => ltr((b ? Math.round(100 * a / b) : 0) + '%');
+export const nf = n => n.toLocaleString('en-US');
+export const form = (n, one, two, few, acc, gen) => { const r = n % 100; return n === 0 ? 'لا ' + few : n === 1 ? one : n === 2 ? two : r >= 3 && r <= 10 ? n + ' ' + few : r >= 11 ? n + ' ' + acc : n + ' ' + gen; };
+export const cnt = n => form(n, 'حدث واحد', 'حدثان', 'أحداث', 'حدثاً', 'حدث');
+export const pts = n => form(n, 'نقطة فارقة واحدة', 'نقطتان فارقتان', 'نقاط فارقة', 'نقطة فارقة', 'نقطة فارقة');
