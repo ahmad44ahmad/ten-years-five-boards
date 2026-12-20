@@ -2,7 +2,7 @@
 // compared pixel for pixel and DOM for DOM, with console errors and outside requests counted.
 //
 //   node tools/verify/compare.mjs [--base FILE|URL] [--new FILE|URL] [--only TEXT] [--allow-attrs a,b]
-//                                 [--channel chrome] [--out DIR] [--self-test]
+//                                 [--channel chromium|chrome] [--out DIR] [--self-test]
 //
 // --allow-attrs names attributes the new build may ADD to an element; any other DOM difference fails.
 // --self-test proves the harness: base against itself must pass, and two mutants (one colour, one number) must fail.
@@ -20,7 +20,18 @@ const flag = k => args.includes('--' + k);
 const OUT = resolve(opt('out', join(ROOT, '.verify', 'out')));
 const ALLOW = new Set((opt('allow-attrs', '') || '').split(',').filter(Boolean));
 const ONLY = opt('only', '');
-const CHANNEL = opt('channel', process.env.PW_CHANNEL || undefined);
+/* 'chromium' is Playwright's full Chromium in the new headless mode. Its default headless shell is not
+   deterministic: v1 against itself differs by up to 330 px in 3 of 37 scenarios there, 0 here. */
+const CHANNEL = opt('channel', process.env.PW_CHANNEL || 'chromium');
+/* Pixels: a pixel differs when one of its channels moves by more than TOL levels of 255. On Windows the renderer is
+   exact (0 differ at any tolerance); on GitHub's Linux runners Chromium rasterises the same page with up to 6 levels of
+   noise in anti-aliased edges, run to run. Text, shape and layout changes move pixels by far more than 8. Colours are
+   compared exactly by another route: every element's computed colours below (a one-level colour change is caught). */
+const TOL = +opt('tolerance', process.env.VERIFY_TOLERANCE ?? 8);
+/* Rasterise on the CPU, in one pass: on GitHub's Linux runners the default GPU path (SwiftShader) draws the same curve
+   edge with a different coverage from run to run (up to 46 levels on one pixel of an arc, the logo's blades included).
+   Exported for the other checks, so every page is drawn the same way. */
+export const ARGS = ['--disable-gpu', '--disable-partial-raster', '--disable-skia-runtime-opts'];
 
 export function baseline() {
   const p = join(ROOT, '.verify', 'v1.html');
@@ -76,8 +87,10 @@ const DOM = () => {
     if (n.nodeType !== 1 || n.tagName === 'SCRIPT') return null;
     // a board that is not on screen is not compared: v1 itself sometimes draws board 1 there before the first go()
     if (n.matches('section.board') && n.id !== 'b' + document.body.dataset.b) return { t: 'SECTION', a: { id: n.id }, c: [] };
-    const o = { t: n.tagName, a: {} };
+    const o = { t: n.tagName, a: {} }, cs = getComputedStyle(n);
     for (const at of n.attributes) o.a[at.name] = at.value;
+    // the drawn colours, opacity and type of every element, exact: what pixels compared with a tolerance cannot prove
+    o.s = ['color', 'background-color', 'border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color', 'fill', 'stroke', 'opacity', 'fill-opacity', 'stroke-opacity', 'font-family', 'font-size', 'font-weight', 'visibility'].map(k => cs.getPropertyValue(k)).join('|');
     if (n.tagName === 'SELECT') o.v = n.value;
     if (n.tagName === 'DIALOG') o.open = n.open;
     o.c = [...n.childNodes].map(ser).filter(x => x !== null);
@@ -125,13 +138,15 @@ async function run(browser, url, sc) {
 function pixels(a, b) {
   const A = PNG.sync.read(a), B = PNG.sync.read(b);
   if (A.width !== B.width || A.height !== B.height) return { n: Infinity, size: `${A.width}x${A.height} vs ${B.width}x${B.height}` };
-  const D = new PNG({ width: A.width, height: A.height }); let n = 0;
+  const D = new PNG({ width: A.width, height: A.height }); let n = 0, noise = 0;
   for (let i = 0; i < A.data.length; i += 4) {
-    const same = A.data[i] === B.data[i] && A.data[i + 1] === B.data[i + 1] && A.data[i + 2] === B.data[i + 2] && A.data[i + 3] === B.data[i + 3];
-    if (!same) n++;
-    D.data[i] = same ? A.data[i] * .25 + 191 : 255; D.data[i + 1] = same ? A.data[i + 1] * .25 + 191 : 0; D.data[i + 2] = same ? A.data[i + 2] * .25 + 191 : 0; D.data[i + 3] = 255;
+    const d = Math.max(Math.abs(A.data[i] - B.data[i]), Math.abs(A.data[i + 1] - B.data[i + 1]), Math.abs(A.data[i + 2] - B.data[i + 2]), Math.abs(A.data[i + 3] - B.data[i + 3]));
+    if (d > TOL) n++; else if (d) noise++;
+    // red: differs; orange: noise within the tolerance; the rest faded
+    const [r, g, b] = d > TOL ? [255, 0, 0] : d ? [255, 170, 0] : [A.data[i] * .25 + 191, A.data[i + 1] * .25 + 191, A.data[i + 2] * .25 + 191];
+    D.data[i] = r; D.data[i + 1] = g; D.data[i + 2] = b; D.data[i + 3] = 255;
   }
-  return { n, total: A.width * A.height, diff: n ? PNG.sync.write(D) : null };
+  return { n, noise, total: A.width * A.height, diff: n ? PNG.sync.write(D) : null };
 }
 /* #FFF and #FFFFFF name the same colour: hex colours are compared expanded and lower-cased (pixels still catch any real change) */
 const canon = v => v == null ? v : v.replace(/#([0-9a-fA-F]{3,6})\b/g, (_, h) => '#' + (h.length === 3 ? h.replace(/./g, c => c + c) : h).toLowerCase());
@@ -147,6 +162,7 @@ function dom(a, b, path = '', out = [], added = { n: 0 }) {
     out.push(`${here} [${k}]: ${JSON.stringify(a.a[k]?.slice(0, 80))} vs ${JSON.stringify(b.a[k]?.slice(0, 80))}`);
   }
   if (a.v !== b.v || a.open !== b.open) out.push(`${here}: value/open ${a.v}/${a.open} vs ${b.v}/${b.open}`);
+  if (a.s !== b.s) { const x = a.s.split('|'), y = b.s.split('|'), k = x.findIndex((v, i) => v !== y[i]); out.push(`${here} {style ${k}}: ${x[k]} vs ${y[k]}`); }
   if (a.c.length !== b.c.length) { out.push(`${here}: ${a.c.length} children vs ${b.c.length}`); return out; }
   a.c.forEach((x, i) => dom(x, b.c[i], `${here}[${i}]`, out, added));
   return out;
@@ -162,7 +178,7 @@ function compareSnap(a, b) {
 }
 
 export async function compare(baseFile, newFile, { only = ONLY, quiet = false, scenarios = SCEN } = {}) {
-  const browser = await chromium.launch({ channel: CHANNEL });
+  const browser = await chromium.launch({ channel: CHANNEL, args: ARGS });
   const base = target(baseFile), neu = target(newFile), rows = [], flaky = [];
   let failed = 0;
   mkdirSync(OUT, { recursive: true });
@@ -173,7 +189,7 @@ export async function compare(baseFile, newFile, { only = ONLY, quiet = false, s
     A.snaps.forEach((a, i) => {
       const b = B.snaps[i]; if (!b) return;
       const r = compareSnap(a, b), tag = `${sc.name}.${a.label}`;
-      here.push({ tag, px: r.px.n, added: r.added });
+      here.push({ tag, px: r.px.n, noise: r.px.noise || 0, added: r.added });
       if (r.px.n) { bad.push(`${tag}: ${r.px.n === Infinity ? r.px.size : r.px.n + ' px differ'}`); writeFileSync(join(OUT, tag + '.base.png'), a.png); writeFileSync(join(OUT, tag + '.new.png'), b.png); if (r.px.diff) writeFileSync(join(OUT, tag + '.diff.png'), r.px.diff); }
       if (r.problems.length) { bad.push(`${tag}: DOM\n      ` + r.problems.join('\n      ')); pixelOnly = false; }
     });
@@ -198,7 +214,7 @@ export async function compare(baseFile, newFile, { only = ONLY, quiet = false, s
   await browser.close();
   if (flaky.length && !quiet) console.log('\nflakes, clean on a rerun:\n  ' + flaky.join('\n  '));
   const added = rows.reduce((s, r) => s + r.added, 0);
-  return { failed, flaky: flaky.length, states: rows.length, scenarios: new Set(rows.map(r => r.tag.split('.')[0])).size, added };
+  return { failed, flaky: flaky.length, states: rows.length, scenarios: new Set(rows.map(r => r.tag.split('.')[0])).size, added, noisy: rows.filter(r => r.noise).length };
 }
 
 async function selfTest(baseFile) {
@@ -227,6 +243,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   // the built file may not be larger than v1 (a URL is fetched by the scenarios, not measured here)
   let big = false;
   if (!/^https?:/.test(newFile)) { const [a, b] = [baseFile, newFile].map(f => statSync(f).size); big = b > a; console.log(`${big ? 'FAIL' : 'ok  '}  size: ${b.toLocaleString('en-US')} bytes, v1 ${a.toLocaleString('en-US')}`); }
-  console.log(`\n${r.failed || big ? 'FAIL' : 'PASS'}: ${r.scenarios - r.failed} of ${r.scenarios} scenarios, ${r.states} states compared, ${r.flaky} pixel flake(s) clean on a rerun` + (ALLOW.size ? `, ${r.added} allowed attribute additions (${[...ALLOW].join(', ')})` : ''));
+  console.log(`\n${r.failed || big ? 'FAIL' : 'PASS'}: ${r.scenarios - r.failed} of ${r.scenarios} scenarios, ${r.states} states compared (pixels within ${TOL} levels in ${r.noisy}), ${r.flaky} pixel flake(s) clean on a rerun` + (ALLOW.size ? `, ${r.added} allowed attribute additions (${[...ALLOW].join(', ')})` : ''));
   process.exit(r.failed || big ? 1 : 0);
 }

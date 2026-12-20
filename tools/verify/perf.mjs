@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : args[i + 1]; };
 const files = { base: opt('base', null) || baseline(), new: opt('new', join(ROOT, 'dist', 'index.html')) };
-const browser = await chromium.launch({ channel: process.env.PW_CHANNEL || undefined });
+const browser = await chromium.launch({ channel: process.env.PW_CHANNEL || 'chromium' });
 const out = {};
 for (const [name, file] of Object.entries(files)) {
   const p = await (await browser.newContext({ viewport: { width: 1366, height: 768 } })).newPage();
