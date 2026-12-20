@@ -19,6 +19,9 @@ The checks run in Playwright's full Chromium in the new headless mode (channel `
 shell renders v1 against itself with pixel noise, the full browser does not. `PW_CHANNEL=chrome` uses an installed Chrome.
 `verify` takes `--only <scenario>`, `--base`, `--new`, `--allow-attrs a,b` and `--self-test` (v1 against itself,
 plus two deliberate mutants that must fail). A pixel-only failure is rerun up to twice and reported as a flake.
+A pixel counts as different when a channel moves by more than 8 levels (`--tolerance N`, env `VERIFY_TOLERANCE`):
+Chromium on GitHub's Linux runners rasterises the same page with up to 6 levels of noise. Colours are held exactly
+another way: every element's computed colours, opacity and font are part of the DOM comparison.
 
 ## How the build works (tools/build.mjs)
 - CSS: the `<link rel="stylesheet">` block in `src/index.html` is inlined in that order. **The order is the
