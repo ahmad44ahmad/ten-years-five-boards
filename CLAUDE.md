@@ -1,0 +1,52 @@
+# CLAUDE.md: ten-years-five-boards
+
+An interactive Arabic (RTL) dashboard in five boards. The deliverable is ONE self-contained HTML file,
+`dist/index.html`, that is pasted whole into a Google Sites embed and also served by GitHub Pages. `src/` is the
+source of truth; `dist/` is built, never committed. The repository is public: no secrets, keys or personal data.
+
+## Commands
+```
+npm ci                      # once; then `npx playwright install chromium` for the checks
+npm run build               # dist/index.html, minified   (node tools/build.mjs --no-minify for a readable build)
+npm run dev                 # rebuild on change, serve at http://localhost:4173
+npm run check:copy          # the 19 figures written in the prose, recomputed from src/data/events.json
+npm run verify              # against v1 (tag v1-single-file): 37 scenarios, pixels + DOM + console + requests
+npm run verify:keys         # keyboard reach and names on every board (new behaviour, no v1 to compare)
+npm run perf                # render time per board, v1 against the build (a measurement, not a gate)
+npm test                    # build + check:copy + verify + verify:keys
+```
+Locally, `PW_CHANNEL=chrome` runs the checks in the installed Chrome instead of Playwright's Chromium.
+`verify` takes `--only <scenario>`, `--base`, `--new`, `--allow-attrs a,b` and `--self-test` (v1 against itself,
+plus two deliberate mutants that must fail). A pixel-only failure is rerun up to twice and reported as a flake.
+
+## How the build works (tools/build.mjs)
+- CSS: the `<link rel="stylesheet">` block in `src/index.html` is inlined in that order. **The order is the
+  cascade:** `media.css` and `fit-stage.css` must stay last (the portrait rules win by position).
+  `url(../fonts/*.woff2)` becomes a data URI.
+- Scripts: `src/scripts/fit-stage.js` and `src/scripts/main.js` are bundled by esbuild to classic IIFE scripts,
+  inline, in their v1 places. Never `type="module"`: classic inline scripts are the only execution model proven
+  inside the Google Sites embed.
+- Data: `src/data/events.json` goes into `<script id="data" type="application/json">`, compacted, `</` escaped.
+- Logo: `<!-- build:include assets/logo.svg -->`. The ministry logo is used as is: never edited or recoloured.
+- Guards (the build fails): a character the page uses that the subset fonts lack; a colour in
+  `src/scripts/core/palette.js` that differs from its token of the same name in `src/styles/tokens.css`; an
+  unresolved build marker; `</script` or `<!--` inside an inlined script or the data.
+
+## Rules for changes
+- The content is fixed: no text, number, colour or order changes unless that is the task. Board 1's reference
+  KPIs: 206 events, 42 turning points, 38 emirate-ministry meetings, 47 about the rehabilitation centre.
+- Keep RTL, the identity tokens in `:root` (navy #0F3144, teal #269798, orange #F7941D, ...) and HRSD Gov.
+- Keep fit-stage exactly: a fixed 1560x900 stage scaled by `transform` (`window.__K`), portrait below 560 px or in
+  portrait orientation, print at 1560x900. `box()` divides measured sizes by `__K`; `#tip` lives outside the body.
+- No CDN, no runtime request outside the file.
+- A new text or number in the copy: add it to `tools/verify/check-copy.mjs` if it is derived from the data.
+- A new character in any `src` text: rerun the subset (the build says so):
+  `uv run --no-project --with fonttools==4.69.1 --with brotli==1.2.1 python -I tools/fonts/subset.py`
+  It reads the original fonts from the tag `v1-single-file`; keep that tag.
+- New Arabic text in docs: formal language; «التمكين/التأهيل/الحقوق», not «الرعاية».
+- An intended visual change will fail `verify` by design: review the diff images in `.verify/out/`, then say
+  so in the PR; the comparison baseline is v1 and stays v1.
+
+## Deploy
+`.github/workflows/pages.yml`: every PR and push builds and runs `npm test`; a push to `main` deploys `dist/` to
+GitHub Pages (source: GitHub Actions). The published page is byte-for-byte the built `dist/index.html`.

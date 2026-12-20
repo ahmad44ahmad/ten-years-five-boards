@@ -1,0 +1,5 @@
+/* fit-stage: أبعاد ثابتة 1560×900 تتحجّم داخل الإطار مع حفظ النسبة */
+html.fit{height:100%;overflow:hidden;font-size:16px}
+html.fit body{position:absolute;top:0;left:0;width:1560px;height:900px;transform-origin:0 0}
+#tip{font-family:"HRSD Gov","Sakkal Majalla",sans-serif;line-height:1.5}
+@media print{html.fit body{transform:none!important;position:static}}

@@ -1,0 +1,24 @@
+{
+  "name": "ten-years-five-boards",
+  "private": true,
+  "version": "2.0.0",
+  "description": "عشر سنوات في خمس لوحات تفاعلية — لوحة قطاع التنمية بالباحة 2016–2026",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "dev": "node tools/dev.mjs",
+    "verify": "node tools/verify/compare.mjs --allow-attrs tabindex,role,aria-label,aria-controls",
+    "verify:keys": "node tools/verify/keyboard.mjs",
+    "check:copy": "node tools/verify/check-copy.mjs",
+    "perf": "node tools/verify/perf.mjs",
+    "test": "npm run build && npm run check:copy && npm run verify && npm run verify:keys"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright": "1.66.1",
+    "pngjs": "7.0.0"
+  }
+}

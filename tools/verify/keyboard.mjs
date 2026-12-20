@@ -1,0 +1,70 @@
+// What the new build adds for the keyboard, which v1 cannot be compared with: Tab reaches a chart's targets, the
+// tooltip shows on focus, Enter opens the evidence dialog with the right events, Escape closes it and gives focus
+// back, Escape dismisses a tooltip, every Tab stop of every board has a name. Run on dist/index.html.
+//   node tools/verify/keyboard.mjs [--new FILE]
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { chromium } from 'playwright';
+import { ROOT } from '../build.mjs';
+
+const args = process.argv.slice(2), i = args.indexOf('--new');
+const file = i < 0 ? join(ROOT, 'dist', 'index.html') : args[i + 1];
+const browser = await chromium.launch({ channel: process.env.PW_CHANNEL || undefined });
+const page = await (await browser.newContext({ viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce' })).newPage();
+const errors = []; page.on('pageerror', e => errors.push(e.message)); page.on('console', m => m.type() === 'error' && errors.push(m.text()));
+let bad = 0;
+const check = (ok, what) => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'}  ${what}`); };
+/* a fresh load: going from #1 to #2 on the same file is only a hash change, which the page does not follow */
+const ready = async n => { await page.goto('about:blank'); await page.goto(pathToFileURL(file).href + '#' + n); await page.waitForFunction(() => document.querySelector('.kpi')?.childElementCount > 0); };
+const focused = () => page.evaluate(() => { const a = document.activeElement; return { id: a.closest('svg')?.id || a.id, label: a.getAttribute('aria-label'), role: a.getAttribute('role'), outline: getComputedStyle(a).outlineStyle }; });
+const tipShown = () => page.evaluate(() => document.querySelector('#tip').style.display === 'block');
+/* press Tab until focus lands on a target inside the svg with this id and this role; false after 600 presses */
+const tabTo = async (id, role) => { for (let n = 0; n < 600; n++) { await page.keyboard.press('Tab'); const f = await focused(); if (f.id === id && f.role === role) return true; } return false; };
+/* walk the board's whole Tab order once, from the top until focus comes back to the first stop: every stop has a name */
+const walk = async () => {
+  const name = () => page.evaluate(() => { const a = document.activeElement; return [a.getAttribute('aria-label') || a.textContent.trim() || (a.labels?.[0]?.textContent.trim() ?? ''), a.outerHTML.slice(0, 90)]; });
+  await page.keyboard.press('Tab'); const first = await page.evaluate(() => (window.__first = document.activeElement, 1));
+  let stops = 0, unnamed = [];
+  for (; stops < 3000; stops++) { const [n, html] = await name(); if (!n) unnamed.push(html); await page.keyboard.press('Tab'); if (await page.evaluate(() => document.activeElement === window.__first)) break; }
+  return { stops: stops + 1, unnamed, closed: stops < 3000 && first };
+};
+
+await ready(1);
+check(await page.evaluate(() => [...document.querySelectorAll('nav button')].every((b, i) => b.getAttribute('aria-controls') === 'b' + i && document.getElementById('b' + i))), 'each board button names the board it controls');
+check(await page.evaluate(() => [...document.querySelectorAll('section.board')].every(s => s.getAttribute('aria-label'))), 'each board section has a name');
+for (const n of [1, 2, 3, 4, 5]) { await ready(n); check(await page.evaluate(() => document.body.dataset.b) === String(n - 1), `board ${n} is the one on screen`); const w = await walk(); check(w.closed && w.unnamed.length === 0, `board ${n}: all ${w.stops} Tab stops have a name` + (w.unnamed.length ? `; ${w.unnamed.length} have none, the first ${w.unnamed[0]}` : '') + (w.closed ? '' : '; the Tab order did not close')); }
+
+await ready(1);
+check(await tabTo('clock', 'button'), 'board 1: Tab reaches a year-clock cell that holds events');
+const cell = await focused();
+check(cell.role === 'button' && /\d{4}، /.test(cell.label || ''), `board 1: a clock cell is a named button («${cell.label}»)`);
+check(cell.outline !== 'none', 'board 1: the focused cell draws the focus outline');
+check(await tipShown(), 'board 1: its tooltip shows on focus');
+await page.keyboard.press('Escape');
+check(!(await tipShown()), 'Escape dismisses the tooltip');
+const want = +cell.label.match(/، (\d+|حدث واحد|حدثان)/)[1].replace('حدث واحد', '1').replace('حدثان', '2');
+await page.keyboard.press('Enter');
+check(await page.evaluate(() => document.querySelector('#dlg').open), 'board 1: Enter opens the evidence dialog');
+check(await page.evaluate(() => document.querySelectorAll('#dlg li').length) === want, `board 1: the dialog lists the cell's ${want} events`);
+await page.keyboard.press('Escape');
+check(!(await page.evaluate(() => document.querySelector('#dlg').open)), 'Escape closes the dialog');
+check((await focused()).label === cell.label, 'closing the dialog gives focus back to the cell');
+
+await ready(2);
+check(await tabTo('flow', 'button'), 'board 2: Tab reaches the ribbons');
+const rib = await focused();
+check(rib.role === 'button' && !!rib.label, `board 2: a ribbon is a named button («${rib.label}»)`);
+await page.keyboard.press(' ');
+check(await page.evaluate(() => document.querySelector('#dlg').open && document.querySelectorAll('#dlg li').length > 0), 'board 2: Space opens its events');
+await page.keyboard.press('Escape');
+
+await ready(4);
+check(await tabTo('surv', 'img'), 'board 4: Tab reaches the survival curve');
+const pt = await focused();
+check(pt.role === 'img' && /%/.test(pt.label || ''), `board 4: a curve point is a named picture («${pt.label}»)`);
+check(await tipShown(), 'board 4: its tooltip shows on focus');
+
+check(errors.length === 0, 'no console errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
+await browser.close();
+console.log(`\n${bad ? 'FAIL' : 'PASS'}: keyboard and names, ${bad} failed.`);
+process.exit(bad ? 1 : 0);

@@ -1,0 +1,36 @@
+/* board 2, the transition path: lens -> topic -> outcome */
+import { D, TP } from '../core/data.js';
+import { st, F } from '../core/state.js';
+import { $, el, R, S, T, box } from '../core/dom.js';
+import { C } from '../core/palette.js';
+import { sum, pc, cnt, pts } from '../core/format.js';
+import { hov, act, keys, tipHtml } from '../tooltip.js';
+import { open } from '../evidence.js';
+import { LENS } from '../../data/copy.js';
+
+/* ribbons run from the lens's groups (right) through the topics to the outcome (left); thickness = events */
+export function flow() {
+  const s = $('#flow'), [w, h] = box(s), L = LENS[st.lens], es = F(), f = R(), ks = (L.ord || Object.keys(L.o)).filter(k => es.some(e => String(e[st.lens]) === k));
+  s.classList.remove('on');
+  const ts = TP.filter(t => es.some(e => e.t === t)).sort((a, b) => { const q = t => { const v = es.filter(e => e.t === t); return sum(v, 'm') / v.length; }; return q(b) - q(a) || es.filter(e => e.t === b).length - es.filter(e => e.t === a).length; });
+  if (!es.length) { T(s, w / 2, h / 2, 'لا أحداث بهذا الاختيار', { s: 1.4 * f }); return; }
+  const nw = .9 * f, xa = w - 11.2 * f, xb = w * .42, xc = 8.5 * f, top = 2.2 * f, H = h - top - 4, gap = Math.min(1.1 * f, H * .25 / Math.max(1, ts.length - 1)), u = (H - gap * Math.max(0, ts.length - 1)) / es.length;
+  const col = (keys, get) => { const g = keys.length > 1 ? (H - u * es.length) / (keys.length - 1) : 0, o = {}; let y = top; keys.forEach(k => { const v = es.filter(e => get(e) === k); o[k] = { y, v, in: y, o: y }; y += v.length * u + g; }); return o; };
+  const A = col(ks, e => String(e[st.lens])), M = col(ts, e => e.t), O = col(['1', '0'].filter(k => es.some(e => String(e.m) === k)), e => String(e.m));
+  const G = S(s, 'g', {}), paths = [], rib = (x0, y0, x1, y1, n, m, v, tags) => { const t = n * u, c = (x0 + x1) / 2, p = S(G, 'path', { d: `M${x0} ${y0}C${c} ${y0} ${c} ${y1} ${x1} ${y1}V${y1 + t}C${c} ${y1 + t} ${c} ${y0 + t} ${x0} ${y0 + t}Z`, fill: m ? C.or : C.b20, 'fill-opacity': m ? .88 : .62 }); p._v = v; p._t = tags; paths.push(p); return p; };
+  const focus = q => { s.classList.add('on'); paths.forEach(p => p.classList.toggle('hi', q(p))); }, blur = () => s.classList.remove('on');
+  [1, 0].forEach(m => ks.forEach(k => ts.forEach(t => { const v = A[k].v.filter(e => e.t === t && e.m === m); if (v.length) (A[k].q ||= {})[m + t] = v; })));
+  [1, 0].forEach(m => { ks.forEach(k => ts.forEach(t => { const v = A[k].q[m + t]; if (v) { v.y0 = A[k].o; A[k].o += v.length * u; } })); });
+  [1, 0].forEach(m => ts.forEach(t => ks.forEach(k => { const v = A[k].q[m + t]; if (v) { v.y1 = M[t].in; M[t].in += v.length * u; } })));
+  [0, 1].forEach(m => ks.forEach(k => ts.forEach(t => { const v = A[k].q[m + t]; if (!v) return; const p = rib(xa, v.y0, xb + nw, v.y1, v.length, m, v, [k, t]); hov(p, tipHtml(`${L.o[k]} ← ${D.names[t]}`, m ? pts(v.length) : cnt(v.length) + ' بلا نقطة فارقة'), () => focus(q => q === p || (q._t[1] === t && q._t[0] === 'o' + m)), blur); p.classList.add('hit'); p.addEventListener('click', () => open(L.o[k] + '، ' + D.names[t], v)); keys(p, `${L.o[k]} ← ${D.names[t]}، ${m ? pts(v.length) : cnt(v.length) + ' بلا نقطة فارقة'}`, () => open(L.o[k] + '، ' + D.names[t], v)); })));
+  [1, 0].forEach(m => ts.forEach(t => { const v = M[t].v.filter(e => e.m === m); if (!v.length) return; const p = rib(xb, M[t].o, xc + nw, O[m].in, v.length, m, v, ['o' + m, t]); M[t].o += v.length * u; O[m].in += v.length * u; hov(p, tipHtml(D.names[t], m ? pts(v.length) : cnt(v.length) + ' بلا نقطة فارقة'), () => focus(q => q._t[1] === t), blur); p.classList.add('hit'); p.addEventListener('click', () => open(D.names[t], v)); keys(p, `${D.names[t]}، ${m ? pts(v.length) : cnt(v.length) + ' بلا نقطة فارقة'}`, () => open(D.names[t], v)); }));
+  const node = (x, n, c, label, q) => { const r = S(s, 'rect', { x, y: n.y, width: nw, height: Math.max(2, n.v.length * u), rx: 3, fill: c }); act(r, label + ' ' + cnt(n.v.length), () => open(label, n.v)); hov(r, tipHtml(label, `${cnt(n.v.length)}، منها ${pts(sum(n.v, 'm'))}`), () => focus(q), blur); };
+  const two = (x, n, label, sub, at, halo) => { const y = n.y + n.v.length * u / 2; T(s, x, y - .62 * f, label, { s: f, w: 600, at, halo }); T(s, x, y + .62 * f, sub, { at, halo, c: 'var(--mut)' }); };
+  const on = L.n; T(s, xa, .7 * f, on, { at: 'right', w: 600, c: 'var(--mut)' }); T(s, xb + nw, .7 * f, 'الموضوع', { at: 'left', w: 600, c: 'var(--mut)' }); T(s, xc + nw, .7 * f, 'النتيجة', { at: 'left', w: 600, c: 'var(--mut)' });
+  ks.forEach(k => { node(xa, A[k], C.navy, L.o[k], p => p._t[0] === k); const words = L.o[k].split(' '), lines = L.o[k].length > 17 ? [words.slice(0, Math.ceil(words.length / 2)).join(' '), words.slice(Math.ceil(words.length / 2)).join(' ')] : [L.o[k]], y = A[k].y + A[k].v.length * u / 2; [...lines, cnt(A[k].v.length)].forEach((x, i, a) => T(s, xa + nw + .6 * f, y + (i - (a.length - 1) / 2) * 1.3 * f, x, { at: 'right', s: i === a.length - 1 ? 0 : f, w: i === a.length - 1 ? 400 : 600, c: i === a.length - 1 ? 'var(--mut)' : 'var(--ink)' })); });
+  ts.forEach(t => { node(xb, M[t], C.teal, D.names[t], p => p._t[1] === t); const n = M[t].v.length, k = sum(M[t].v, 'm'), y = M[t].y + n * u / 2; if (n * u + gap > 2.75 * f) two(xb - .6 * f, M[t], D.names[t], `${cnt(n)}، ${k ? 'منها ' + pts(k) : 'بلا نقطة فارقة'}`, 'left', C.white); else T(s, xb - .6 * f, y, `${D.names[t]}: ${cnt(n)}${k ? '، منها ' + k : ''}`, { s: f, w: 600, at: 'left', halo: C.white }); });
+  if (O[1]) { node(xc, O[1], C.or, 'نقاط فارقة', p => p._v.every(e => e.m)); two(xc - .6 * f, O[1], 'نقاط فارقة', cnt(O[1].v.length), 'left'); }
+  if (O[0]) { node(xc, O[0], C.b40, 'بقية الأحداث', p => p._v.every(e => !e.m)); two(xc - .6 * f, O[0], 'بقية الأحداث', cnt(O[0].v.length), 'left'); }
+  $('#rt').textContent = L.r; const avg = sum(es, 'm') / es.length;
+  $('#rate').replaceChildren(...ks.map(k => [k, A[k].v, sum(A[k].v, 'm')]).sort((a, b) => b[2] / b[1].length - a[2] / a[1].length).map(([k, v, m]) => { const b = el('button', '', `<span class="n"><span>${L.o[k]}</span><b>${pc(m, v.length)}</b></span><span class="bar" style="display:block"><i style="width:${100 * m / v.length}%"></i><u style="inset-inline-start:${100 * avg}%"></u></span><span class="note">${m} من ${v.length}</span>`); act(b, L.o[k], () => open(L.o[k], v)); return b; }));
+}

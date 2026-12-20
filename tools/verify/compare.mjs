@@ -1,0 +1,232 @@
+// Differential check: the same scripted states on two builds (by default v1-single-file and dist/index.html),
+// compared pixel for pixel and DOM for DOM, with console errors and outside requests counted.
+//
+//   node tools/verify/compare.mjs [--base FILE|URL] [--new FILE|URL] [--only TEXT] [--allow-attrs a,b]
+//                                 [--channel chrome] [--out DIR] [--self-test]
+//
+// --allow-attrs names attributes the new build may ADD to an element; any other DOM difference fails.
+// --self-test proves the harness: base against itself must pass, and two mutants (one colour, one number) must fail.
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { chromium } from 'playwright';
+import { PNG } from 'pngjs';
+import { ROOT } from '../build.mjs';
+
+const args = process.argv.slice(2);
+const opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : args[i + 1]; };
+const flag = k => args.includes('--' + k);
+const OUT = resolve(opt('out', join(ROOT, '.verify', 'out')));
+const ALLOW = new Set((opt('allow-attrs', '') || '').split(',').filter(Boolean));
+const ONLY = opt('only', '');
+const CHANNEL = opt('channel', process.env.PW_CHANNEL || undefined);
+
+export function baseline() {
+  const p = join(ROOT, '.verify', 'v1.html');
+  mkdirSync(join(ROOT, '.verify'), { recursive: true });
+  writeFileSync(p, execFileSync('git', ['show', 'v1-single-file:index.html'], { cwd: ROOT, maxBuffer: 1 << 26 }));
+  return p;
+}
+const target = s => /^https?:/.test(s) ? s : pathToFileURL(resolve(s)).href;
+
+/* ---------- scenarios ---------- */
+const SCEN = [];
+const add = (name, o, steps) => SCEN.push({ name, vp: [1366, 768], hash: '#1', ...o, steps });
+const VIEWS = [[1920, 1080], [1366, 768], [390, 844]];
+for (const [w, h] of VIEWS) for (let b = 1; b <= 5; b++) add(`board${b}@${w}x${h}`, { vp: [w, h], hash: '#' + b }, async (p, snap) => { await snap('view'); if (w < 560) await snap('page', { tall: true }); });
+const click = (p, sel) => p.locator(sel).first().click();
+add('b1-years', {}, async (p, snap) => { await click(p, '.yrs button[data-v="2020"]'); await snap('2020'); await click(p, '.yrs button[data-v="2023"]'); await snap('2020-2023'); await click(p, '.yrs button[data-v="2023"]'); await snap('2023'); });
+add('b1-kinds', {}, async (p, snap) => { for (const v of ['m', 'x', 'c']) { await click(p, `.kind button[data-v="${v}"]`); await snap(v); } });
+add('b1-topic-clear', {}, async (p, snap) => { await p.selectOption('#topic', 'c'); await snap('topic-c'); await click(p, '#clear'); await snap('cleared'); });
+add('b1-month-lead', {}, async (p, snap) => { await click(p, '#clock > g:nth-of-type(12) > path[fill="transparent"]'); await snap('december'); await click(p, '#dleg li:nth-child(2) button'); await snap('december+lead'); });
+add('b1-tooltip', {}, async (p, snap) => { await p.locator('#heat button.c').nth(30).hover(); await snap('heat-cell'); await p.locator('#clock > g:nth-of-type(3) > path').nth(6).hover(); await snap('clock-cell'); });
+add('b1-tooltip@1920', { vp: [1920, 1080] }, async (p, snap) => { await p.locator('#heat button.c').nth(70).hover(); await snap('heat-cell'); });
+add('b1-dialog', {}, async (p, snap) => {
+  await click(p, '#list'); await snap('open'); await click(p, '#dx'); await snap('closed-by-button');
+  await click(p, '#list'); await p.keyboard.press('Escape'); await snap('closed-by-escape');
+  await click(p, '#list'); await p.mouse.click(1340, 400); await snap('closed-by-backdrop');
+});
+add('b1-cell-dialog', {}, async (p, snap) => { await p.locator('#clock > g:nth-of-type(12) > path').nth(8).click(); await snap('open'); await click(p, '#dx'); await snap('closed'); });
+add('b1-portrait-year', { vp: [390, 844] }, async (p, snap) => { await click(p, '.yrs button[data-v="2020"]'); await snap('2020', { tall: true }); });
+add('b2-lens', { hash: '#2' }, async (p, snap) => { await click(p, '.lens button[data-v="x"]'); await snap('x'); await click(p, '.lens button[data-v="r"]'); await snap('r'); });
+add('b2-ribbon', { hash: '#2' }, async (p, snap) => { await p.locator('#flow > g > path').nth(4).hover({ force: true }); await snap('hover'); await p.locator('#flow > g > path').nth(4).click({ force: true }); await snap('dialog'); });
+add('b3-play', { hash: '#3', clock: true }, async (p, snap) => { await click(p, '#play'); await p.clock.runFor(1100 * 3 + 50); await snap('2016-2019'); await p.clock.runFor(1100 * 8); await snap('ended'); });
+add('b4-age', { hash: '#4' }, async (p, snap) => { await click(p, '.age button[data-v="1"]'); await snap('by-age'); await click(p, '.age button[data-v="0"]'); await snap('by-year'); });
+add('b4-survival-tip', { hash: '#4' }, async (p, snap) => { await p.locator('#surv rect[fill="transparent"]').nth(5).hover(); await snap('hover'); });
+add('b5-year', { hash: '#5' }, async (p, snap) => { await click(p, '#lens > g:nth-of-type(4) > rect[fill="transparent"]'); await snap('2019'); });
+add('keys', {}, async (p, snap) => { await p.keyboard.press('ArrowLeft'); await snap('next'); await p.keyboard.press('ArrowLeft'); await p.keyboard.press('ArrowRight'); await snap('back'); });
+add('resize', { hash: '#3' }, async (p, snap) => { await p.setViewportSize({ width: 390, height: 844 }); await snap('portrait'); await p.setViewportSize({ width: 1366, height: 768 }); await snap('landscape'); });
+for (let b = 1; b <= 5; b++) add(`print${b}`, { hash: '#' + b, media: 'print' }, async (p, snap) => snap('print'));
+
+/* ---------- one run of one scenario on one build ---------- */
+async function settle(p, fake) {
+  if (fake) { await p.clock.runFor(100); return; }
+  // wait until three frames in a row leave the layout where it was (a resize redraws in a frame of its own)
+  await p.evaluate(() => new Promise(done => {
+    const sig = () => { const s = document.querySelector('.stage').getBoundingClientRect(); return [document.body.scrollHeight, s.width, s.height, document.querySelectorAll('svg *').length].join(); };
+    let last = sig(), calm = 0;
+    const tick = () => { const now = sig(); calm = now === last ? calm + 1 : 0; last = now; calm >= 3 ? done() : requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  }));
+}
+const DOM = () => {
+  const ser = n => {
+    if (n.nodeType === 3) return n.data;
+    if (n.nodeType !== 1 || n.tagName === 'SCRIPT') return null;
+    // a board that is not on screen is not compared: v1 itself sometimes draws board 1 there before the first go()
+    if (n.matches('section.board') && n.id !== 'b' + document.body.dataset.b) return { t: 'SECTION', a: { id: n.id }, c: [] };
+    const o = { t: n.tagName, a: {} };
+    for (const at of n.attributes) o.a[at.name] = at.value;
+    if (n.tagName === 'SELECT') o.v = n.value;
+    if (n.tagName === 'DIALOG') o.open = n.open;
+    o.c = [...n.childNodes].map(ser).filter(x => x !== null);
+    return o;
+  };
+  return { html: [document.documentElement.className, document.documentElement.getAttribute('style')], hash: location.hash, body: ser(document.body), tip: ser(document.getElementById('tip')), kpi: [...document.querySelectorAll('.kpi b')].map(b => b.textContent), dlg: document.querySelectorAll('#dl li').length };
+};
+
+async function run(browser, url, sc) {
+  const ctx = await browser.newContext({ viewport: { width: sc.vp[0], height: sc.vp[1] }, deviceScaleFactor: 1, reducedMotion: 'reduce', locale: 'ar-SA', timezoneId: 'Asia/Riyadh' });
+  const origin = /^https?:/.test(url) ? new URL(url).origin : null;
+  const outside = [], errors = [];
+  await ctx.route('**/*', r => { const u = r.request().url(); if (u.startsWith('file:') || u.startsWith('data:') || (origin && u.startsWith(origin))) return r.continue(); outside.push(u); return r.abort(); });
+  ctx.setDefaultTimeout(15000);
+  const p = await ctx.newPage();
+  p.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  p.on('pageerror', e => errors.push(String(e)));
+  if (sc.clock) await p.clock.install({ time: new Date('2026-12-01T09:00:00+03:00') });
+  if (sc.media) await p.emulateMedia({ media: sc.media });
+  await p.goto(url + sc.hash);
+  await p.waitForFunction(() => document.querySelector('.kpi')?.childElementCount > 0);
+  if (sc.clock) await p.clock.pauseAt(new Date('2026-12-01T09:10:00+03:00'));
+  await settle(p, sc.clock);
+  const snaps = [];
+  const snap = async (label, o = {}) => {
+    await settle(p, sc.clock);
+    let png;
+    if (o.tall) {
+      const vp = p.viewportSize(), H = await p.evaluate(() => Math.max(document.body.scrollHeight, document.documentElement.scrollHeight));
+      await p.setViewportSize({ width: vp.width, height: Math.min(H, 12000) }); await settle(p, sc.clock);
+      png = await p.screenshot({ animations: 'disabled', caret: 'hide' });
+      snaps.push({ label, png, dom: await p.evaluate(DOM) });
+      await p.setViewportSize(vp); await settle(p, sc.clock);
+      return;
+    }
+    png = await p.screenshot({ animations: 'disabled', caret: 'hide' });
+    snaps.push({ label, png, dom: await p.evaluate(DOM) });
+  };
+  await sc.steps(p, snap);
+  await ctx.close();
+  return { snaps, outside, errors };
+}
+
+/* ---------- comparison ---------- */
+function pixels(a, b) {
+  const A = PNG.sync.read(a), B = PNG.sync.read(b);
+  if (A.width !== B.width || A.height !== B.height) return { n: Infinity, size: `${A.width}x${A.height} vs ${B.width}x${B.height}` };
+  const D = new PNG({ width: A.width, height: A.height }); let n = 0;
+  for (let i = 0; i < A.data.length; i += 4) {
+    const same = A.data[i] === B.data[i] && A.data[i + 1] === B.data[i + 1] && A.data[i + 2] === B.data[i + 2] && A.data[i + 3] === B.data[i + 3];
+    if (!same) n++;
+    D.data[i] = same ? A.data[i] * .25 + 191 : 255; D.data[i + 1] = same ? A.data[i + 1] * .25 + 191 : 0; D.data[i + 2] = same ? A.data[i + 2] * .25 + 191 : 0; D.data[i + 3] = 255;
+  }
+  return { n, total: A.width * A.height, diff: n ? PNG.sync.write(D) : null };
+}
+/* #FFF and #FFFFFF name the same colour: hex colours are compared expanded and lower-cased (pixels still catch any real change) */
+const canon = v => v == null ? v : v.replace(/#([0-9a-fA-F]{3,6})\b/g, (_, h) => '#' + (h.length === 3 ? h.replace(/./g, c => c + c) : h).toLowerCase());
+function dom(a, b, path = '', out = [], added = { n: 0 }) {
+  if (out.length > 12) return out;
+  if (typeof a === 'string' || typeof b === 'string') { if (a !== b) out.push(`${path}: text ${JSON.stringify(String(a).slice(0, 80))} vs ${JSON.stringify(String(b).slice(0, 80))}`); return out; }
+  if (!a || !b) { if (a !== b) out.push(`${path}: node missing`); return out; }
+  if (a.t !== b.t) { out.push(`${path}: <${a.t}> vs <${b.t}>`); return out; }
+  const here = `${path}/${a.t.toLowerCase()}${a.a.id ? '#' + a.a.id : ''}`;
+  for (const k of new Set([...Object.keys(a.a), ...Object.keys(b.a)])) {
+    if (canon(a.a[k]) === canon(b.a[k])) continue;
+    if (!(k in a.a) && ALLOW.has(k)) { added.n++; continue; }
+    out.push(`${here} [${k}]: ${JSON.stringify(a.a[k]?.slice(0, 80))} vs ${JSON.stringify(b.a[k]?.slice(0, 80))}`);
+  }
+  if (a.v !== b.v || a.open !== b.open) out.push(`${here}: value/open ${a.v}/${a.open} vs ${b.v}/${b.open}`);
+  if (a.c.length !== b.c.length) { out.push(`${here}: ${a.c.length} children vs ${b.c.length}`); return out; }
+  a.c.forEach((x, i) => dom(x, b.c[i], `${here}[${i}]`, out, added));
+  return out;
+}
+function compareSnap(a, b) {
+  const px = pixels(a.png, b.png), added = { n: 0 }, problems = [];
+  if (JSON.stringify(a.dom.html) !== JSON.stringify(b.dom.html)) problems.push(`html class/style: ${a.dom.html} vs ${b.dom.html}`);
+  if (a.dom.hash !== b.dom.hash) problems.push(`hash ${a.dom.hash} vs ${b.dom.hash}`);
+  if (JSON.stringify(a.dom.kpi) !== JSON.stringify(b.dom.kpi)) problems.push(`kpi ${a.dom.kpi} vs ${b.dom.kpi}`);
+  if (a.dom.dlg !== b.dom.dlg) problems.push(`dialog items ${a.dom.dlg} vs ${b.dom.dlg}`);
+  problems.push(...dom(a.dom.body, b.dom.body, 'body', [], added), ...dom(a.dom.tip, b.dom.tip, 'tip', [], added));
+  return { px, problems, added: added.n };
+}
+
+export async function compare(baseFile, newFile, { only = ONLY, quiet = false, scenarios = SCEN } = {}) {
+  const browser = await chromium.launch({ channel: CHANNEL });
+  const base = target(baseFile), neu = target(newFile), rows = [], flaky = [];
+  let failed = 0;
+  mkdirSync(OUT, { recursive: true });
+  const check = async sc => {
+    const A = await run(browser, base, sc), B = await run(browser, neu, sc), bad = [], here = [];
+    let pixelOnly = true;
+    if (A.snaps.length !== B.snaps.length) { bad.push(`snapshots ${A.snaps.length} vs ${B.snaps.length}`); pixelOnly = false; }
+    A.snaps.forEach((a, i) => {
+      const b = B.snaps[i]; if (!b) return;
+      const r = compareSnap(a, b), tag = `${sc.name}.${a.label}`;
+      here.push({ tag, px: r.px.n, added: r.added });
+      if (r.px.n) { bad.push(`${tag}: ${r.px.n === Infinity ? r.px.size : r.px.n + ' px differ'}`); writeFileSync(join(OUT, tag + '.base.png'), a.png); writeFileSync(join(OUT, tag + '.new.png'), b.png); if (r.px.diff) writeFileSync(join(OUT, tag + '.diff.png'), r.px.diff); }
+      if (r.problems.length) { bad.push(`${tag}: DOM\n      ` + r.problems.join('\n      ')); pixelOnly = false; }
+    });
+    const other = [];
+    if (B.errors.length) other.push(`console errors in the new build: ${B.errors.join(' | ')}`);
+    if (B.outside.length) other.push(`outside requests in the new build: ${B.outside.join(' ')}`);
+    if (A.errors.length && !quiet) console.log(`  note: the base build logged ${A.errors.length} console error(s): ${A.errors[0]}`);
+    if (sc.name === 'board1@1366x768') { const k = B.snaps[0].dom.kpi.join(','); if (k !== '206,42,38,47') other.push(`board 1 KPIs read ${k}, not 206,42,38,47`); }
+    if (sc.name === 'b1-dialog' && B.snaps[0].dom.dlg !== 206) other.push(`the dialog opened with ${B.snaps[0].dom.dlg} events, not 206`);
+    if (other.length) pixelOnly = false;
+    return { bad: [...bad, ...other], pixelOnly, here };
+  };
+  for (const sc of scenarios.filter(s => !only || s.name.includes(only))) {
+    let r = await check(sc), tries = 1;
+    // a difference in pixels alone, with the DOM equal, is rerun up to twice: the browser's rasteriser is not fully
+    // deterministic after a resize. A real difference repeats; a rerun that comes back clean is reported as a flake.
+    while (r.bad.length && r.pixelOnly && tries < 3) { const first = r.bad; r = await check(sc); tries++; if (!r.bad.length) flaky.push(`${sc.name} (clean on run ${tries}; first run: ${first.join('; ')})`); }
+    rows.push(...r.here);
+    if (r.bad.length) failed++;
+    if (!quiet) console.log(`${r.bad.length ? 'FAIL' : 'ok  '}  ${sc.name}  (${r.here.length} states${tries > 1 ? `, ${tries} runs` : ''})` + (r.bad.length ? '\n    ' + r.bad.join('\n    ') : ''));
+  }
+  await browser.close();
+  if (flaky.length && !quiet) console.log('\nflakes, clean on a rerun:\n  ' + flaky.join('\n  '));
+  const added = rows.reduce((s, r) => s + r.added, 0);
+  return { failed, flaky: flaky.length, states: rows.length, scenarios: new Set(rows.map(r => r.tag.split('.')[0])).size, added };
+}
+
+async function selfTest(baseFile) {
+  console.log('self-test 1: the base against itself must pass every scenario');
+  const same = await compare(baseFile, baseFile, { quiet: true });
+  console.log(`  ${same.failed === 0 ? 'ok' : 'FAIL'}: ${same.failed} of ${same.scenarios} scenarios failed, ${same.states} states`);
+  const src = readFileSync(baseFile, 'utf8'), mut = [];
+  const mk = (name, from, to) => { if (!src.includes(from)) throw new Error('mutant anchor missing: ' + from); const f = join(ROOT, '.verify', `mutant-${name}.html`); writeFileSync(f, src.replace(from, to)); mut.push([name, f]); };
+  mk('colour', '--or:#F7941D', '--or:#F7941E');
+  mk('number', '206 أحداث في قطاع', '207 أحداث في قطاع');
+  let ok = same.failed === 0;
+  for (const [name, f] of mut) {
+    const r = await compare(baseFile, f, { quiet: true, scenarios: SCEN.filter(s => ['board1@1366x768', 'board5@1366x768'].includes(s.name)) });
+    console.log(`self-test mutant «${name}»: ${r.failed ? 'ok, caught' : 'FAIL, not caught'} (${r.failed} of ${r.scenarios} scenarios failed)`);
+    ok &&= r.failed > 0;
+  }
+  return ok;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  const baseFile = opt('base', null) || baseline();
+  if (flag('self-test')) process.exit(await selfTest(baseFile) ? 0 : 1);
+  const newFile = opt('new', join(ROOT, 'dist', 'index.html'));
+  if (!/^https?:/.test(newFile) && !existsSync(newFile)) { console.error(`no ${newFile}: run npm run build first`); process.exit(2); }
+  const r = await compare(baseFile, newFile);
+  // the built file may not be larger than v1 (a URL is fetched by the scenarios, not measured here)
+  let big = false;
+  if (!/^https?:/.test(newFile)) { const [a, b] = [baseFile, newFile].map(f => statSync(f).size); big = b > a; console.log(`${big ? 'FAIL' : 'ok  '}  size: ${b.toLocaleString('en-US')} bytes, v1 ${a.toLocaleString('en-US')}`); }
+  console.log(`\n${r.failed || big ? 'FAIL' : 'PASS'}: ${r.scenarios - r.failed} of ${r.scenarios} scenarios, ${r.states} states compared, ${r.flaky} pixel flake(s) clean on a rerun` + (ALLOW.size ? `, ${r.added} allowed attribute additions (${[...ALLOW].join(', ')})` : ''));
+  process.exit(r.failed || big ? 1 : 0);
+}
