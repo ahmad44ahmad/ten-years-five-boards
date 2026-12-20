@@ -7,7 +7,7 @@
 // --allow-attrs names attributes the new build may ADD to an element; any other DOM difference fails.
 // --self-test proves the harness: base against itself must pass, and two mutants (one colour, one number) must fail.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
@@ -224,6 +224,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const newFile = opt('new', join(ROOT, 'dist', 'index.html'));
   if (!/^https?:/.test(newFile) && !existsSync(newFile)) { console.error(`no ${newFile}: run npm run build first`); process.exit(2); }
   const r = await compare(baseFile, newFile);
-  console.log(`\n${r.failed ? 'FAIL' : 'PASS'}: ${r.scenarios - r.failed} of ${r.scenarios} scenarios, ${r.states} states compared, ${r.flaky} pixel flake(s) clean on a rerun` + (ALLOW.size ? `, ${r.added} allowed attribute additions (${[...ALLOW].join(', ')})` : ''));
-  process.exit(r.failed ? 1 : 0);
+  // the built file may not be larger than v1 (a URL is fetched by the scenarios, not measured here)
+  let big = false;
+  if (!/^https?:/.test(newFile)) { const [a, b] = [baseFile, newFile].map(f => statSync(f).size); big = b > a; console.log(`${big ? 'FAIL' : 'ok  '}  size: ${b.toLocaleString('en-US')} bytes, v1 ${a.toLocaleString('en-US')}`); }
+  console.log(`\n${r.failed || big ? 'FAIL' : 'PASS'}: ${r.scenarios - r.failed} of ${r.scenarios} scenarios, ${r.states} states compared, ${r.flaky} pixel flake(s) clean on a rerun` + (ALLOW.size ? `, ${r.added} allowed attribute additions (${[...ALLOW].join(', ')})` : ''));
+  process.exit(r.failed || big ? 1 : 0);
 }
