@@ -2,7 +2,7 @@
 // compared pixel for pixel and DOM for DOM, with console errors and outside requests counted.
 //
 //   node tools/verify/compare.mjs [--base FILE|URL] [--new FILE|URL] [--only TEXT] [--allow-attrs a,b]
-//                                 [--channel chrome] [--out DIR] [--self-test]
+//                                 [--channel chromium|chrome] [--out DIR] [--self-test]
 //
 // --allow-attrs names attributes the new build may ADD to an element; any other DOM difference fails.
 // --self-test proves the harness: base against itself must pass, and two mutants (one colour, one number) must fail.
@@ -20,7 +20,9 @@ const flag = k => args.includes('--' + k);
 const OUT = resolve(opt('out', join(ROOT, '.verify', 'out')));
 const ALLOW = new Set((opt('allow-attrs', '') || '').split(',').filter(Boolean));
 const ONLY = opt('only', '');
-const CHANNEL = opt('channel', process.env.PW_CHANNEL || undefined);
+/* 'chromium' is Playwright's full Chromium in the new headless mode. Its default headless shell is not
+   deterministic: v1 against itself differs by up to 330 px in 3 of 37 scenarios there, 0 here. */
+const CHANNEL = opt('channel', process.env.PW_CHANNEL || 'chromium');
 
 export function baseline() {
   const p = join(ROOT, '.verify', 'v1.html');

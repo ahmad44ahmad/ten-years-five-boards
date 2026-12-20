@@ -9,7 +9,7 @@ import { ROOT } from '../build.mjs';
 
 const args = process.argv.slice(2), i = args.indexOf('--new');
 const file = i < 0 ? join(ROOT, 'dist', 'index.html') : args[i + 1];
-const browser = await chromium.launch({ channel: process.env.PW_CHANNEL || undefined });
+const browser = await chromium.launch({ channel: process.env.PW_CHANNEL || 'chromium' });
 const page = await (await browser.newContext({ viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce' })).newPage();
 const errors = []; page.on('pageerror', e => errors.push(e.message)); page.on('console', m => m.type() === 'error' && errors.push(m.text()));
 let bad = 0;

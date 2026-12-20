@@ -15,7 +15,8 @@ npm run verify:keys         # keyboard reach and names on every board (new behav
 npm run perf                # render time per board, v1 against the build (a measurement, not a gate)
 npm test                    # build + check:copy + verify + verify:keys
 ```
-Locally, `PW_CHANNEL=chrome` runs the checks in the installed Chrome instead of Playwright's Chromium.
+The checks run in Playwright's full Chromium in the new headless mode (channel `chromium`): its default headless
+shell renders v1 against itself with pixel noise, the full browser does not. `PW_CHANNEL=chrome` uses an installed Chrome.
 `verify` takes `--only <scenario>`, `--base`, `--new`, `--allow-attrs a,b` and `--self-test` (v1 against itself,
 plus two deliberate mutants that must fail). A pixel-only failure is rerun up to twice and reported as a flake.
 
