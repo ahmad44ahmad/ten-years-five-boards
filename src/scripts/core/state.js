@@ -2,7 +2,12 @@
 import { EV } from './data.js';
 
 export const st = { b: 0, y0: 2016, y1: 2026, t: '', k: 'all', mo: 0, l: '', lens: 'l', age: false, yr: 2024 };
+/* the events the selection shows; skip names the one filter a chart applies itself ('y', 't', 'mo' or 'l') */
 export const F = skip => EV.filter(e => (skip === 'y' || (e.y >= st.y0 && e.y <= st.y1)) && (skip === 't' || !st.t || e.t === st.t) && (skip === 'mo' || !st.mo || e.mo === st.mo) && (skip === 'l' || !st.l || e.l === st.l) && (st.k === 'all' || e[st.k]));
+/* a year outside the selected range */
+export const outY = y => y < st.y0 || y > st.y1;
+/* the whole decade is selected */
+export const allYears = () => st.y0 === 2016 && st.y1 === 2026;
 
 /* render() lives in controls.js; boards reach it through this hook */
 export const hooks = { render: () => {} };

@@ -2,6 +2,8 @@
 import { $ } from './core/dom.js';
 
 export const tip = $('#tip');
+/* the tooltip's content: a bold first line, then the detail */
+export const tipHtml = (title, body) => `<b>${title}</b>${body}`;
 export const hov = (n, html, on, off) => {
   const show = ev => { tip.innerHTML = typeof html === 'function' ? html() : html; tip.style.display = 'block'; move(ev); on && on(); };
   const move = ev => { const b = n.getBoundingClientRect(), x = ev.clientX ?? b.left + b.width / 2, y = ev.clientY ?? b.top, t = tip.getBoundingClientRect(); tip.style.left = Math.max(8, Math.min(innerWidth - t.width - 8, x - t.width / 2)) + 'px'; tip.style.top = (y - t.height - 14 > 0 ? y - t.height - 14 : y + 22) + 'px'; };

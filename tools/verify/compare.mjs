@@ -133,6 +133,8 @@ function pixels(a, b) {
   }
   return { n, total: A.width * A.height, diff: n ? PNG.sync.write(D) : null };
 }
+/* #FFF and #FFFFFF name the same colour: hex colours are compared expanded and lower-cased (pixels still catch any real change) */
+const canon = v => v == null ? v : v.replace(/#([0-9a-fA-F]{3,6})\b/g, (_, h) => '#' + (h.length === 3 ? h.replace(/./g, c => c + c) : h).toLowerCase());
 function dom(a, b, path = '', out = [], added = { n: 0 }) {
   if (out.length > 12) return out;
   if (typeof a === 'string' || typeof b === 'string') { if (a !== b) out.push(`${path}: text ${JSON.stringify(String(a).slice(0, 80))} vs ${JSON.stringify(String(b).slice(0, 80))}`); return out; }
@@ -140,7 +142,7 @@ function dom(a, b, path = '', out = [], added = { n: 0 }) {
   if (a.t !== b.t) { out.push(`${path}: <${a.t}> vs <${b.t}>`); return out; }
   const here = `${path}/${a.t.toLowerCase()}${a.a.id ? '#' + a.a.id : ''}`;
   for (const k of new Set([...Object.keys(a.a), ...Object.keys(b.a)])) {
-    if (a.a[k] === b.a[k]) continue;
+    if (canon(a.a[k]) === canon(b.a[k])) continue;
     if (!(k in a.a) && ALLOW.has(k)) { added.n++; continue; }
     out.push(`${here} [${k}]: ${JSON.stringify(a.a[k]?.slice(0, 80))} vs ${JSON.stringify(b.a[k]?.slice(0, 80))}`);
   }

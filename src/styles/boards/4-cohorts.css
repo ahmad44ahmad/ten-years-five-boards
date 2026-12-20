@@ -4,9 +4,8 @@ body[data-b="3"] #b3{display:grid;grid-template-columns:minmax(0,60fr) minmax(0,
 .ln{flex:1;display:grid;grid-template-rows:auto repeat(21,minmax(0,1fr));min-height:0}
 .ln .r{display:grid;grid-template-columns:3.4rem 18rem minmax(0,1fr);align-items:center;border-block-start:1px solid transparent}
 .ln .r.g{border-color:var(--b20)}
-.ln .co{font-weight:800}
+.ln .co{font-weight:800;line-height:1}
 .ln .nm{white-space:nowrap;line-height:1}
-.ln .co{line-height:1}
 .ln .nm:hover{text-decoration:underline}
 .ln .tk{position:relative;height:100%}
 .ln .tk>*{position:absolute;transition:inset-inline-start .7s}

@@ -2,7 +2,7 @@
 // into a Google Sites embed. Usage: node tools/build.mjs [--no-minify]
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, extname, join, posix, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as esbuild from 'esbuild';
 import { charset } from './charset.mjs';
 
@@ -68,8 +68,18 @@ function fontCoverage() {
   }
 }
 
+// The scripts' colours (src/scripts/core/palette.js) must equal the identity tokens of the same name in tokens.css
+async function paletteSync() {
+  const hex = v => v.trim().toLowerCase().replace(/^#([0-9a-f])([0-9a-f])([0-9a-f])$/, '#$1$1$2$2$3$3');
+  const tokens = Object.fromEntries([...read('styles/tokens.css').matchAll(/--([\w-]+):\s*([^;}]+)/g)].map(m => [m[1], m[2]]));
+  const { C } = await import(pathToFileURL(join(SRC, 'scripts', 'core', 'palette.js')).href);
+  const drift = Object.entries(C).filter(([k, v]) => k in tokens && hex(tokens[k]) !== hex(v));
+  if (drift.length) fail('palette.js drifts from tokens.css: ' + drift.map(([k, v]) => `${k} ${v} vs --${k} ${tokens[k]}`).join(', '));
+}
+
 export async function build({ minify = true, out = join(ROOT, 'dist', 'index.html') } = {}) {
   fontCoverage();
+  await paletteSync();
   let html = read('index.html');
   html = await styles(html, minify);
   html = includes(html);
