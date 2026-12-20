@@ -28,6 +28,10 @@ const CHANNEL = opt('channel', process.env.PW_CHANNEL || 'chromium');
    noise in anti-aliased edges, run to run. Text, shape and layout changes move pixels by far more than 8. Colours are
    compared exactly by another route: every element's computed colours below (a one-level colour change is caught). */
 const TOL = +opt('tolerance', process.env.VERIFY_TOLERANCE ?? 8);
+/* Rasterise on the CPU, in one pass: on GitHub's Linux runners the default GPU path (SwiftShader) draws the same curve
+   edge with a different coverage from run to run (up to 46 levels on one pixel of an arc, the logo's blades included).
+   Exported for the other checks, so every page is drawn the same way. */
+export const ARGS = ['--disable-gpu', '--disable-partial-raster', '--disable-skia-runtime-opts'];
 
 export function baseline() {
   const p = join(ROOT, '.verify', 'v1.html');
@@ -174,7 +178,7 @@ function compareSnap(a, b) {
 }
 
 export async function compare(baseFile, newFile, { only = ONLY, quiet = false, scenarios = SCEN } = {}) {
-  const browser = await chromium.launch({ channel: CHANNEL });
+  const browser = await chromium.launch({ channel: CHANNEL, args: ARGS });
   const base = target(baseFile), neu = target(newFile), rows = [], flaky = [];
   let failed = 0;
   mkdirSync(OUT, { recursive: true });
