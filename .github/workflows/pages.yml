@@ -1,0 +1,64 @@
+# Builds dist/index.html, checks it against v1 (tag v1-single-file), and on main deploys it to GitHub Pages.
+name: Build, verify, deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the comparison reads v1 from the tag v1-single-file
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npx playwright install --with-deps chromium
+
+      - name: Build and check (copy figures, v1 comparison, keyboard)
+        run: npm test
+
+      - name: Keep the comparison's diff images
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: verify-diffs
+          path: .verify/out/
+          if-no-files-found: ignore
+          include-hidden-files: true # .verify/ is a dot folder
+
+      - name: Upload the site
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
