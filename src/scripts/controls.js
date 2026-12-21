@@ -14,7 +14,7 @@ import { lens } from './boards/emirate.js';
 const DRAW = [decade, flow, map, cohort, lens];
 const PLAY = 'تشغيل السنوات', STOP = 'إيقاف', TICK = 1100;
 let timer = 0;
-const stop = () => { clearInterval(timer); timer = 0; $('#play').textContent = PLAY; $('#play').classList.remove('run'); };
+const stop = () => { clearInterval(timer); timer = 0; st.run = false; $('#play').textContent = PLAY; $('#play').classList.remove('run'); $('.kpi').removeAttribute('aria-busy'); };
 /* the selection in words, for the lead paragraph and the evidence dialog's title */
 const KN = Object.fromEntries(KINDS.slice(1));
 const desc = () => [KN[st.k], st.t && D.names[st.t], st.mo && MO[st.mo - 1], st.l && LEAD[st.l], st.y0 === st.y1 ? st.y0 : allYears() ? '' : 'من ' + st.y0 + ' إلى ' + st.y1].filter(Boolean).join('، ') || ALL_EVENTS;
@@ -43,7 +43,7 @@ function phone() {
 const tabs = f => $$('nav button').forEach((n, i) => { n.innerHTML = f(B[i]); });
 function phoneRender(es) {
   const all = allYears() && !st.t && st.k === 'all' && !st.mo && !st.l, on = st.b < 3;
-  dock.hidden = !on; dock.querySelector('.sel').hidden = all;
+  dock.hidden = !on; dock.querySelector('.sel').hidden = all || st.run;
   dock.querySelector('.now').innerHTML = `<b>${cnt(es.length)}</b><span>${desc()}</span>`;
   // the years' bars: the events of each year under the other filters, on one scale
   const by = YS.map(y => F('y').filter(e => e.y === y).length), mx = Math.max(1, ...by);
@@ -73,7 +73,7 @@ function render() {
 }
 /* a year button: from the whole decade it picks one year; a second year makes a range; the same year again resets */
 function pickYear(y) {
-  stop();
+  stop(); st.grow = false;
   if (allYears()) st.y0 = st.y1 = y;
   else if (st.y0 === st.y1 && st.y0 !== y) { const a = st.y0; st.y0 = Math.min(a, y); st.y1 = Math.max(a, y); }
   else if (st.y0 === y && st.y1 === y) { st.y0 = 2016; st.y1 = 2026; }
@@ -88,17 +88,33 @@ function dragYears() {
   addEventListener('pointermove', ev => {
     if (!from) return;
     const y = at(ev.clientX); if (!y || (!moved && y === from)) return;
-    if (!moved) { moved = true; stop(); if (!allYears() && st.y0 !== st.y1) from = from === st.y0 ? st.y1 : from === st.y1 ? st.y0 : from; }
+    if (!moved) { moved = true; stop(); st.grow = false; if (!allYears() && st.y0 !== st.y1) from = from === st.y0 ? st.y1 : from === st.y1 ? st.y0 : from; }
     const a = Math.min(from, y), b = Math.max(from, y); if (a !== st.y0 || b !== st.y1) { st.y0 = a; st.y1 = b; render(); }
   });
   const end = () => { from = 0; }; addEventListener('pointerup', end); addEventListener('pointercancel', end);
   // a drag that ends on the button it began on is still a drag, not a click
   bar.addEventListener('click', ev => { if (moved) { ev.stopPropagation(); moved = false; } }, true);
 }
-function play() {
-  if (timer) return stop();
-  st.y0 = 2016; st.y1 = 2016; resetSeen(); render(); $('#play').textContent = STOP; $('#play').classList.toggle('run', narrow());
-  timer = setInterval(() => { if (st.y1 >= 2026) return stop(); st.y1++; render(); }, TICK);
+/* the years one by one, each added to the ones before it: on board 1 a ring of the clock, on board 3 the places' dots.
+   Stopped part way it goes on from there; from the end, or from a chosen period, it starts again at 2016. */
+function play(ev, tick = TICK) {
+  if (timer) { stop(); render(); return; }
+  if (st.grow && !allYears()) st.y1++; else { st.y0 = 2016; st.y1 = 2016; resetSeen(); }
+  // aria-busy: a screen reader is told the numbers once the years stop, not at every step
+  st.grow = st.run = true; render(); $('#play').textContent = STOP; $('#play').classList.toggle('run', narrow()); $('.kpi').setAttribute('aria-busy', 'true');
+  timer = setInterval(() => { if (st.y1 >= 2026) return stop(); st.y1++; render(); }, tick);
+}
+/* The first visit opens on the clock drawing itself, ring by ring, in about four seconds: it shows that a ring is a year
+   and that the page moves. Once per visit; never with reduced motion; the first tap, click or key ends it. */
+function intro() {
+  try { if (sessionStorage.getItem('ten-years-intro')) return; sessionStorage.setItem('ten-years-intro', 1); } catch { return; }
+  if (st.b || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  play(null, 340);
+  const end = ev => {
+    removeEventListener('click', end, true); removeEventListener('keydown', end, true); removeEventListener('pointermove', drag, true);
+    if (timer && !ev.target.closest?.('#play')) { stop(); st.grow = false; st.y1 = 2026; render(); }
+  }, drag = ev => { if (ev.buttons && ev.target.closest?.('.yrs')) end(ev); };
+  addEventListener('click', end, true); addEventListener('keydown', end, true); addEventListener('pointermove', drag, true);
 }
 
 export function initControls() {
@@ -112,12 +128,13 @@ export function initControls() {
   seg('.kind', KINDS, v => { st.k = v; render(); });
   $('#topic').append(...[['', ALL_TOPICS], ...TP.map(t => [t, D.names[t]])].map(([v, l]) => new Option(l, v))); $('#topic').onchange = ev => { st.t = ev.target.value; render(); };
   $('#list').onclick = () => open(desc(), F());
-  $('#clear').onclick = () => { stop(); Object.assign(st, { y0: 2016, y1: 2026, t: '', k: 'all', mo: 0, l: '' }); render(); };
+  $('#clear').onclick = () => { stop(); Object.assign(st, { grow: false, y0: 2016, y1: 2026, t: '', k: 'all', mo: 0, l: '' }); render(); };
   $('#play').onclick = play; dragYears();
   // arrows move between boards (in RTL, left is next); not while the dialog or a select has the keys
   addEventListener('keydown', ev => { if ($('#dlg').open || /SELECT|INPUT/.test(ev.target.tagName)) return; const d = { ArrowLeft: 1, ArrowRight: -1 }[ev.key]; if (d && B[st.b + d]) go(st.b + d); });
   // the stage's size changes with the frame (and with portrait/landscape): redraw the board on screen once a frame
-  let rs = 0; new ResizeObserver(() => { cancelAnimationFrame(rs); rs = requestAnimationFrame(() => narrow() === !!dock ? DRAW[st.b]() : render()); }).observe($('.stage'));
+  // on a phone only the width counts: the height is the drawing's own
+  let rs = 0, size = ''; new ResizeObserver(([{ contentRect: r }]) => { const now = narrow() ? 'w' + r.width : r.width + 'x' + r.height; if (now === size) return; size = now; cancelAnimationFrame(rs); rs = requestAnimationFrame(() => narrow() === !!dock ? DRAW[st.b]() : render()); }).observe($('.stage'));
   // the first draw waits for the fonts, so every measured label has its final width; #2 .. #5 opens that board
-  document.fonts.ready.then(() => go(Math.min(4, Math.max(0, (parseInt(location.hash.slice(1)) || 1) - 1))));
+  document.fonts.ready.then(() => go(Math.min(4, Math.max(0, (parseInt(location.hash.slice(1)) || 1) - 1)))).then(intro);
 }

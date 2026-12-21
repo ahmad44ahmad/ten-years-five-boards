@@ -8,7 +8,7 @@ import { ROOT } from './build.mjs';
 import { ARGS } from './verify/compare.mjs';
 
 const browser = await chromium.launch({ channel: process.env.PW_CHANNEL || 'chromium', args: ARGS });
-const page = await browser.newPage({ viewport: { width: 1560, height: 900 } });
+const page = await browser.newPage({ viewport: { width: 1560, height: 900 }, reducedMotion: 'reduce' });
 await page.goto(pathToFileURL(join(ROOT, 'dist', 'index.html')).href + '#1');
 await page.evaluate(() => document.fonts.ready);
 await page.waitForTimeout(1000);

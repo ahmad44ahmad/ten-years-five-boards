@@ -1,6 +1,6 @@
 /* board 1, the decade on one screen: clock, heat, donut, reading */
 import { D, EV, YS, TP } from '../core/data.js';
-import { st, F, outY, tog } from '../core/state.js';
+import { st, F, outY, allYears, tog } from '../core/state.js';
 import { $, el, R, S, T, box, pt, arc, narrow } from '../core/dom.js';
 import { C } from '../core/palette.js';
 import { sum, pc, cnt, pts, cntPts } from '../core/format.js';
@@ -15,13 +15,16 @@ const ramp = n => n === 0 ? [C.navy3, 1] : n === 1 ? [C.teal, .5] : n === 2 ? [C
 
 function clock() {
   const s = $('#clock'), [w, h] = box(s), P = Math.min(w, h) / 2, cx = w / 2, cy = h / 2, slim = narrow(), fs = slim ? 13 : Math.max(13, .95 * R());
-  const es = F('mo'), r0 = .19 * P, r1 = .72 * P, dr = (r1 - r0) / 11, tot = MO.map((_, m) => es.filter(e => e.mo === m + 1)), mx = Math.max(1, ...tot.map(a => a.length)), da = Math.PI / 6;
+  const es = F('mo'), r0 = .19 * P, r1 = .72 * P, dr = (r1 - r0) / 11, tot = MO.map((_, m) => es.filter(e => e.mo === m + 1)),
+    // while the years play, the months' bars keep the whole decade's scale, so they only grow
+    all = st.grow ? F('mo', 'y') : es, mx = Math.max(1, ...MO.map((_, m) => all.filter(e => e.mo === m + 1).length)), da = Math.PI / 6;
   MO.forEach((name, m) => {
     const a0 = m * da + .012, a1 = (m + 1) * da - .012, am = (a0 + a1) / 2, g = S(s, 'g', st.mo && st.mo !== m + 1 ? { class: 'off' } : {});
     YS.forEach((y, i) => {
       // December 2026 lies after the register's last day
       const c = tot[m].filter(e => e.y === y), gone = m === 11 && y === 2026, [col, op] = gone ? [C.navy, 1] : ramp(c.length), p = S(g, 'path', { d: arc(cx, cy, r0 + i * dr + .8, r0 + (i + 1) * dr - .8, a0, a1), fill: col, ...(gone ? { stroke: C.b60, 'stroke-dasharray': '3 3' } : {}), 'fill-opacity': outY(y) ? .25 : op });
       hov(p, gone ? tipHtml('ديسمبر 2026', 'خارج مدة السجل') : tipHtml(`${name} ${y}`, cntPts(c.length, sum(c, 'm'))));
+      if (st.run && y === st.y1) p.classList.add('ring');
       p.classList.add('hit'); p.addEventListener('click', () => c.length && open(name + ' ' + y, c));
       if (c.length) keys(p, `${name} ${y}، ${cntPts(c.length, sum(c, 'm'))}`, () => open(name + ' ' + y, c));
       const k = sum(c, 'm'); for (let j = 0; j < k; j++) { const [x, yy] = pt(cx, cy, r0 + (i + .5) * dr, am + (j - (k - 1) / 2) * 9 / (r0 + i * dr)); S(g, 'circle', { cx: x, cy: yy, r: Math.max(2.4, dr * .23), fill: C.or, stroke: C.navy, 'stroke-width': 1, 'pointer-events': 'none' }); }
@@ -29,13 +32,14 @@ function clock() {
     // the month's total as a bar outside the rings, its turning points in orange
     const n = tot[m].length, k = sum(tot[m], 'm'), top = .14 * P, b0 = r1 + 4, bk = b0 + top * k / mx, bn = b0 + top * n / mx;
     const wa = .16; if (n - k) S(g, 'path', { d: arc(cx, cy, bk, bn, am - wa, am + wa), fill: C.b20 }); if (k) S(g, 'path', { d: arc(cx, cy, b0, bk, am - wa, am + wa), fill: C.or });
-    const big = st.mo ? st.mo === m + 1 : n === mx;
+    const big = st.mo ? st.mo === m + 1 : n > 0 && n === Math.max(...tot.map(a => a.length));
     const [nx, ny] = pt(cx, cy, .945 * P, am);
     const word = (y, t) => T(g, nx, y, t, { s: fs, w: big ? 800 : 400, c: big ? C.white : C.b20, halo: C.navy2 });
     // on a phone the months at the sides take two lines, so they stay inside the card
     if (slim && Math.abs(Math.sin(am)) > .5) { word(ny - .6 * fs, name); word(ny + .6 * fs, String(n)); } else word(ny, `${name} ${n}`);
     const hit = S(g, 'path', { d: arc(cx, cy, slim ? r0 : r1 + 2, P, a0, a1), fill: 'transparent' }); /* a ring is thinner than a finger: on a phone the whole month is one target */ act(hit, name + ' ' + cnt(n), () => tog('mo', m + 1, 0)); hov(hit, tipHtml(name, cntPts(n, k)));
   });
+  if (st.grow && !allYears()) T(s, w, (slim ? 1.1 : 1.6) * fs, 'حتى ' + st.y1, { s: (slim ? 1.5 : 1.9) * fs, w: 800, at: 'left', c: C.white });
   const c = F(); T(s, cx, cy - fs * .5, String(c.length), { s: r0 * .78, w: 800, c: C.white }); T(s, cx, cy + r0 * .52, c.length % 100 >= 3 && c.length % 100 <= 10 ? 'أحداث' : 'حدثاً', { s: fs, c: C.b20 });
 }
 

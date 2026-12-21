@@ -1,0 +1,75 @@
+// The years on board 1 (playing them, choosing a period, the opening), on the laptop stage and on a phone: all added
+// after v1. Also the two things compare.mjs leaves out: board 1's filter bar and the navy bar's run to the window's edges.
+//   node tools/verify/play.mjs [--new FILE|URL] [--engines chromium,webkit]
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import * as pw from 'playwright';
+import { ROOT } from '../build.mjs';
+import { ARGS } from './compare.mjs';
+
+const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : args[i + 1]; };
+const file = opt('new', join(ROOT, 'dist', 'index.html')), URL_ = /^https?:/.test(file) ? file : pathToFileURL(resolve(file)).href;
+let bad = 0, good = 0;
+const check = (ok, what, detail = '') => { if (ok) good++; else { bad++; console.log(`FAIL  ${what}${detail !== '' ? ': ' + detail : ''}`); } };
+const LAPTOP = { viewport: { width: 1536, height: 740 } }, PHONE = { viewport: { width: 440, height: 780 }, isMobile: true, hasTouch: true };
+const kpi = p => p.locator('.kpi b').allTextContents().then(a => a.join()), corner = p => p.evaluate(() => [...document.querySelectorAll('#clock text')].map(n => n.textContent).find(t => t.startsWith('حتى')) || '');
+const years = p => p.evaluate(() => document.querySelector('.yrs').classList.contains('all') ? 'all' : [...document.querySelectorAll('.yrs [aria-pressed=true]')].map(n => n.dataset.v).join());
+/* events up to each year: 7, 13, 9, 21, 25, 16, 29, 18, 18, 23, 27 */
+const UPTO = { 2016: 7, 2017: 20, 2018: 29, 2019: 50, 2020: 75, 2026: 206 };
+
+for (const e of opt('engines', process.env.PHONE_ENGINES || 'chromium').split(',')) {
+  const browser = await pw[e].launch(e === 'chromium' ? { channel: process.env.PW_CHANNEL || 'chromium', args: ARGS } : {});
+  const open = async (o, motion, fake) => {
+    const ctx = await browser.newContext({ ...o, reducedMotion: motion }), p = await ctx.newPage(), log = []; ctx.setDefaultTimeout(10000);
+    p.on('pageerror', x => log.push(x.message)); p.on('console', m => m.type() === 'error' && log.push(m.text()));
+    if (fake) await p.clock.install({ time: new Date('2026-12-01T09:00:00+03:00') });
+    await p.goto(URL_ + '#1'); await p.waitForFunction(() => document.querySelector('.kpi')?.childElementCount > 0);
+    if (fake) await p.clock.pauseAt(new Date('2026-12-01T09:10:00+03:00'));
+    return { p, log, done: () => ctx.close() };
+  };
+  await Promise.all([['laptop', LAPTOP], ['phone', PHONE]].flatMap(([name, o]) => {
+    const who = `${e} ${name}: `, press = (p, q) => o.hasTouch ? p.locator(q).tap() : p.locator(q).click();
+    return [
+      (async () => {
+        const { p, log, done } = await open(o, 'reduce', true), step = n => p.clock.runFor(1100 * n + 20);
+        check(await kpi(p) === '206,42,38,47' && !(await corner(p)), who + 'with reduced motion the page opens on the whole decade, still', await kpi(p));
+        await press(p, '#play'); check((await kpi(p)).startsWith(UPTO[2016] + ','), who + 'play starts at 2016', await kpi(p));
+        await step(3); check((await kpi(p)).startsWith(UPTO[2019] + ',') && await corner(p) === 'حتى 2019' && await years(p) === '2016,2017,2018,2019', who + 'each second adds a year, named on the clock', [await kpi(p), await corner(p), await years(p)].join(' '));
+        const rings = await p.evaluate(() => [...document.querySelectorAll('#clock .ring')].length); check(rings === 12, who + 'the new year is a ring of twelve months', rings);
+        await press(p, '#play'); await step(5); check((await kpi(p)).startsWith(UPTO[2019] + ','), who + 'the same button holds it', await kpi(p));
+        await press(p, '#play'); check((await kpi(p)).startsWith(UPTO[2020] + ','), who + 'and goes on from there', await kpi(p));
+        await step(8); check(await kpi(p) === '206,42,38,47' && await years(p) === 'all' && !(await corner(p)), who + 'it ends on the whole decade', await kpi(p));
+        check(!log.length, who + 'no console errors', log.join(' | ')); await done();
+      })(),
+      (async () => {
+        const { p, log, done } = await open(o, 'no-preference'), seen = new Set(), t0 = Date.now();
+        while (Date.now() - t0 < 9000) { const y = await corner(p); if (y) seen.add(y); else if (seen.size) break; await p.waitForTimeout(60); }
+        const took = Date.now() - t0;
+        check(seen.size >= 8 && took < 6500 && await kpi(p) === '206,42,38,47', who + 'the first visit draws the decade in once', `${seen.size} years seen, ${took} ms, ${await kpi(p)}`);
+        await p.reload(); await p.waitForTimeout(900); check(!(await corner(p)) && await kpi(p) === '206,42,38,47', who + 'and not again in the same visit', await kpi(p));
+        check(!log.length, who + 'no console errors in the opening', log.join(' | ')); await done();
+      })(),
+      (async () => {
+        const { p, done } = await open(o, 'no-preference'); await p.waitForTimeout(700);
+        await press(p, o.hasTouch ? '.kpi button:nth-child(2)' : '.kind button[data-v="m"]'); await p.waitForTimeout(700);
+        check((await kpi(p)).startsWith('42,42,') && await years(p) === 'all', who + 'a tap during the opening ends it, and does what it was meant to', await kpi(p) + ' ' + await years(p)); await done();
+      })(),
+      ...(name === 'phone' ? [] : [(async () => {
+        const { p, done } = await open(o, 'reduce'), mid = async y => { const r = await p.locator(`.yrs button[data-v="${y}"]`).boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+        await p.mouse.move(...await mid(2018)); await p.mouse.down(); await p.mouse.move(...await mid(2020)); await p.mouse.move(...await mid(2023)); await p.mouse.up();
+        check(await years(p) === '2018,2019,2020,2021,2022,2023', who + 'the mouse drawn along the years picks a period', await years(p));
+        const row = await p.evaluate(() => { const a = [...document.querySelectorAll('.ctl > *')].filter(n => n.offsetWidth).map(n => n.getBoundingClientRect()), box = document.querySelector('.ctl').getBoundingClientRect(); return { n: a.length, one: Math.max(...a.map(r => r.top)) < Math.min(...a.map(r => r.bottom)), inside: a.every(r => r.left >= box.left && r.right <= box.right) }; });
+        check(row.n === 6 && row.one && row.inside, who + 'the filter bar with everything in it is one row', JSON.stringify(row));
+        for (const [w, h] of [[1536, 740], [1366, 1000]]) { await p.setViewportSize({ width: w, height: h }); await p.locator('nav button').nth(1).click(); await p.waitForTimeout(150);
+          const edge = await p.evaluate(() => { const r = document.querySelector('.top').getBoundingClientRect(), at = (x, y) => document.elementFromPoint(x, y); return { left: r.left, top: r.top, h: r.height, scroll: document.documentElement.scrollWidth > innerWidth || document.documentElement.scrollHeight > innerHeight }; });
+          const { PNG } = await import('pngjs'), s = PNG.sync.read(await p.screenshot()), px = (x, y) => [...s.data.subarray((y * s.width + x) * 4, (y * s.width + x) * 4 + 3)].join();
+          const y = Math.round(edge.top + edge.h / 2), below = Math.round(edge.top + edge.h + 12);
+          check(px(2, y) === '15,49,68' && px(w - 3, y) === '15,49,68' && px(w >> 1, 1) === '15,49,68' && px(2, below) === '255,255,255' && !edge.scroll, `${who}the navy bar reaches the edges of a ${w}x${h} window, and only it`, [px(2, y), px(w - 3, y), px(w >> 1, 1), px(2, below), edge.scroll].join(' / ')); }
+        await done();
+      })()]),
+    ];
+  }));
+  await browser.close();
+}
+console.log(`\n${bad ? 'FAIL' : 'PASS'}: the years on board 1, ${good} checks passed, ${bad} failed.`);
+process.exit(bad ? 1 : 0);
