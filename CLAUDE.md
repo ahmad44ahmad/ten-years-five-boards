@@ -18,12 +18,15 @@ npm test                    # build + check:copy + verify + verify:keys
 The checks run in Playwright's full Chromium in the new headless mode (channel `chromium`): its default headless
 shell renders v1 against itself with pixel noise, the full browser does not. `PW_CHANNEL=chrome` uses an installed Chrome.
 `verify` takes `--only <scenario>`, `--base`, `--new`, `--allow-attrs a,b` and `--self-test` (v1 against itself,
-plus two deliberate mutants that must fail). A pixel-only failure is rerun up to twice and reported as a flake.
-A pixel counts as different when a channel moves by more than 8 levels (`--tolerance N`, env `VERIFY_TOLERANCE`):
-Chromium on GitHub's Linux runners rasterises the same page with up to 6 levels of noise. Colours are held exactly
-another way: every element's computed colours, opacity and font are part of the DOM comparison. Every check launches
-Chromium with CPU rasterisation (`ARGS` in `compare.mjs`): the default GPU path on Linux draws curve edges differently
-from run to run.
+plus three deliberate mutants that must fail: a colour, a number, and a corner radius only pixels can see).
+- Colours are compared exactly: every element's computed colours, opacity and font are part of the DOM comparison.
+- A pixel counts as different when a channel moves by more than 8 levels (`--tolerance N`, env `VERIFY_TOLERANCE`).
+  On Windows the pixels are exact; on GitHub's Linux runners Chromium draws the same page with up to 6 levels of noise.
+- Pixels alone differ, the DOM equal: v1 is reloaded alone, up to 10 times, and the state passes only when v1 itself
+  draws the new build's picture. On Linux v1 draws board 4's portrait view two ways (a card's last pixel row white in
+  8 of 20 loads, page grey in 12); the summary names such states. A real change never appears among v1's pictures.
+- Every check launches Chromium with `ARGS` from `compare.mjs` (`--disable-gpu --disable-partial-raster
+  --disable-skia-runtime-opts`): on Linux, without them, curve edges differed by up to 46 levels from run to run.
 
 ## How the build works (tools/build.mjs)
 - CSS: the `<link rel="stylesheet">` block in `src/index.html` is inlined in that order. **The order is the
