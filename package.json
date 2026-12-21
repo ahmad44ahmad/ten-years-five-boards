@@ -13,6 +13,7 @@
     "verify": "node tools/verify/compare.mjs --allow-attrs tabindex,role,aria-label,aria-controls",
     "verify:keys": "node tools/verify/keyboard.mjs",
     "check:copy": "node tools/verify/check-copy.mjs",
+    "og": "node tools/og.mjs",
     "perf": "node tools/verify/perf.mjs",
     "test": "npm run build && npm run check:copy && npm run verify && npm run verify:keys"
   },

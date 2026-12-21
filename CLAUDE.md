@@ -12,6 +12,7 @@ npm run dev                 # rebuild on change, serve at http://localhost:4173
 npm run check:copy          # the 19 figures written in the prose, recomputed from src/data/events.json
 npm run verify              # against v1 (tag v1-single-file): 37 scenarios, pixels + DOM + console + requests
 npm run verify:keys         # keyboard reach and names on every board (new behaviour, no v1 to compare)
+npm run og                  # redraw src/assets/og.jpg, the link-preview picture, from the built page (build first)
 npm run perf                # render time per board, v1 against the build (a measurement, not a gate)
 npm test                    # build + check:copy + verify + verify:keys
 ```
@@ -37,6 +38,8 @@ plus three deliberate mutants that must fail: a colour, a number, and a corner r
   inside the Google Sites embed.
 - Data: `src/data/events.json` goes into `<script id="data" type="application/json">`, compacted, `</` escaped.
 - Logo: `<!-- build:include assets/logo.svg -->`. The ministry logo is used as is: never edited or recoloured.
+- Link preview: the `og:` tags in `src/index.html` point to the published address of `og.jpg`, which the build copies
+  beside `dist/index.html`. Only link crawlers fetch it; the page itself never does, and the embed does not need it.
 - Guards (the build fails): a character the page uses that the subset fonts lack; a colour in
   `src/scripts/core/palette.js` that differs from its token of the same name in `src/styles/tokens.css`; an
   unresolved build marker; `</script` or `<!--` inside an inlined script or the data.
