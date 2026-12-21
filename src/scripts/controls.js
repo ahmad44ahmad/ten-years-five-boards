@@ -93,6 +93,8 @@ function dragYears() {
     const a = Math.min(from, y), b = Math.max(from, y); if (a !== st.y0 || b !== st.y1) { st.y0 = a; st.y1 = b; render(); }
   });
   const end = () => { from = 0; }; addEventListener('pointerup', end); addEventListener('pointercancel', end);
+  // a drag that is choosing years is not a scroll: left to the browser, it may glide on and swallow the next tap
+  bar.addEventListener('touchmove', ev => { if (moved && ev.cancelable) ev.preventDefault(); }, { passive: false });
   // a drag that ends on the button it began on is still a drag, not a click
   bar.addEventListener('click', ev => { if (moved) { ev.stopPropagation(); moved = false; } }, true);
 }
