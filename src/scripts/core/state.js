@@ -1,9 +1,10 @@
 /* the shared selection state and the filter every board reads */
 import { EV } from './data.js';
 
-export const st = { b: 0, y0: 2016, y1: 2026, t: '', k: 'all', mo: 0, l: '', lens: 'l', age: false, yr: 2024 };
-/* the events the selection shows; skip names the one filter a chart applies itself ('y', 't', 'mo' or 'l') */
-export const F = skip => EV.filter(e => (skip === 'y' || (e.y >= st.y0 && e.y <= st.y1)) && (skip === 't' || !st.t || e.t === st.t) && (skip === 'mo' || !st.mo || e.mo === st.mo) && (skip === 'l' || !st.l || e.l === st.l) && (st.k === 'all' || e[st.k]));
+export const st = { b: 0, y0: 2016, y1: 2026, t: '', k: 'all', mo: 0, l: '', lens: 'l', age: false, yr: 2024, grow: false, run: false };
+/* the events the selection shows; skip names the filters a chart applies itself ('y', 't', 'mo' or 'l') */
+export const F = (...skip) => EV.filter(e => (skip.includes('y') || (e.y >= st.y0 && e.y <= st.y1)) && (skip.includes('t') || !st.t || e.t === st.t) && (skip.includes('mo') || !st.mo || e.mo === st.mo) && (skip.includes('l') || !st.l || e.l === st.l) && (st.k === 'all' || e[st.k]));
+/* grow: the decade is building up from 2016 (played, or stopped part way); run: it is playing now */
 /* a year outside the selected range */
 export const outY = y => y < st.y0 || y > st.y1;
 /* the whole decade is selected */

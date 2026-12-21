@@ -12,10 +12,11 @@ npm run dev                 # rebuild on change, serve at http://localhost:4173
 npm run check:copy          # the 19 figures written in the prose, recomputed from src/data/events.json
 npm run verify              # against v1 (tag v1-single-file), the laptop stage and print: pixels + DOM + console + requests
 npm run verify:phone        # the phone view: layout, figures against v1, touch (PHONE_ENGINES=chromium,webkit for Safari's engine)
+npm run verify:play         # the years on board 1: play, hold, go on, the opening, a period by drag; the navy bar's edges
 npm run verify:keys         # keyboard reach and names on every board (new behaviour, no v1 to compare)
 npm run og                  # redraw src/assets/og.jpg, the link-preview picture, from the built page (build first)
 npm run perf                # render time per board, v1 against the build (a measurement, not a gate)
-npm test                    # build + check:copy + verify + verify:keys + verify:phone
+npm test                    # build + check:copy + verify + verify:keys + verify:phone + verify:play
 ```
 The checks run in Playwright's full Chromium in the new headless mode (channel `chromium`): its default headless
 shell renders v1 against itself with pixel noise, the full browser does not. `PW_CHANNEL=chrome` uses an installed Chrome.
@@ -53,6 +54,10 @@ plus three deliberate mutants that must fail: a colour, a number, and a corner r
   560 px wide, portrait, or a phone on its side): a scrolling column. The query is written twice, in `fit-stage.js`
   and `styles/phone.css`: change both. Scripts ask `narrow()` (core/dom.js); what only the phone has (the dock, the
   next-board button, the numbers as filters) is created there and removed on the way back, so the laptop DOM stays v1's.
+- The years play on boards 1 and 3. On the first visit board 1 plays them once, fast (`intro()` in controls.js): this
+  is how a reader learns that the page moves, instead of a written instruction. Reduced motion turns it off.
+- `compare.mjs` leaves out what the laptop stage gained after v1: board 1's filter bar and the navy bar's run to the
+  window's edges (`SHOT`, `DOM`). `play.mjs` checks both. Name any further exception there; never widen the tolerance.
 - The phone view is judged by `phone.mjs`, not by v1: no sideways scroll, no label on another, no text under 12 px,
   the same figures as v1. Look at it in WebKit too: most readers open the link on an iPhone.
 - `box()` divides measured sizes by `__K`; `#tip` lives outside the body.
