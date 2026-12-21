@@ -26,10 +26,12 @@ jobs:
 
       - run: npm ci
 
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium webkit
 
-      - name: Build and check (copy figures, v1 comparison, keyboard)
+      - name: Build and check (copy figures, v1 comparison, keyboard, phone view)
         run: npm test
+        env:
+          PHONE_ENGINES: chromium,webkit # Safari's engine too: most readers open the link on an iPhone
 
       - name: Keep the comparison's diff images
         if: failure()

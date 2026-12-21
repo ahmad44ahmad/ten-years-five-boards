@@ -12,6 +12,7 @@ body[data-b="0"] #b0{display:grid;grid-template-columns:minmax(0,41fr) minmax(0,
 .hm .c{border-radius:3px;font-size:var(--s);position:relative;width:100%}
 .hm .c:hover{outline:2px solid #FFF}
 .hm .c.m::after{content:"";position:absolute;inset-block-start:15%;inset-inline-start:9%;width:.5rem;height:.5rem;border-radius:50%;background:var(--or);box-shadow:0 0 0 1.5px var(--navy)}
+.ring{animation:pop .45s}
 .hm .tt{font-weight:600}
 .hm .off,.off{opacity:.28}
 .low{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:1.2rem}

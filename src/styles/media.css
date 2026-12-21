@@ -1,7 +1,3 @@
-@media screen and (max-width:559px),screen and (orientation:portrait){
- body{display:block;overflow:auto}.top,.head{flex-wrap:wrap}nav{overflow-x:auto;margin:0;width:100%}nav button{flex:none}.kpi{flex-wrap:wrap}.yrs{overflow-x:auto;max-width:100%}
- .board{height:auto}body[data-b] .board{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:none!important}
- .draw{min-height:32rem;height:auto!important}#b2 .draw{min-height:46rem}#b3 .side .draw{min-height:16rem}.low,.dn,.st{grid-template-columns:minmax(0,1fr)}.card{overflow-x:auto}.hm,.pm,.ln,.co2{min-width:44rem;min-height:26rem}}
 @media print{@page{size:1560px 900px;margin:0}html,body{height:898px;overflow:hidden}body{-webkit-print-color-adjust:exact;print-color-adjust:exact}.ctl{visibility:hidden}#tip{display:none!important}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
