@@ -58,12 +58,12 @@ function go(i) {
 }
 function render() {
   phone();
-  const b = B[st.b], es = F(), slim = narrow();
-  $('h1').innerHTML = st.b === 1 ? LENS[st.lens].h : b.h; $('.head p').innerHTML = !slim && st.b < 3 && desc() !== ALL_EVENTS ? 'العنوان يصف العقد كله، والأرقام الآن لاختيارك: ' + desc() + '.' : b.p; $('.foot').innerHTML = FT[st.b];
+  const b = B[st.b], es = F(), slim = narrow(), still = st.run && !st.b; // board 1 while it plays: nobody has selected anything
+  $('h1').innerHTML = st.b === 1 ? LENS[st.lens].h : b.h; $('.head p').innerHTML = !slim && !still && st.b < 3 && desc() !== ALL_EVENTS ? 'العنوان يصف العقد كله، والأرقام الآن لاختيارك: ' + desc() + '.' : b.p; $('.foot').innerHTML = FT[st.b];
   $$('nav button').forEach((n, i) => n.setAttribute('aria-current', i === st.b)); $$('[data-on]').forEach(n => n.style.display = n.dataset.on.split(' ').includes(String(st.b)) ? '' : 'none');
   const press = (q, f) => $$(q + ' button').forEach(n => n.setAttribute('aria-pressed', f(n.dataset.v)));
   press('.lens', v => v === st.lens); press('.age', v => (v === '1') === st.age); press('.kind', v => v === st.k); press('.yrs', v => +v >= st.y0 && +v <= st.y1); $('.yrs').classList.toggle('all', allYears()); $('#topic').value = st.t;
-  $('#list').textContent = 'اعرض الأحداث (' + es.length + ')'; $('#clear').hidden = allYears() && !st.t && st.k === 'all' && !st.mo && !st.l;
+  $('#list').textContent = 'اعرض الأحداث (' + es.length + ')'; $('#clear').hidden = still || allYears() && !st.t && st.k === 'all' && !st.mo && !st.l;
   $('.kpi').replaceChildren(...kpis(es).map(([n, l, o], i) => {
     const tap = slim && st.b < 3, k = tap && KINDS[i][0], d = el(tap ? 'button' : 'div', o ? 'o' : '', `<b>${n}</b><span>${l}</span>`);
     if (tap) { d.setAttribute('aria-pressed', st.k === k); d.onclick = () => { st.k = st.k === k ? 'all' : k; render(); }; }
@@ -86,6 +86,7 @@ function dragYears() {
   const at = x => { const r = $$('.yrs button').map(n => n.getBoundingClientRect()), i = r.findIndex(q => x >= q.left && x < q.right); return i >= 0 ? 2016 + i : x >= r[0].right ? 2016 : x < r[10].left ? 2026 : 0; };
   bar.addEventListener('pointerdown', ev => { if (ev.button) return; moved = false; from = at(ev.clientX); });
   addEventListener('pointermove', ev => {
+    if (ev.pointerType === 'mouse' && !ev.buttons) from = 0; // released outside the window
     if (!from) return;
     const y = at(ev.clientX); if (!y || (!moved && y === from)) return;
     if (!moved) { moved = true; stop(); st.grow = false; if (!allYears() && st.y0 !== st.y1) from = from === st.y0 ? st.y1 : from === st.y1 ? st.y0 : from; }
@@ -134,7 +135,8 @@ export function initControls() {
   addEventListener('keydown', ev => { if ($('#dlg').open || /SELECT|INPUT/.test(ev.target.tagName)) return; const d = { ArrowLeft: 1, ArrowRight: -1 }[ev.key]; if (d && B[st.b + d]) go(st.b + d); });
   // the stage's size changes with the frame (and with portrait/landscape): redraw the board on screen once a frame
   // on a phone only the width counts: the height is the drawing's own
-  let rs = 0, size = ''; new ResizeObserver(([{ contentRect: r }]) => { const now = narrow() ? 'w' + r.width : r.width + 'x' + r.height; if (now === size) return; size = now; cancelAnimationFrame(rs); rs = requestAnimationFrame(() => narrow() === !!dock ? DRAW[st.b]() : render()); }).observe($('.stage'));
+  let rs = 0, size = ''; const watch = new ResizeObserver(([{ contentRect: r }]) => { const now = narrow() ? 'w' + r.width : r.width + 'x' + r.height; if (now === size) return; size = now; cancelAnimationFrame(rs); rs = requestAnimationFrame(() => narrow() === !!dock ? DRAW[st.b]() : render()); });
+  // the stage is watched only from the first draw on: a draw inside the observer's own frame is an error in the console
   // the first draw waits for the fonts, so every measured label has its final width; #2 .. #5 opens that board
-  document.fonts.ready.then(() => go(Math.min(4, Math.max(0, (parseInt(location.hash.slice(1)) || 1) - 1)))).then(intro);
+  document.fonts.ready.then(() => go(Math.min(4, Math.max(0, (parseInt(location.hash.slice(1)) || 1) - 1)))).then(() => { watch.observe($('.stage')); intro(); });
 }

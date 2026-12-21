@@ -113,7 +113,18 @@ async function touch(browser, tag) {
       ok(/^91 /.test(await now(p)), 'and counts their events (21 + 25 + 16 + 29)', await now(p));
       await slide(2022, 2024); ok(await on() === '2019,2020,2021,2022,2023,2024', 'from the end of the period, sliding moves that end', await on());
       await slide(2019, 2023); ok(await on() === '2023,2024', 'and so from its start', await on());
-      await p.locator('#clear').tap(); await year(2020).tap(); ok(await on() === '2020', 'a tap picks one year', await on());
+      // the same with the browser's own touch input (Chromium only), which obeys touch-action and may turn into a scroll
+      if (tag === 'chromium') {
+        await p.locator('#clear').tap(); const cdp = await ctx.newCDPSession(p), [a, b] = [await year(2018).boundingBox(), await year(2021).boundingBox()], y = a.y + a.height / 2, xs = [0, .2, .4, .6, .8, 1].map(t => a.x + a.width / 2 + (b.x - a.x) * t);
+        const send = (type, x) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+        await send('touchStart', xs[0]); for (const x of xs.slice(1)) await send('touchMove', x); await send('touchEnd'); await calm(p);
+        ok(await on() === '2018,2019,2020,2021', 'a real finger drawn along the years picks 2018 to 2021', await on());
+        // and one drawn up the page from the years scrolls it, choosing nothing
+        await p.locator('#clear').tap(); await p.evaluate(() => scrollTo(0, 200)); const from = await p.evaluate(() => scrollY), c = await year(2019).boundingBox();
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: c.x + 9, y: c.y + 20 }] }); for (let i = 1; i < 9; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: c.x + 9, y: c.y + 20 - 30 * i }] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await p.waitForTimeout(300);
+        ok(await on() === 'all' && await p.evaluate(() => scrollY) > from + 80, 'a finger drawn up from the years scrolls the page and picks nothing', await on() + ' ' + await p.evaluate(() => scrollY));
+      }
+      await p.evaluate(() => document.querySelector('#clear').hidden || document.querySelector('#clear').click()); await year(2020).tap(); ok(await on() === '2020', 'a tap picks one year', await on());
       await year(2023).tap(); ok(await on() === '2020,2021,2022,2023', 'a second year makes a period', await on());
       await p.close();
     })(),

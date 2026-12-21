@@ -87,9 +87,8 @@ const DOM = () => {
     if (n.nodeType !== 1 || n.tagName === 'SCRIPT') return null;
     // a board that is not on screen is not compared: v1 itself sometimes draws board 1 there before the first go()
     if (n.matches('section.board') && n.id !== 'b' + document.body.dataset.b) return { t: 'SECTION', a: { id: n.id }, c: [] };
-    if (n.matches('body[data-b="0"] .ctl')) return { t: 'DIV', a: { class: 'ctl' }, c: [] };
     const o = { t: n.tagName, a: {} }, cs = getComputedStyle(n);
-    for (const at of n.attributes) if (!(n.id === 'play' && at.name === 'data-on')) o.a[at.name] = at.value; // the boards that show it: 1 now, too
+    for (const at of n.attributes) if (!(n.id === 'play' && (at.name === 'data-on' || (at.name === 'style' && document.body.dataset.b === '0')))) o.a[at.name] = at.value;
     // the drawn colours, opacity and type of every element, exact: what pixels compared with a tolerance cannot prove
     o.s = ['color', 'background-color', 'border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color', 'fill', 'stroke', 'opacity', 'fill-opacity', 'stroke-opacity', 'font-family', 'font-size', 'font-weight', 'visibility'].map(k => cs.getPropertyValue(k)).join('|');
     if (n.tagName === 'SELECT') o.v = n.value;
@@ -100,9 +99,11 @@ const DOM = () => {
   return { html: [document.documentElement.className, document.documentElement.getAttribute('style')], hash: location.hash, body: ser(document.body), tip: ser(document.getElementById('tip')), kpi: [...document.querySelectorAll('.kpi b')].map(b => b.textContent), dlg: document.querySelectorAll('#dl li').length };
 };
 
-/* What was changed on the laptop stage after v1, and so is left out of the comparison: board 1's filter bar, which gained
-   the play button, and the navy bar's run to the window's edges. play.mjs checks both. */
-const SHOT = p => ({ animations: 'disabled', caret: 'hide', mask: [p.locator('body[data-b="0"] .ctl')], style: 'html.fit body{overflow:hidden!important}html.fit .top{box-shadow:none!important;clip-path:none!important}' });
+/* What the laptop stage gained after v1, and so is left out of the comparison. Board 1's filter bar gained the play
+   button, which moves its neighbours: its pixels are masked, its DOM is still compared but for the button's own style and
+   data-on. The navy bar runs on beside the stage: that is switched off here, with the body's clipping put back, which
+   draws the one column of pixels where they meet as v1 does. play.mjs checks both. */
+const SHOT = p => ({ animations: 'disabled', caret: 'hide', mask: [p.locator('body[data-b="0"] .ctl')], style: 'html.fit body{overflow:hidden!important}html.fit .top{border-image:none!important}' });
 
 async function run(browser, url, sc) {
   const ctx = await browser.newContext({ viewport: { width: sc.vp[0], height: sc.vp[1] }, deviceScaleFactor: 1, reducedMotion: 'reduce', locale: 'ar-SA', timezoneId: 'Asia/Riyadh' });
