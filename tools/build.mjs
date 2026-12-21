@@ -1,6 +1,6 @@
 // Builds dist/index.html: one self-contained file (fonts, styles, data, scripts inline), ready to paste
 // into a Google Sites embed. Usage: node tools/build.mjs [--no-minify]
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { copyFileSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, extname, join, posix, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as esbuild from 'esbuild';
@@ -88,6 +88,8 @@ export async function build({ minify = true, out = join(ROOT, 'dist', 'index.htm
   if (/data-src=|build:include|<link /.test(html)) fail('a build marker was left unresolved');
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, html);
+  // the link-preview picture: read by WhatsApp and the like from the published address, never by the page
+  copyFileSync(join(SRC, 'assets', 'og.jpg'), join(dirname(out), 'og.jpg'));
   return { out, bytes: Buffer.byteLength(html) };
 }
 
