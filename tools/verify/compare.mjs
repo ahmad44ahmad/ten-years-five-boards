@@ -28,9 +28,9 @@ const CHANNEL = opt('channel', process.env.PW_CHANNEL || 'chromium');
    noise in anti-aliased edges, run to run. Text, shape and layout changes move pixels by far more than 8. Colours are
    compared exactly by another route: every element's computed colours below (a one-level colour change is caught). */
 const TOL = +opt('tolerance', process.env.VERIFY_TOLERANCE ?? 8);
-/* Rasterise on the CPU, in one pass: on GitHub's Linux runners the default GPU path (SwiftShader) draws the same curve
-   edge with a different coverage from run to run (up to 46 levels on one pixel of an arc, the logo's blades included).
-   Exported for the other checks, so every page is drawn the same way. */
+/* Measured on GitHub's Linux runners: without these three flags, curve edges identical in both files (an arc of the
+   clock, a blade of the logo) differed by up to 46 levels on one pixel from run to run; with them those differences did
+   not recur. Which of the three does it was not isolated. Exported for the other checks, so every page is drawn alike. */
 export const ARGS = ['--disable-gpu', '--disable-partial-raster', '--disable-skia-runtime-opts'];
 
 export function baseline() {
@@ -179,18 +179,19 @@ function compareSnap(a, b) {
 
 export async function compare(baseFile, newFile, { only = ONLY, quiet = false, scenarios = SCEN } = {}) {
   const browser = await chromium.launch({ channel: CHANNEL, args: ARGS });
-  const base = target(baseFile), neu = target(newFile), rows = [], flaky = [];
+  const base = target(baseFile), neu = target(newFile), rows = [], ways = [];
+  let pixelFails = 0;
   let failed = 0;
   mkdirSync(OUT, { recursive: true });
   const check = async sc => {
-    const A = await run(browser, base, sc), B = await run(browser, neu, sc), bad = [], here = [];
+    const A = await run(browser, base, sc), B = await run(browser, neu, sc), bad = [], here = [], px = [];
     let pixelOnly = true;
     if (A.snaps.length !== B.snaps.length) { bad.push(`snapshots ${A.snaps.length} vs ${B.snaps.length}`); pixelOnly = false; }
     A.snaps.forEach((a, i) => {
       const b = B.snaps[i]; if (!b) return;
       const r = compareSnap(a, b), tag = `${sc.name}.${a.label}`;
       here.push({ tag, px: r.px.n, noise: r.px.noise || 0, added: r.added });
-      if (r.px.n) { bad.push(`${tag}: ${r.px.n === Infinity ? r.px.size : r.px.n + ' px differ'}`); writeFileSync(join(OUT, tag + '.base.png'), a.png); writeFileSync(join(OUT, tag + '.new.png'), b.png); if (r.px.diff) writeFileSync(join(OUT, tag + '.diff.png'), r.px.diff); }
+      if (r.px.n) { px.push(i); bad.push(`${tag}: ${r.px.n === Infinity ? r.px.size : r.px.n + ' px differ'}`); writeFileSync(join(OUT, tag + '.base.png'), a.png); writeFileSync(join(OUT, tag + '.new.png'), b.png); if (r.px.diff) writeFileSync(join(OUT, tag + '.diff.png'), r.px.diff); }
       if (r.problems.length) { bad.push(`${tag}: DOM\n      ` + r.problems.join('\n      ')); pixelOnly = false; }
     });
     const other = [];
@@ -200,21 +201,32 @@ export async function compare(baseFile, newFile, { only = ONLY, quiet = false, s
     if (sc.name === 'board1@1366x768') { const k = B.snaps[0].dom.kpi.join(','); if (k !== '206,42,38,47') other.push(`board 1 KPIs read ${k}, not 206,42,38,47`); }
     if (sc.name === 'b1-dialog' && B.snaps[0].dom.dlg !== 206) other.push(`the dialog opened with ${B.snaps[0].dom.dlg} events, not 206`);
     if (other.length) pixelOnly = false;
-    return { bad: [...bad, ...other], pixelOnly, here };
+    return { bad: [...bad, ...other], pixelOnly, here, px, B };
   };
   for (const sc of scenarios.filter(s => !only || s.name.includes(only))) {
-    let r = await check(sc), tries = 1;
-    // a difference in pixels alone, with the DOM equal, is rerun up to twice: the browser's rasteriser is not fully
-    // deterministic after a resize. A real difference repeats; a rerun that comes back clean is reported as a flake.
-    while (r.bad.length && r.pixelOnly && tries < 3) { const first = r.bad; r = await check(sc); tries++; if (!r.bad.length) flaky.push(`${sc.name} (clean on run ${tries}; first run: ${first.join('; ')})`); }
+    const r = await check(sc);
+    let loads = 0;
+    // Pixels alone differ, the DOM equal. On Linux v1 itself draws some states more than one way (board 4's portrait
+    // view: a card's last pixel row white in 8 of 20 loads, page grey in 12). So the new build's picture is kept and v1
+    // alone is reloaded, up to 10 times: a state passes only once v1 itself has drawn that picture (within TOL).
+    // A real change never appears among v1's own pictures, so it stays red.
+    if (r.bad.length && r.pixelOnly) {
+      const open = new Set(r.px);
+      while (open.size && loads < 10) {
+        const A = await run(browser, base, sc); loads++;
+        for (const i of [...open]) if (A.snaps[i] && pixels(A.snaps[i].png, r.B.snaps[i].png).n === 0) open.delete(i);
+      }
+      if (!open.size) { ways.push(`${sc.name}: ${r.px.map(i => r.here[i].tag.split('.').pop()).join(', ')} (v1 drew the build's picture on reload ${loads})`); r.bad = []; }
+      else r.bad.push(`v1 reloaded ${loads} times never drew the build's picture of ${[...open].map(i => r.here[i].tag).join(', ')}`);
+    }
     rows.push(...r.here);
-    if (r.bad.length) failed++;
-    if (!quiet) console.log(`${r.bad.length ? 'FAIL' : 'ok  '}  ${sc.name}  (${r.here.length} states${tries > 1 ? `, ${tries} runs` : ''})` + (r.bad.length ? '\n    ' + r.bad.join('\n    ') : ''));
+    if (r.bad.length) { failed++; if (r.pixelOnly) pixelFails++; }
+    if (!quiet) console.log(`${r.bad.length ? 'FAIL' : 'ok  '}  ${sc.name}  (${r.here.length} states${loads ? `, v1 reloaded ${loads}` : ''})` + (r.bad.length ? '\n    ' + r.bad.join('\n    ') : ''));
   }
   await browser.close();
-  if (flaky.length && !quiet) console.log('\nflakes, clean on a rerun:\n  ' + flaky.join('\n  '));
+  if (ways.length && !quiet) console.log('\nstates v1 itself draws more than one way, the build drawing one of them:\n  ' + ways.join('\n  '));
   const added = rows.reduce((s, r) => s + r.added, 0);
-  return { failed, flaky: flaky.length, states: rows.length, scenarios: new Set(rows.map(r => r.tag.split('.')[0])).size, added, noisy: rows.filter(r => r.noise).length };
+  return { failed, pixelFails, ways: ways.length, states: rows.length, scenarios: new Set(rows.map(r => r.tag.split('.')[0])).size, added, noisy: rows.filter(r => r.noise).length };
 }
 
 async function selfTest(baseFile) {
@@ -225,11 +237,15 @@ async function selfTest(baseFile) {
   const mk = (name, from, to) => { if (!src.includes(from)) throw new Error('mutant anchor missing: ' + from); const f = join(ROOT, '.verify', `mutant-${name}.html`); writeFileSync(f, src.replace(from, to)); mut.push([name, f]); };
   mk('colour', '--or:#F7941D', '--or:#F7941E');
   mk('number', '206 أحداث في قطاع', '207 أحداث في قطاع');
+  // a change only pixels can see (the cards' corner radius is not among the computed styles compared): the pixel path
+  // must fail it, through all of v1's reloads
+  mk('radius', '.card{background:var(--card);border-radius:8px', '.card{background:var(--card);border-radius:9px');
   let ok = same.failed === 0;
   for (const [name, f] of mut) {
     const r = await compare(baseFile, f, { quiet: true, scenarios: SCEN.filter(s => ['board1@1366x768', 'board5@1366x768'].includes(s.name)) });
-    console.log(`self-test mutant «${name}»: ${r.failed ? 'ok, caught' : 'FAIL, not caught'} (${r.failed} of ${r.scenarios} scenarios failed)`);
-    ok &&= r.failed > 0;
+    const byPixels = name !== 'radius' || (r.failed > 0 && r.pixelFails === r.failed);
+    console.log(`self-test mutant «${name}»: ${r.failed && byPixels ? 'ok, caught' : 'FAIL, not caught'} (${r.failed} of ${r.scenarios} scenarios failed, ${r.pixelFails} by pixels alone)`);
+    ok &&= r.failed > 0 && byPixels;
   }
   return ok;
 }
@@ -243,6 +259,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   // the built file may not be larger than v1 (a URL is fetched by the scenarios, not measured here)
   let big = false;
   if (!/^https?:/.test(newFile)) { const [a, b] = [baseFile, newFile].map(f => statSync(f).size); big = b > a; console.log(`${big ? 'FAIL' : 'ok  '}  size: ${b.toLocaleString('en-US')} bytes, v1 ${a.toLocaleString('en-US')}`); }
-  console.log(`\n${r.failed || big ? 'FAIL' : 'PASS'}: ${r.scenarios - r.failed} of ${r.scenarios} scenarios, ${r.states} states compared (pixels within ${TOL} levels in ${r.noisy}), ${r.flaky} pixel flake(s) clean on a rerun` + (ALLOW.size ? `, ${r.added} allowed attribute additions (${[...ALLOW].join(', ')})` : ''));
+  console.log(`\n${r.failed || big ? 'FAIL' : 'PASS'}: ${r.scenarios - r.failed} of ${r.scenarios} scenarios, ${r.states} states compared (pixels within ${TOL} levels in ${r.noisy}), ${r.ways} scenario(s) where v1 itself draws a state more than one way` + (ALLOW.size ? `, ${r.added} allowed attribute additions (${[...ALLOW].join(', ')})` : ''));
   process.exit(r.failed || big ? 1 : 0);
 }
