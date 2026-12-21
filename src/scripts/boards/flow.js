@@ -1,12 +1,43 @@
 /* board 2, the transition path: lens -> topic -> outcome */
 import { D, TP } from '../core/data.js';
 import { st, F } from '../core/state.js';
-import { $, el, R, S, T, box } from '../core/dom.js';
+import { $, el, R, S, T, box, narrow } from '../core/dom.js';
 import { C } from '../core/palette.js';
-import { sum, pc, cnt, pts } from '../core/format.js';
+import { sum, pc, cnt, pts, cntPts } from '../core/format.js';
 import { hov, act, keys, tipHtml } from '../tooltip.js';
 import { open } from '../evidence.js';
 import { LENS } from '../../data/copy.js';
+
+/* a label in lines of at most n letters */
+const wrap = (text, n) => text.split(' ').reduce((a, w) => { const l = a.length - 1; if (l >= 0 && (a[l] + ' ' + w).length <= n) a[l] += ' ' + w; else a.push(w); return a; }, []);
+
+/* On a phone the third column goes: the orange already is the outcome, and each topic's label counts it. What is left is
+   two columns, each node with room for its own label, however few its events. */
+function flowPhone(s, w, h, L, es, ks, ts) {
+  const f = 14, nw = 14, xa = w - 7.2 * f, xb = 7.6 * f, top = 2 * f, H = h - top - f, get = { a: e => String(e[st.lens]), t: e => e.t };
+  // the largest scale at which every node, or its label where that is taller, still fits the column
+  const slot = 3.6 * f, gap = 1.1 * f, need = (keys, g, u) => keys.reduce((n, k) => n + Math.max(slot, es.filter(e => g(e) === k).length * u + gap), 0);
+  let lo = 0, hi = H / es.length; for (let i = 0; i < 40; i++) { const u = (lo + hi) / 2; if (Math.max(need(ks, get.a, u), need(ts, get.t, u)) <= H) lo = u; else hi = u; }
+  const u = lo, col = (keys, g) => { const o = {}, spare = (H - need(keys, g, u)) / keys.length; let y = top; keys.forEach(k => { const v = es.filter(e => g(e) === k), room = Math.max(slot, v.length * u + gap) + spare; o[k] = { v, y: y + (room - v.length * u) / 2, mid: y + room / 2, top: y, room }; o[k].use = o[k].y; y += room; }); return o; };
+  const A = col(ks, get.a), M = col(ts, get.t), G = S(s, 'g', {}), rib = {};
+  [1, 0].forEach(m => { ks.forEach(k => ts.forEach(t => { const v = A[k].v.filter(e => e.t === t && e.m === m); if (v.length) { rib[m + k + t] = { v, y0: A[k].use }; A[k].use += v.length * u; } })); });
+  [1, 0].forEach(m => ts.forEach(t => ks.forEach(k => { const r = rib[m + k + t]; if (r) { r.y1 = M[t].use; M[t].use += r.v.length * u; } })));
+  [0, 1].forEach(m => ks.forEach(k => ts.forEach(t => {
+    const r = rib[m + k + t]; if (!r) return;
+    const x0 = xa, x1 = xb + nw, c = (x0 + x1) / 2, d = r.v.length * u, p = S(G, 'path', { d: `M${x0} ${r.y0}C${c} ${r.y0} ${c} ${r.y1} ${x1} ${r.y1}V${r.y1 + d}C${c} ${r.y1 + d} ${c} ${r.y0 + d} ${x0} ${r.y0 + d}Z`, fill: m ? C.or : C.b20, 'fill-opacity': m ? .88 : .62 });
+    act(p, `${L.o[k]}، ${D.names[t]}، ${cntPts(r.v.length, m ? r.v.length : 0)}`, () => open(L.o[k] + '، ' + D.names[t], r.v));
+  })));
+  T(s, xa, .7 * f, L.n, { at: 'right', w: 600, s: f, c: 'var(--mut)' }); T(s, xb + nw, .7 * f, 'الموضوع', { at: 'left', w: 600, s: f, c: 'var(--mut)' });
+  const node = (x, n, fill, name, lines, at, tx, x0, x1) => {
+    const g = S(s, 'g', {}); S(g, 'rect', { x, y: n.y, width: nw, height: Math.max(2, n.v.length * u), rx: 3, fill });
+    lines.forEach((t, i) => { const last = i === lines.length - 1; T(g, tx, n.mid + (i - (lines.length - 1) / 2) * 1.2 * f, t, { at, s: last ? 13 : f, w: last ? 400 : 600, c: last ? 'var(--mut)' : 'var(--ink)' }); });
+    // the node and its label are one target, as tall as the node's room
+    S(g, 'rect', { x: x0, y: n.top, width: x1 - x0, height: n.room, fill: 'transparent' }); act(g, name + ' ' + cntPts(n.v.length, sum(n.v, 'm')), () => open(name, n.v));
+  };
+  ks.forEach(k => node(xa, A[k], C.navy, L.o[k], [...wrap(L.o[k], 13), cnt(A[k].v.length)], 'right', xa + nw + .5 * f, xa, w));
+  ts.forEach(t => { const k = sum(M[t].v, 'm'); node(xb, M[t], C.teal, D.names[t], [...wrap(D.names[t], 18), cnt(M[t].v.length) + (k ? '، منها ' + k : '')], 'left', xb - .5 * f, 0, xb + nw); });
+  return A;
+}
 
 /* ribbons run from the lens's groups (right) through the topics to the outcome (left); thickness = events */
 export function flow() {
@@ -14,6 +45,7 @@ export function flow() {
   s.classList.remove('on');
   const ts = TP.filter(t => es.some(e => e.t === t)).sort((a, b) => { const q = t => { const v = es.filter(e => e.t === t); return sum(v, 'm') / v.length; }; return q(b) - q(a) || es.filter(e => e.t === b).length - es.filter(e => e.t === a).length; });
   if (!es.length) { T(s, w / 2, h / 2, 'لا أحداث بهذا الاختيار', { s: 1.4 * f }); return; }
+  if (narrow()) { rates(L, ks, flowPhone(s, w, h, L, es, ks, ts), es); return; }
   const nw = .9 * f, xa = w - 11.2 * f, xb = w * .42, xc = 8.5 * f, top = 2.2 * f, H = h - top - 4, gap = Math.min(1.1 * f, H * .25 / Math.max(1, ts.length - 1)), u = (H - gap * Math.max(0, ts.length - 1)) / es.length;
   const col = (keys, get) => { const g = keys.length > 1 ? (H - u * es.length) / (keys.length - 1) : 0, o = {}; let y = top; keys.forEach(k => { const v = es.filter(e => get(e) === k); o[k] = { y, v, in: y, o: y }; y += v.length * u + g; }); return o; };
   const A = col(ks, e => String(e[st.lens])), M = col(ts, e => e.t), O = col(['1', '0'].filter(k => es.some(e => String(e.m) === k)), e => String(e.m));
@@ -31,6 +63,11 @@ export function flow() {
   ts.forEach(t => { node(xb, M[t], C.teal, D.names[t], p => p._t[1] === t); const n = M[t].v.length, k = sum(M[t].v, 'm'), y = M[t].y + n * u / 2; if (n * u + gap > 2.75 * f) two(xb - .6 * f, M[t], D.names[t], `${cnt(n)}، ${k ? 'منها ' + pts(k) : 'بلا نقطة فارقة'}`, 'left', C.white); else T(s, xb - .6 * f, y, `${D.names[t]}: ${cnt(n)}${k ? '، منها ' + k : ''}`, { s: f, w: 600, at: 'left', halo: C.white }); });
   if (O[1]) { node(xc, O[1], C.or, 'نقاط فارقة', p => p._v.every(e => e.m)); two(xc - .6 * f, O[1], 'نقاط فارقة', cnt(O[1].v.length), 'left'); }
   if (O[0]) { node(xc, O[0], C.b40, 'بقية الأحداث', p => p._v.every(e => !e.m)); two(xc - .6 * f, O[0], 'بقية الأحداث', cnt(O[0].v.length), 'left'); }
+  rates(L, ks, A, es);
+}
+
+/* the side card: each group's share of turning points, the shown events' average as a dashed line */
+function rates(L, ks, A, es) {
   $('#rt').textContent = L.r; const avg = sum(es, 'm') / es.length;
   $('#rate').replaceChildren(...ks.map(k => [k, A[k].v, sum(A[k].v, 'm')]).sort((a, b) => b[2] / b[1].length - a[2] / a[1].length).map(([k, v, m]) => { const b = el('button', '', `<span class="n"><span>${L.o[k]}</span><b>${pc(m, v.length)}</b></span><span class="bar" style="display:block"><i style="width:${100 * m / v.length}%"></i><u style="inset-inline-start:${100 * avg}%"></u></span><span class="note">${m} من ${v.length}</span>`); act(b, L.o[k], () => open(L.o[k], v)); return b; }));
 }

@@ -44,8 +44,9 @@ const target = s => /^https?:/.test(s) ? s : pathToFileURL(resolve(s)).href;
 /* ---------- scenarios ---------- */
 const SCEN = [];
 const add = (name, o, steps) => SCEN.push({ name, vp: [1366, 768], hash: '#1', ...o, steps });
-const VIEWS = [[1920, 1080], [1366, 768], [390, 844]];
-for (const [w, h] of VIEWS) for (let b = 1; b <= 5; b++) add(`board${b}@${w}x${h}`, { vp: [w, h], hash: '#' + b }, async (p, snap) => { await snap('view'); if (w < 560) await snap('page', { tall: true }); });
+/* the laptop stage and print only: the phone view was redrawn after v1 and has its own checks in phone.mjs */
+const VIEWS = [[1920, 1080], [1366, 768]];
+for (const [w, h] of VIEWS) for (let b = 1; b <= 5; b++) add(`board${b}@${w}x${h}`, { vp: [w, h], hash: '#' + b }, async (p, snap) => { await snap('view'); });
 const click = (p, sel) => p.locator(sel).first().click();
 add('b1-years', {}, async (p, snap) => { await click(p, '.yrs button[data-v="2020"]'); await snap('2020'); await click(p, '.yrs button[data-v="2023"]'); await snap('2020-2023'); await click(p, '.yrs button[data-v="2023"]'); await snap('2023'); });
 add('b1-kinds', {}, async (p, snap) => { for (const v of ['m', 'x', 'c']) { await click(p, `.kind button[data-v="${v}"]`); await snap(v); } });
@@ -59,7 +60,6 @@ add('b1-dialog', {}, async (p, snap) => {
   await click(p, '#list'); await p.mouse.click(1340, 400); await snap('closed-by-backdrop');
 });
 add('b1-cell-dialog', {}, async (p, snap) => { await p.locator('#clock > g:nth-of-type(12) > path').nth(8).click(); await snap('open'); await click(p, '#dx'); await snap('closed'); });
-add('b1-portrait-year', { vp: [390, 844] }, async (p, snap) => { await click(p, '.yrs button[data-v="2020"]'); await snap('2020', { tall: true }); });
 add('b2-lens', { hash: '#2' }, async (p, snap) => { await click(p, '.lens button[data-v="x"]'); await snap('x'); await click(p, '.lens button[data-v="r"]'); await snap('r'); });
 add('b2-ribbon', { hash: '#2' }, async (p, snap) => { await p.locator('#flow > g > path').nth(4).hover({ force: true }); await snap('hover'); await p.locator('#flow > g > path').nth(4).click({ force: true }); await snap('dialog'); });
 add('b3-play', { hash: '#3', clock: true }, async (p, snap) => { await click(p, '#play'); await p.clock.runFor(1100 * 3 + 50); await snap('2016-2019'); await p.clock.runFor(1100 * 8); await snap('ended'); });
@@ -67,7 +67,7 @@ add('b4-age', { hash: '#4' }, async (p, snap) => { await click(p, '.age button[d
 add('b4-survival-tip', { hash: '#4' }, async (p, snap) => { await p.locator('#surv rect[fill="transparent"]').nth(5).hover(); await snap('hover'); });
 add('b5-year', { hash: '#5' }, async (p, snap) => { await click(p, '#lens > g:nth-of-type(4) > rect[fill="transparent"]'); await snap('2019'); });
 add('keys', {}, async (p, snap) => { await p.keyboard.press('ArrowLeft'); await snap('next'); await p.keyboard.press('ArrowLeft'); await p.keyboard.press('ArrowRight'); await snap('back'); });
-add('resize', { hash: '#3' }, async (p, snap) => { await p.setViewportSize({ width: 390, height: 844 }); await snap('portrait'); await p.setViewportSize({ width: 1366, height: 768 }); await snap('landscape'); });
+add('resize', { hash: '#3' }, async (p, snap) => { await p.setViewportSize({ width: 390, height: 844 }); await settle(p); await p.setViewportSize({ width: 1366, height: 768 }); await snap('landscape'); });
 for (let b = 1; b <= 5; b++) add(`print${b}`, { hash: '#' + b, media: 'print' }, async (p, snap) => snap('print'));
 
 /* ---------- one run of one scenario on one build ---------- */

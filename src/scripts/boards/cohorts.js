@@ -1,7 +1,7 @@
 /* board 4, programme cohorts: lanes, cohort matrix, survival */
 import { D, BY, YS } from '../core/data.js';
 import { st } from '../core/state.js';
-import { $, el, R, S, T, box } from '../core/dom.js';
+import { $, el, R, S, T, box, narrow } from '../core/dom.js';
 import { C } from '../core/palette.js';
 import { sum, ltr, pc, form, cntPts } from '../core/format.js';
 import { hov, act, keys, tipHtml } from '../tooltip.js';
@@ -24,7 +24,7 @@ export function cohort() {
       r.append(nm, k); g.append(r); });
   }
   lanes.forEach(l => { if (l.hd) l.hd.innerHTML = st.age ? (l.i ? ltr('+' + l.i) : 'البداية') : 2016 + l.i; else l.n.style.insetInlineStart = pos(st.age ? l.y - l.a : l.y - 2016) + l.o + '%'; });
-  const o = [el('div', 'lb note', 'الفوج'), ...YS.map((_, i) => el('div', 'note', i ? '+' + i : 'البداية'))];
+  const o = [el('div', 'lb note', 'الفوج'), ...YS.map((_, i) => el('div', 'note', i ? '+' + i : narrow() ? '0' : 'البداية'))];
   o.slice(2).forEach(n => n.dir = 'ltr');
   CO.forEach(c => { const v = TH.filter(t => t.a === c), l = el('button', 'lb', `<span><b>${c}</b> ${form(v.length, 'برنامج', 'برنامجان', 'برامج', 'برنامجاً', 'برنامج')}</span>`); act(l, 'فوج ' + c, () => open('فوج ' + c, [...new Set(v.flatMap(t => t.ids))].map(i => BY.get(i)))); o.push(l);
     YS.forEach((_, k) => { const b = el('div'); if (c + k <= 2026) { const n = v.filter(t => t.c[c + k]).length, q = n / v.length; b.textContent = n || ''; b.style.background = !n ? C.line : q <= .4 ? C.t20 : q < .7 ? C.t40 : q < 1 ? C.teal : C.navy; b.style.color = q < .7 ? C.navy : C.white; hov(b, tipHtml(`فوج ${c}، سنة ${c + k}`, `ظهر ${n} من ${v.length}`)); } o.push(b); }); });

@@ -1,10 +1,10 @@
 /* navigation, filters, playback and the one render() every change goes through */
 import { D, TP, YS } from './core/data.js';
 import { st, F, allYears, hooks } from './core/state.js';
-import { $, $$, el } from './core/dom.js';
-import { sum, nf } from './core/format.js';
+import { $, $$, el, narrow } from './core/dom.js';
+import { sum, nf, cnt } from './core/format.js';
 import { open } from './evidence.js';
-import { B, FT, LENS, LEAD, MO, KINDS, AGES, KPI, ALL_TOPICS, ALL_EVENTS } from '../data/copy.js';
+import { B, FT, LENS, LEAD, MO, KINDS, AGES, KPI, ALL_TOPICS, ALL_EVENTS, NEXT } from '../data/copy.js';
 import { decade } from './boards/decade.js';
 import { flow } from './boards/flow.js';
 import { map, resetSeen } from './boards/map.js';
@@ -14,7 +14,7 @@ import { lens } from './boards/emirate.js';
 const DRAW = [decade, flow, map, cohort, lens];
 const PLAY = 'تشغيل السنوات', STOP = 'إيقاف', TICK = 1100;
 let timer = 0;
-const stop = () => { clearInterval(timer); timer = 0; $('#play').textContent = PLAY; };
+const stop = () => { clearInterval(timer); timer = 0; $('#play').textContent = PLAY; $('#play').classList.remove('run'); };
 /* the selection in words, for the lead paragraph and the evidence dialog's title */
 const KN = Object.fromEntries(KINDS.slice(1));
 const desc = () => [KN[st.k], st.t && D.names[st.t], st.mo && MO[st.mo - 1], st.l && LEAD[st.l], st.y0 === st.y1 ? st.y0 : allYears() ? '' : 'من ' + st.y0 + ' إلى ' + st.y1].filter(Boolean).join('، ') || ALL_EVENTS;
@@ -24,15 +24,51 @@ const kpis = es => st.b === 3 ? label(KPI.cohorts, [TH.length, TH.filter(t => t.
   : st.b === 4 ? label(KPI.emirate, [nf(sum(D.xl, 'p')), sum(D.xl, 'v'), sum(D.xl, 'x')])
   : label(KPI.events, [es.length, sum(es, 'm'), sum(es, 'x'), sum(es, 'c')]);
 
-function go(i) { stop(); st.b = i; document.body.dataset.b = i; history.replaceState(null, '', '#' + (i + 1)); render(); }
+/* The phone view (html without the class "fit") lays the same controls out for a thumb. Its extra parts exist only
+   there: the dock, fixed to the bottom, takes the play button, the years and "clear" out of the filter bar and says what
+   is selected; a last button leads to the next board; the headline numbers double as the event filter. */
+let dock = null, next = null, home = [];
+function phone() {
+  if (narrow() === !!dock) return;
+  if (dock) { home.forEach(([n, before]) => $('.ctl').insertBefore(n, before)); dock.remove(); next.remove(); dock = next = null; $$('.yrs button').forEach(n => n.removeAttribute('style')); tabs(b => b.n); return; }
+  dock = el('div', 'dock', '<div class="sel" hidden><button class="now"></button></div><div class="time"></div>');
+  // each control with the node it goes back in front of (the space after it, which never moves)
+  home = ['#clear', '.yrs', '#play'].map(q => [$(q), $(q).nextSibling]);
+  dock.querySelector('.sel').append($('#clear')); dock.querySelector('.time').append($('#play'), $('.yrs'));
+  dock.querySelector('.now').onclick = () => open(desc(), F());
+  next = el('button', 'next'); next.onclick = () => go((st.b + 1) % B.length);
+  $('.stage').after(next); $('.foot').after(dock);
+  tabs(b => b.n.replace(/ (?=\S+$)/, ' <br>'));
+}
+const tabs = f => $$('nav button').forEach((n, i) => { n.innerHTML = f(B[i]); });
+function phoneRender(es) {
+  const all = allYears() && !st.t && st.k === 'all' && !st.mo && !st.l, on = st.b < 3;
+  dock.hidden = !on; dock.querySelector('.sel').hidden = all;
+  dock.querySelector('.now').innerHTML = `<b>${cnt(es.length)}</b><span>${desc()}</span>`;
+  // the years' bars: the events of each year under the other filters, on one scale
+  const by = YS.map(y => F('y').filter(e => e.y === y).length), mx = Math.max(1, ...by);
+  $$('.yrs button').forEach((n, i) => n.setAttribute('style', '--h:' + (by[i] / mx).toFixed(3)));
+  next.innerHTML = `<span>${st.b < B.length - 1 ? NEXT.next : NEXT.first}</span><b>${B[(st.b + 1) % B.length].n}</b>`;
+}
+
+function go(i) {
+  stop(); st.b = i; document.body.dataset.b = i; history.replaceState(null, '', '#' + (i + 1)); render();
+  // on a phone a new board starts at its headline, under the tabs that stay in view
+  if (narrow()) scrollTo(0, Math.min(scrollY, $('.top').offsetHeight - $('nav').offsetHeight));
+}
 function render() {
-  const b = B[st.b], es = F();
-  $('h1').innerHTML = st.b === 1 ? LENS[st.lens].h : b.h; $('.head p').innerHTML = st.b < 3 && desc() !== ALL_EVENTS ? 'العنوان يصف العقد كله، والأرقام الآن لاختيارك: ' + desc() + '.' : b.p; $('.foot').innerHTML = FT[st.b];
-  $$('nav button').forEach((n, i) => n.setAttribute('aria-current', i === st.b)); $$('.ctl [data-on]').forEach(n => n.style.display = n.dataset.on.split(' ').includes(String(st.b)) ? '' : 'none');
+  phone();
+  const b = B[st.b], es = F(), slim = narrow();
+  $('h1').innerHTML = st.b === 1 ? LENS[st.lens].h : b.h; $('.head p').innerHTML = !slim && st.b < 3 && desc() !== ALL_EVENTS ? 'العنوان يصف العقد كله، والأرقام الآن لاختيارك: ' + desc() + '.' : b.p; $('.foot').innerHTML = FT[st.b];
+  $$('nav button').forEach((n, i) => n.setAttribute('aria-current', i === st.b)); $$('[data-on]').forEach(n => n.style.display = n.dataset.on.split(' ').includes(String(st.b)) ? '' : 'none');
   const press = (q, f) => $$(q + ' button').forEach(n => n.setAttribute('aria-pressed', f(n.dataset.v)));
   press('.lens', v => v === st.lens); press('.age', v => (v === '1') === st.age); press('.kind', v => v === st.k); press('.yrs', v => +v >= st.y0 && +v <= st.y1); $('.yrs').classList.toggle('all', allYears()); $('#topic').value = st.t;
   $('#list').textContent = 'اعرض الأحداث (' + es.length + ')'; $('#clear').hidden = allYears() && !st.t && st.k === 'all' && !st.mo && !st.l;
-  $('.kpi').replaceChildren(...kpis(es).map(([n, l, o]) => el('div', o ? 'o' : '', `<b>${n}</b><span>${l}</span>`)));
+  $('.kpi').replaceChildren(...kpis(es).map(([n, l, o], i) => {
+    const tap = slim && st.b < 3, k = tap && KINDS[i][0], d = el(tap ? 'button' : 'div', o ? 'o' : '', `<b>${n}</b><span>${l}</span>`);
+    if (tap) { d.setAttribute('aria-pressed', st.k === k); d.onclick = () => { st.k = st.k === k ? 'all' : k; render(); }; }
+    return d; }));
+  if (slim) phoneRender(es);
   DRAW[st.b]();
 }
 /* a year button: from the whole decade it picks one year; a second year makes a range; the same year again resets */
@@ -44,9 +80,24 @@ function pickYear(y) {
   else st.y0 = st.y1 = y;
   render();
 }
+/* a finger or the mouse drawn along the years picks that period; from an end of the chosen period it moves that end */
+function dragYears() {
+  const bar = $('.yrs'); let from = 0, moved = false;
+  const at = x => { const r = $$('.yrs button').map(n => n.getBoundingClientRect()), i = r.findIndex(q => x >= q.left && x < q.right); return i >= 0 ? 2016 + i : x >= r[0].right ? 2016 : x < r[10].left ? 2026 : 0; };
+  bar.addEventListener('pointerdown', ev => { if (ev.button) return; moved = false; from = at(ev.clientX); });
+  addEventListener('pointermove', ev => {
+    if (!from) return;
+    const y = at(ev.clientX); if (!y || (!moved && y === from)) return;
+    if (!moved) { moved = true; stop(); if (!allYears() && st.y0 !== st.y1) from = from === st.y0 ? st.y1 : from === st.y1 ? st.y0 : from; }
+    const a = Math.min(from, y), b = Math.max(from, y); if (a !== st.y0 || b !== st.y1) { st.y0 = a; st.y1 = b; render(); }
+  });
+  const end = () => { from = 0; }; addEventListener('pointerup', end); addEventListener('pointercancel', end);
+  // a drag that ends on the button it began on is still a drag, not a click
+  bar.addEventListener('click', ev => { if (moved) { ev.stopPropagation(); moved = false; } }, true);
+}
 function play() {
   if (timer) return stop();
-  st.y0 = 2016; st.y1 = 2016; resetSeen(); render(); $('#play').textContent = STOP;
+  st.y0 = 2016; st.y1 = 2016; resetSeen(); render(); $('#play').textContent = STOP; $('#play').classList.toggle('run', narrow());
   timer = setInterval(() => { if (st.y1 >= 2026) return stop(); st.y1++; render(); }, TICK);
 }
 
@@ -62,11 +113,11 @@ export function initControls() {
   $('#topic').append(...[['', ALL_TOPICS], ...TP.map(t => [t, D.names[t]])].map(([v, l]) => new Option(l, v))); $('#topic').onchange = ev => { st.t = ev.target.value; render(); };
   $('#list').onclick = () => open(desc(), F());
   $('#clear').onclick = () => { stop(); Object.assign(st, { y0: 2016, y1: 2026, t: '', k: 'all', mo: 0, l: '' }); render(); };
-  $('#play').onclick = play;
+  $('#play').onclick = play; dragYears();
   // arrows move between boards (in RTL, left is next); not while the dialog or a select has the keys
   addEventListener('keydown', ev => { if ($('#dlg').open || /SELECT|INPUT/.test(ev.target.tagName)) return; const d = { ArrowLeft: 1, ArrowRight: -1 }[ev.key]; if (d && B[st.b + d]) go(st.b + d); });
   // the stage's size changes with the frame (and with portrait/landscape): redraw the board on screen once a frame
-  let rs = 0; new ResizeObserver(() => { cancelAnimationFrame(rs); rs = requestAnimationFrame(() => DRAW[st.b]()); }).observe($('.stage'));
+  let rs = 0; new ResizeObserver(() => { cancelAnimationFrame(rs); rs = requestAnimationFrame(() => narrow() === !!dock ? DRAW[st.b]() : render()); }).observe($('.stage'));
   // the first draw waits for the fonts, so every measured label has its final width; #2 .. #5 opens that board
   document.fonts.ready.then(() => go(Math.min(4, Math.max(0, (parseInt(location.hash.slice(1)) || 1) - 1))));
 }

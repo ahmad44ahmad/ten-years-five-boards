@@ -10,11 +10,12 @@ npm ci                      # once; then `npx playwright install chromium` for t
 npm run build               # dist/index.html, minified   (node tools/build.mjs --no-minify for a readable build)
 npm run dev                 # rebuild on change, serve at http://localhost:4173
 npm run check:copy          # the 19 figures written in the prose, recomputed from src/data/events.json
-npm run verify              # against v1 (tag v1-single-file): 37 scenarios, pixels + DOM + console + requests
+npm run verify              # against v1 (tag v1-single-file), the laptop stage and print: pixels + DOM + console + requests
+npm run verify:phone        # the phone view: layout, figures against v1, touch (PHONE_ENGINES=chromium,webkit for Safari's engine)
 npm run verify:keys         # keyboard reach and names on every board (new behaviour, no v1 to compare)
 npm run og                  # redraw src/assets/og.jpg, the link-preview picture, from the built page (build first)
 npm run perf                # render time per board, v1 against the build (a measurement, not a gate)
-npm test                    # build + check:copy + verify + verify:keys
+npm test                    # build + check:copy + verify + verify:keys + verify:phone
 ```
 The checks run in Playwright's full Chromium in the new headless mode (channel `chromium`): its default headless
 shell renders v1 against itself with pixel noise, the full browser does not. `PW_CHANNEL=chrome` uses an installed Chrome.
@@ -48,8 +49,13 @@ plus three deliberate mutants that must fail: a colour, a number, and a corner r
 - The content is fixed: no text, number, colour or order changes unless that is the task. Board 1's reference
   KPIs: 206 events, 42 turning points, 38 emirate-ministry meetings, 47 about the rehabilitation centre.
 - Keep RTL, the identity tokens in `:root` (navy #0F3144, teal #269798, orange #F7941D, ...) and HRSD Gov.
-- Keep fit-stage exactly: a fixed 1560x900 stage scaled by `transform` (`window.__K`), portrait below 560 px or in
-  portrait orientation, print at 1560x900. `box()` divides measured sizes by `__K`; `#tip` lives outside the body.
+- Two views. Laptop: a fixed 1560x900 stage scaled by `transform` (`window.__K`); print at 1560x900. Phone (below
+  560 px wide, portrait, or a phone on its side): a scrolling column. The query is written twice, in `fit-stage.js`
+  and `styles/phone.css`: change both. Scripts ask `narrow()` (core/dom.js); what only the phone has (the dock, the
+  next-board button, the numbers as filters) is created there and removed on the way back, so the laptop DOM stays v1's.
+- The phone view is judged by `phone.mjs`, not by v1: no sideways scroll, no label on another, no text under 12 px,
+  the same figures as v1. Look at it in WebKit too: most readers open the link on an iPhone.
+- `box()` divides measured sizes by `__K`; `#tip` lives outside the body.
 - No CDN, no runtime request outside the file.
 - A new text or number in the copy: add it to `tools/verify/check-copy.mjs` if it is derived from the data.
 - A new character in any `src` text: rerun the subset (the build says so):

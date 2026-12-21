@@ -1,4 +1,6 @@
 /* DOM and SVG helpers */
+/* the phone view: fit-stage.js drops the class "fit" where the page scrolls instead of scaling */
+export const narrow = () => !document.documentElement.classList.contains('fit');
 export const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 export const R = () => parseFloat(getComputedStyle(document.documentElement).fontSize);
 export const el = (tag, cls, html) => { const n = document.createElement(tag); if (cls) n.className = cls; if (html != null) n.innerHTML = html; return n; };

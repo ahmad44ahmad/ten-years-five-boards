@@ -1,7 +1,7 @@
 /* board 1, the decade on one screen: clock, heat, donut, reading */
 import { D, EV, YS, TP } from '../core/data.js';
 import { st, F, outY, tog } from '../core/state.js';
-import { $, el, R, S, T, box, pt, arc } from '../core/dom.js';
+import { $, el, R, S, T, box, pt, arc, narrow } from '../core/dom.js';
 import { C } from '../core/palette.js';
 import { sum, pc, cnt, pts, cntPts } from '../core/format.js';
 import { hov, act, keys, tipHtml } from '../tooltip.js';
@@ -14,7 +14,7 @@ const LCOL = { em: C.teal, br: C.white, ce: C.t40, ot: C.b60, mi: '#FDD589' };
 const ramp = n => n === 0 ? [C.navy3, 1] : n === 1 ? [C.teal, .5] : n === 2 ? [C.teal, .95] : n <= 4 ? [C.t40, 1] : [C.white, 1];
 
 function clock() {
-  const s = $('#clock'), [w, h] = box(s), P = Math.min(w, h) / 2, cx = w / 2, cy = h / 2, fs = Math.max(13, .95 * R());
+  const s = $('#clock'), [w, h] = box(s), P = Math.min(w, h) / 2, cx = w / 2, cy = h / 2, slim = narrow(), fs = slim ? 13 : Math.max(13, .95 * R());
   const es = F('mo'), r0 = .19 * P, r1 = .72 * P, dr = (r1 - r0) / 11, tot = MO.map((_, m) => es.filter(e => e.mo === m + 1)), mx = Math.max(1, ...tot.map(a => a.length)), da = Math.PI / 6;
   MO.forEach((name, m) => {
     const a0 = m * da + .012, a1 = (m + 1) * da - .012, am = (a0 + a1) / 2, g = S(s, 'g', st.mo && st.mo !== m + 1 ? { class: 'off' } : {});
@@ -31,23 +31,27 @@ function clock() {
     const wa = .16; if (n - k) S(g, 'path', { d: arc(cx, cy, bk, bn, am - wa, am + wa), fill: C.b20 }); if (k) S(g, 'path', { d: arc(cx, cy, b0, bk, am - wa, am + wa), fill: C.or });
     const big = st.mo ? st.mo === m + 1 : n === mx;
     const [nx, ny] = pt(cx, cy, .945 * P, am);
-    T(g, nx, ny, `${name} ${n}`, { s: fs, w: big ? 800 : 400, c: big ? C.white : C.b20, halo: C.navy2 });
-    const hit = S(g, 'path', { d: arc(cx, cy, r1 + 2, P, a0, a1), fill: 'transparent' }); act(hit, name + ' ' + cnt(n), () => tog('mo', m + 1, 0)); hov(hit, tipHtml(name, cntPts(n, k)));
+    const word = (y, t) => T(g, nx, y, t, { s: fs, w: big ? 800 : 400, c: big ? C.white : C.b20, halo: C.navy2 });
+    // on a phone the months at the sides take two lines, so they stay inside the card
+    if (slim && Math.abs(Math.sin(am)) > .5) { word(ny - .6 * fs, name); word(ny + .6 * fs, String(n)); } else word(ny, `${name} ${n}`);
+    const hit = S(g, 'path', { d: arc(cx, cy, slim ? r0 : r1 + 2, P, a0, a1), fill: 'transparent' }); /* a ring is thinner than a finger: on a phone the whole month is one target */ act(hit, name + ' ' + cnt(n), () => tog('mo', m + 1, 0)); hov(hit, tipHtml(name, cntPts(n, k)));
   });
   const c = F(); T(s, cx, cy - fs * .5, String(c.length), { s: r0 * .78, w: 800, c: C.white }); T(s, cx, cy + r0 * .52, c.length % 100 >= 3 && c.length % 100 <= 10 ? 'أحداث' : 'حدثاً', { s: fs, c: C.b20 });
 }
 
 function heat() {
-  const g = $('#heat'), byTopic = F('t'), ey = F('y').filter(e => !st.t || e.t === st.t), my = Math.max(1, ...YS.map(y => ey.filter(e => e.y === y).length)), out = [el('div')];
+  const g = $('#heat'), byTopic = F('t'), ey = F('y').filter(e => !st.t || e.t === st.t), my = Math.max(1, ...YS.map(y => ey.filter(e => e.y === y).length)), slim = narrow(), out = slim ? [] : [el('div')];
   // the top row: a bar per year, its turning points in orange
   YS.forEach(y => { const a = ey.filter(e => e.y === y), b = el('div', 'yb' + (outY(y) ? ' off' : '')); b.style.height = '100%'; const bar = el('i', '', '<u></u>'); const H = 1.9 * R() * a.length / my; bar.style.height = H + 'px'; bar.firstChild.style.height = H * (a.length ? sum(a, 'm') / a.length : 0) + 'px'; b.append(el('span', '', String(a.length)), bar); out.push(b); });
-  out.push(el('div', 'yl', 'المجموع'), el('div'));
-  YS.forEach(y => out.push(el('div', 'yl' + (outY(y) ? ' off' : ''), String(y)))); out.push(el('div'));
-  TP.forEach(t => {
-    const dim = st.t && st.t !== t ? ' off' : '', row = byTopic.filter(e => e.t === t), l = el('button', 'lb' + dim, D.names[t]); act(l, D.names[t], () => tog('t', t, '')); out.push(l);
-    YS.forEach(y => { const c = row.filter(e => e.y === y), [col] = ramp(c.length), k = sum(c, 'm'), b = el('button', 'c' + (k ? ' m' : '') + (dim || (outY(y) ? ' off' : '')), c.length || ''); b.style.background = c.length === 1 ? C.teal50 : col; b.style.color = c.length > 2 ? C.navy : C.white;
-      hov(b, tipHtml(`${D.names[t]}، ${y}`, cntPts(c.length, k))); act(b, D.names[t] + ' ' + y + ' ' + cnt(c.length), () => c.length && open(D.names[t] + ' ' + y, c)); out.push(b); });
-    out.push(el('div', 'tt' + dim, String(row.length)));
+  if (!slim) out.push(el('div', 'yl', 'المجموع'), el('div'));
+  YS.forEach(y => out.push(el('div', 'yl' + (outY(y) ? ' off' : ''), String(y)))); if (!slim) out.push(el('div'));
+  // on a phone a topic is two rows: its name and total, then its eleven years across the full width
+  const at = (n, row, col) => { if (slim) { n.style.gridRow = row; n.style.gridColumn = col; } return n; };
+  TP.forEach((t, i) => {
+    const dim = st.t && st.t !== t ? ' off' : '', row = byTopic.filter(e => e.t === t), l = el('button', 'lb' + dim, D.names[t]); act(l, D.names[t], () => tog('t', t, '')); out.push(at(l, 3 + 2 * i, '1 / span 9'));
+    YS.forEach((y, j) => { const c = row.filter(e => e.y === y), [col] = ramp(c.length), k = sum(c, 'm'), b = el('button', 'c' + (k ? ' m' : '') + (dim || (outY(y) ? ' off' : '')), c.length || ''); b.style.background = c.length === 1 ? C.teal50 : col; b.style.color = c.length > 2 ? C.navy : C.white;
+      hov(b, tipHtml(`${D.names[t]}، ${y}`, cntPts(c.length, k))); act(b, D.names[t] + ' ' + y + ' ' + cnt(c.length), () => c.length && open(D.names[t] + ' ' + y, c)); out.push(at(b, 4 + 2 * i, String(j + 1))); });
+    out.push(at(el('div', 'tt' + dim, String(row.length)), 3 + 2 * i, '10 / span 2'));
   });
   g.replaceChildren(...out);
 }
