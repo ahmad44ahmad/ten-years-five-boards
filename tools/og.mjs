@@ -25,7 +25,7 @@ await page.evaluate(() => {
     #og .t span{color:var(--b20);margin-top:22px}
     #og .t i{width:110px;height:8px;border-radius:4px;background:var(--or);margin-top:30px}
     #og .c{font-size:16px;height:570px}</style>
-    <div id="og"><div class="t"><b>عشر سنوات<br>في خمس لوحات</b><span>لوحة تفاعلية لقطاع التنمية<br>بمنطقة الباحة، 2016–2026</span><i></i></div><div class="c"></div></div>`;
+    <div id="og"><div class="t"><b>عشر سنوات<br>في خمس لوحات</b><span>لوحة تفاعلية لقطاع التنمية<br>بمنطقة الباحة، <span dir="ltr">2016–2026</span></span><i></i></div><div class="c"></div></div>`;
   card.querySelector('.t').prepend(document.querySelector('.logo svg').cloneNode(true));
   const c = clock.cloneNode(true);
   c.setAttribute('viewBox', [box.x, box.y, box.width, box.height].join(' '));

@@ -9,7 +9,7 @@ source of truth; `dist/` is built, never committed. The repository is public: no
 npm ci                      # once; then `npx playwright install chromium` for the checks
 npm run build               # dist/index.html, minified   (node tools/build.mjs --no-minify for a readable build)
 npm run dev                 # rebuild on change, serve at http://localhost:4173
-npm run check:copy          # the 19 figures written in the prose, recomputed from src/data/events.json
+npm run check:copy          # the 22 figures written in the prose, recomputed from src/data/events.json
 npm run verify              # against v1 (tag v1-single-file), the laptop stage and print: pixels + DOM + console + requests
 npm run verify:phone        # the phone view: layout, figures against v1, touch (PHONE_ENGINES=chromium,webkit for Safari's engine)
 npm run verify:play         # the years on board 1: play, hold, go on, the opening, a period by drag; the navy bar's edges
@@ -48,7 +48,9 @@ plus three deliberate mutants that must fail: a colour, a number, and a corner r
 
 ## Rules for changes
 - The content is fixed: no text, number, colour or order changes unless that is the task. Board 1's reference
-  KPIs: 206 events, 42 turning points, 38 emirate-ministry meetings, 47 about the rehabilitation centre.
+  KPIs: 242 events, 54 turning points, 64 emirate-ministry meetings, 47 about the rehabilitation centre.
+- `src/data/events.json` is exported from the register's approved list by the register's own script and checked against its
+  workbook there. Never edit an event here by hand: correct it in the register and export again. Board 5 (`xl`) is a count of its own.
 - Keep RTL, the identity tokens in `:root` (navy #0F3144, teal #269798, orange #F7941D, ...) and HRSD Gov.
 - Two views. Laptop: a fixed 1560x900 stage scaled by `transform` (`window.__K`); print at 1560x900. Phone (below
   560 px wide, portrait, or a phone on its side): a scrolling column. The query is written twice, in `fit-stage.js`
@@ -70,7 +72,8 @@ plus three deliberate mutants that must fail: a colour, a number, and a corner r
 - An intended visual change will fail `verify` by design: review the diff images in `.verify/out/`, then say
   so in the PR; the comparison baseline is v1 and stays v1.
 - A correction of fact in the content is named in `corrected()` in `compare.mjs`, which applies it to the copy of v1 that
-  the build is compared with. Nothing else goes there. First used 2026-12-22 (events 949 and 1071).
+  the build is compared with. Nothing else goes there. Since 2026-12-22 it carries the approved list of 242 events: the data
+  come from `src/data`, held to the totals written out by hand in `TALLY`, and each sentence the list changed stands in `PROSE`.
 
 ## Deploy
 `.github/workflows/pages.yml`: every PR and push builds and runs `npm test`; a push to `main` deploys `dist/` to

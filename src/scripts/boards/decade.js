@@ -21,9 +21,8 @@ function clock() {
   MO.forEach((name, m) => {
     const a0 = m * da + .012, a1 = (m + 1) * da - .012, am = (a0 + a1) / 2, g = S(s, 'g', st.mo && st.mo !== m + 1 ? { class: 'off' } : {});
     YS.forEach((y, i) => {
-      // December 2026 lies after the register's last day
-      const c = tot[m].filter(e => e.y === y), gone = m === 11 && y === 2026, [col, op] = gone ? [C.navy, 1] : ramp(c.length), p = S(g, 'path', { d: arc(cx, cy, r0 + i * dr + .8, r0 + (i + 1) * dr - .8, a0, a1), fill: col, ...(gone ? { stroke: C.b60, 'stroke-dasharray': '3 3' } : {}), 'fill-opacity': outY(y) ? .25 : op });
-      hov(p, gone ? tipHtml('ديسمبر 2026', 'خارج مدة السجل') : tipHtml(`${name} ${y}`, cntPts(c.length, sum(c, 'm'))));
+      const c = tot[m].filter(e => e.y === y), [col, op] = ramp(c.length), p = S(g, 'path', { d: arc(cx, cy, r0 + i * dr + .8, r0 + (i + 1) * dr - .8, a0, a1), fill: col, 'fill-opacity': outY(y) ? .25 : op });
+      hov(p, tipHtml(`${name} ${y}`, cntPts(c.length, sum(c, 'm'))));
       if (st.run && y === st.y1) p.classList.add('ring');
       p.classList.add('hit'); p.addEventListener('click', () => c.length && open(name + ' ' + y, c));
       if (c.length) keys(p, `${name} ${y}، ${cntPts(c.length, sum(c, 'm'))}`, () => open(name + ' ' + y, c));

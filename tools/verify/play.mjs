@@ -14,8 +14,8 @@ const check = (ok, what, detail = '') => { if (ok) good++; else { bad++; console
 const LAPTOP = { viewport: { width: 1536, height: 740 } }, PHONE = { viewport: { width: 440, height: 780 }, isMobile: true, hasTouch: true };
 const kpi = p => p.locator('.kpi b').allTextContents().then(a => a.join()), corner = p => p.evaluate(() => [...document.querySelectorAll('#clock text')].map(n => n.textContent).find(t => t.startsWith('حتى')) || '');
 const years = p => p.evaluate(() => document.querySelector('.yrs').classList.contains('all') ? 'all' : [...document.querySelectorAll('.yrs [aria-pressed=true]')].map(n => n.dataset.v).join());
-/* events up to each year: 7, 13, 9, 21, 25, 16, 29, 18, 18, 23, 27 */
-const UPTO = { 2016: 7, 2017: 20, 2018: 29, 2019: 50, 2020: 75, 2026: 206 };
+/* events in each year: 8, 11, 12, 24, 25, 16, 26, 27, 26, 33, 34 */
+const UPTO = { 2016: 8, 2017: 19, 2018: 31, 2019: 55, 2020: 80, 2026: 242 };
 
 for (const e of opt('engines', process.env.PHONE_ENGINES || 'chromium').split(',')) {
   const browser = await pw[e].launch(e === 'chromium' ? { channel: process.env.PW_CHANNEL || 'chromium', args: ARGS } : {});
@@ -34,34 +34,34 @@ for (const e of opt('engines', process.env.PHONE_ENGINES || 'chromium').split(',
     return [
       (async () => {
         const { p, log, done } = await open(o, 'reduce', true), step = n => p.clock.runFor(1100 * n + 20);
-        check(await kpi(p) === '206,42,38,47' && !(await corner(p)), who + 'with reduced motion the page opens on the whole decade, still', await kpi(p));
+        check(await kpi(p) === '242,54,64,47' && !(await corner(p)), who + 'with reduced motion the page opens on the whole decade, still', await kpi(p));
         await press(p, '#play'); check((await kpi(p)).startsWith(UPTO[2016] + ','), who + 'play starts at 2016', await kpi(p));
         await step(3); check((await kpi(p)).startsWith(UPTO[2019] + ',') && await corner(p) === 'حتى 2019' && await years(p) === '2016,2017,2018,2019', who + 'each second adds a year, named on the clock', [await kpi(p), await corner(p), await years(p)].join(' '));
         if (name === 'laptop') check(await p.locator('#clear').isHidden() && !(await p.locator('.head p').innerText()).includes('لاختيارك'), who + 'while they play, nothing says the reader selected something');
         const rings = await p.evaluate(() => [...document.querySelectorAll('#clock .ring')].length); check(rings === 12, who + 'the new year is a ring of twelve months', rings);
         await press(p, '#play'); await step(5); check((await kpi(p)).startsWith(UPTO[2019] + ','), who + 'the same button holds it', await kpi(p));
         await press(p, '#play'); check((await kpi(p)).startsWith(UPTO[2020] + ','), who + 'and goes on from there', await kpi(p));
-        await step(8); check(await kpi(p) === '206,42,38,47' && await years(p) === 'all' && !(await corner(p)), who + 'it ends on the whole decade', await kpi(p));
+        await step(8); check(await kpi(p) === '242,54,64,47' && await years(p) === 'all' && !(await corner(p)), who + 'it ends on the whole decade', await kpi(p));
         check(!log.length, who + 'no console errors', log.join(' | ')); await done();
       })(),
       (async () => {
         const { p, log, done } = await open(o, 'no-preference'); await p.waitForFunction(() => __named.length && ![...document.querySelectorAll('#clock text')].some(n => n.textContent.startsWith('حتى')));
         const seen = await p.evaluate(() => __named), took = seen.at(-1).t - seen[0].t;
-        check(seen.map(x => x.y.slice(-4)).join() === '2016,2017,2018,2019,2020,2021,2022,2023,2024,2025' && took > 2500 && took < 6500 && await kpi(p) === '206,42,38,47', who + 'the first visit draws the decade in once, every year in turn', `${seen.map(x => x.y.slice(-4))}, ${Math.round(took)} ms, ${await kpi(p)}`);
-        await p.reload(); await p.waitForTimeout(900); check(!(await p.evaluate(() => __named.length)) && await kpi(p) === '206,42,38,47', who + 'and not again in the same visit', await kpi(p));
+        check(seen.map(x => x.y.slice(-4)).join() === '2016,2017,2018,2019,2020,2021,2022,2023,2024,2025' && took > 2500 && took < 6500 && await kpi(p) === '242,54,64,47', who + 'the first visit draws the decade in once, every year in turn', `${seen.map(x => x.y.slice(-4))}, ${Math.round(took)} ms, ${await kpi(p)}`);
+        await p.reload(); await p.waitForTimeout(900); check(!(await p.evaluate(() => __named.length)) && await kpi(p) === '242,54,64,47', who + 'and not again in the same visit', await kpi(p));
         check(!log.length, who + 'no console errors in the opening', log.join(' | ')); await done();
       })(),
       (async () => {
         const { p, done } = await open(o, 'no-preference'); await p.waitForTimeout(700);
         await press(p, o.hasTouch ? '.kpi button:nth-child(2)' : '.kind button[data-v="m"]'); await p.waitForTimeout(700);
-        check((await kpi(p)).startsWith('42,42,') && await years(p) === 'all', who + 'a tap during the opening ends it, and does what it was meant to', await kpi(p) + ' ' + await years(p)); await done();
+        check((await kpi(p)).startsWith('54,54,') && await years(p) === 'all', who + 'a tap during the opening ends it, and does what it was meant to', await kpi(p) + ' ' + await years(p)); await done();
       })(),
       (async () => {
         // the fonts may be ready at the very moment the stage's size is first reported; a draw there is a console error in Safari's engine
         const ctx = await browser.newContext({ ...o, reducedMotion: 'reduce' }), p = await ctx.newPage(), log = []; p.on('pageerror', x => log.push(x.message)); p.on('console', m => m.type() === 'error' && log.push(m.text()));
         await p.addInitScript(() => { let go; const ready = new Promise(r => go = r), R = window.ResizeObserver; Object.defineProperty(document.fonts, 'ready', { get: () => ready });
           window.ResizeObserver = class extends R { constructor(cb) { super((es, ob) => { cb(es, ob); go(); }); } }; setTimeout(() => go(), 300); });
-        await p.goto(URL_ + '#1'); await p.waitForTimeout(900); check(!log.length && await kpi(p) === '206,42,38,47', who + 'the first draw and the size watcher never meet in one frame', log.join(' | ')); await ctx.close();
+        await p.goto(URL_ + '#1'); await p.waitForTimeout(900); check(!log.length && await kpi(p) === '242,54,64,47', who + 'the first draw and the size watcher never meet in one frame', log.join(' | ')); await ctx.close();
       })(),
       ...(name === 'phone' ? [] : [(async () => {
         const { p, done } = await open(o, 'reduce'), mid = async y => { const r = await p.locator(`.yrs button[data-v="${y}"]`).boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; };
