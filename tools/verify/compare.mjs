@@ -33,10 +33,29 @@ const TOL = +opt('tolerance', process.env.VERIFY_TOLERANCE ?? 8);
    not recur. Which of the three does it was not isolated. Exported for the other checks, so every page is drawn alike. */
 export const ARGS = ['--disable-gpu', '--disable-partial-raster', '--disable-skia-runtime-opts'];
 
+/* Corrections of fact made to the content after v1. They are applied to the copy of v1 that the build is compared with,
+   so everything else is still compared exactly, and a build without them fails. The values are written out here, not
+   read from src/data, so that a slip there shows. Each must find its place exactly once.
+   2026-12-22: event 1071 left out (no public source was found), so its programme was last seen in 2023 and board 4's
+   headline counts 5; event 949 rests on the Emirate's public posts, with the date and count they give. */
+function corrected(html) {
+  const once = (s, a, b) => { if (s.split(a).length !== 2) throw new Error(`v1 correction: «${a.slice(0, 60)}» found ${s.split(a).length - 1} times`); return s.replace(a, () => b); };
+  const [, open, json] = html.match(/(<script id="data"[^>]*>)([\s\S]*?)<\/script>/), D = JSON.parse(json);
+  const out = D.ev.findIndex(e => e.i === 1071), ev = D.ev.find(e => e.i === 949), th = D.th.filter(t => t.ids.includes(1071));
+  if (out < 0 || !ev || th.length !== 1) throw new Error('v1 correction: events 949 and 1071 are not where they were');
+  D.ev.splice(out, 1);
+  th[0].ids = th[0].ids.filter(i => i !== 1071); th[0].z = 2023;
+  Object.assign(ev, { iso: '2026-02-09', w: '<span dir="ltr">9/2/2026</span> م الموافق <span dir="ltr">21/8/1447</span> هـ', e: 'النسخة الثانية من قافلة التنمية الرقمية في 9 محافظات، أولها المخواة', s: 'Emara_Albaha', u: 'https://x.com/Emara_Albaha/status/2021174189915336916' });
+  html = once(html, open + json, open + JSON.stringify(D).replace(/<\//g, '<\\/'));
+  html = once(html, 'ظهرت 6 منها مجدداً', 'ظهرت 5 منها مجدداً');
+  // v1 typed these two board 4 KPIs by hand; the build computes them
+  return once(html, "[14, 'ظهرت في 2025 أو 2026'], [7, 'لم تظهر بعد 2024']", "[13, 'ظهرت في 2025 أو 2026'], [8, 'لم تظهر بعد 2024']");
+}
+
 export function baseline() {
   const p = join(ROOT, '.verify', 'v1.html');
   mkdirSync(join(ROOT, '.verify'), { recursive: true });
-  writeFileSync(p, execFileSync('git', ['show', 'v1-single-file:index.html'], { cwd: ROOT, maxBuffer: 1 << 26 }));
+  writeFileSync(p, corrected(execFileSync('git', ['show', 'v1-single-file:index.html'], { cwd: ROOT, maxBuffer: 1 << 26, encoding: 'utf8' })));
   return p;
 }
 const target = s => /^https?:/.test(s) ? s : pathToFileURL(resolve(s)).href;

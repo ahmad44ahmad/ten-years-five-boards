@@ -141,7 +141,7 @@ async function touch(browser, tag) {
     })(),
     (async () => {
       const p = await at(4); await p.locator('#co>div:not(.note)', { hasText: '8' }).first().tap(); ok(/فوج 2019/.test(await tip(p)), 'board 4: a tap on a matrix cell explains it, and the text stays', await tip(p));
-      await p.locator('#surv rect[fill="transparent"]').nth(7).tap(); ok(/8 من 13/.test(await tip(p)), 'board 4: a tap on the curve explains its point', await tip(p));
+      await p.locator('#surv rect[fill="transparent"]').nth(7).tap(); ok(/7 من 13/.test(await tip(p)), 'board 4: a tap on the curve explains its point', await tip(p));
       await p.close(); const e = await at(5); await e.locator('#lens rect[fill="transparent"]').nth(3).tap(); ok(await e.locator('#yc .yy').textContent() === '2019', 'board 5: a tap on a year opens its card'); ok(!(await tip(e)), 'and leaves no tooltip behind', await tip(e)); await e.close();
     })(),
   ]);

@@ -69,6 +69,8 @@ plus three deliberate mutants that must fail: a colour, a number, and a corner r
 - New Arabic text in docs: formal language; «التمكين/التأهيل/الحقوق», not «الرعاية».
 - An intended visual change will fail `verify` by design: review the diff images in `.verify/out/`, then say
   so in the PR; the comparison baseline is v1 and stays v1.
+- A correction of fact in the content is named in `corrected()` in `compare.mjs`, which applies it to the copy of v1 that
+  the build is compared with. Nothing else goes there. First used 2026-12-22 (events 949 and 1071).
 
 ## Deploy
 `.github/workflows/pages.yml`: every PR and push builds and runs `npm test`; a push to `main` deploys `dist/` to
