@@ -88,18 +88,18 @@ async function touch(browser, tag) {
   await Promise.all([
     (async () => {
       const p = await at(1);
-      ok(await kpi(p) === '206,42,38,47', 'board 1 opens with the reference figures', await kpi(p));
+      ok(await kpi(p) === '242,54,64,47', 'board 1 opens with the reference figures', await kpi(p));
       ok(await p.locator('.dock .sel').isHidden(), 'nothing is announced as selected at first');
-      await p.locator('.kpi button').nth(1).tap(); ok((await kpi(p)).startsWith('42,42,'), 'a number filters to its events', await kpi(p));
-      await p.locator('.kpi button').nth(1).tap(); ok(await kpi(p) === '206,42,38,47', 'the same number again shows all', await kpi(p));
+      await p.locator('.kpi button').nth(1).tap(); ok((await kpi(p)).startsWith('54,54,'), 'a number filters to its events', await kpi(p));
+      await p.locator('.kpi button').nth(1).tap(); ok(await kpi(p) === '242,54,64,47', 'the same number again shows all', await kpi(p));
       // December: a tap in the middle of its rings, where a finger lands
       const c = await p.locator('#clock').boundingBox(), P = c.width / 2; await p.locator('#clock').scrollIntoViewIfNeeded(); const q = await p.locator('#clock').boundingBox();
       await p.touchscreen.tap(q.x + P - .45 * P * Math.sin(Math.PI / 12), q.y + P - .45 * P * Math.cos(Math.PI / 12));
-      ok((await kpi(p)).startsWith('44,') && /ديسمبر/.test(await now(p)), 'a tap on a month of the clock selects it, and the dock says so', await kpi(p) + ' ' + await now(p));
-      await p.locator('.dock .now').tap(); ok(await dlg(p) === 44, 'the dock opens the 44 events of December', await dlg(p));
+      ok((await kpi(p)).startsWith('50,') && /ديسمبر/.test(await now(p)), 'a tap on a month of the clock selects it, and the dock says so', await kpi(p) + ' ' + await now(p));
+      await p.locator('.dock .now').tap(); ok(await dlg(p) === 50, 'the dock opens the 50 events of December', await dlg(p));
       await p.goBack(); await p.waitForTimeout(200); ok(await dlg(p) === 0 && /#1$/.test(p.url()), 'Back closes the sheet and stays on the board', p.url());
-      await p.locator('.dock .now').tap(); await p.locator('#dx').tap(); await p.waitForTimeout(200); ok(await dlg(p) === 0 && (await kpi(p)).startsWith('44,'), 'the button closes it too, the selection kept');
-      await p.locator('#clear').tap(); ok(await kpi(p) === '206,42,38,47', '«clear» brings back the decade', await kpi(p));
+      await p.locator('.dock .now').tap(); await p.locator('#dx').tap(); await p.waitForTimeout(200); ok(await dlg(p) === 0 && (await kpi(p)).startsWith('50,'), 'the button closes it too, the selection kept');
+      await p.locator('#clear').tap(); ok(await kpi(p) === '242,54,64,47', '«clear» brings back the decade', await kpi(p));
       await p.locator('.next').tap(); ok(/#2$/.test(p.url()) && await p.evaluate(() => document.querySelector('h1').getBoundingClientRect().top < innerHeight / 3 && document.querySelector('h1').getBoundingClientRect().top > 0), 'the last button leads to board 2, at its headline', p.url());
       await p.close();
     })(),
@@ -110,7 +110,7 @@ async function touch(browser, tag) {
         await p.evaluate(([xs, y, type]) => { const fire = (n, t, x) => n.dispatchEvent(new PointerEvent(t, { bubbles: true, clientX: x, clientY: y, pointerType: type, pointerId: 7, isPrimary: true, button: t === 'pointermove' ? -1 : 0 })); const n = document.elementFromPoint(xs[0], y); fire(n, 'pointerdown', xs[0]); xs.slice(1).forEach(x => fire(n, 'pointermove', x)); fire(n, 'pointerup', xs.at(-1)); }, [[0, .25, .5, .75, 1].map(X), Y, 'touch']); };
       const on = () => p.evaluate(() => document.querySelector('.yrs').classList.contains('all') ? 'all' : [...document.querySelectorAll('.yrs [aria-pressed=true]')].map(n => n.dataset.v).join());
       await slide(2019, 2022); ok(await on() === '2019,2020,2021,2022', 'sliding along the years picks 2019 to 2022', await on());
-      ok(/^91 /.test(await now(p)), 'and counts their events (21 + 25 + 16 + 29)', await now(p));
+      ok(/^91 /.test(await now(p)), 'and counts their events (24 + 25 + 16 + 26)', await now(p));
       await slide(2022, 2024); ok(await on() === '2019,2020,2021,2022,2023,2024', 'from the end of the period, sliding moves that end', await on());
       await slide(2019, 2023); ok(await on() === '2023,2024', 'and so from its start', await on());
       // the same with the browser's own touch input (Chromium only), which obeys touch-action and may turn into a scroll;
@@ -137,7 +137,7 @@ async function touch(browser, tag) {
     })(),
     (async () => {
       const p = await at(2); await p.locator('#flow g[role=button]', { hasText: 'مركز التأهيل' }).last().tap(); ok(await dlg(p) === 47, 'board 2: a topic\'s label opens its 47 events', await dlg(p));
-      await p.close(); const m = await at(3); await m.locator('#map g[role=button]', { hasText: 'المخواة' }).tap(); ok(await dlg(m) === 8, 'board 3: a place opens its 8 events', await dlg(m)); await m.close();
+      await p.close(); const m = await at(3); await m.locator('#map g[role=button]', { hasText: 'المخواة' }).tap(); ok(await dlg(m) === 9, 'board 3: a place opens its 9 events', await dlg(m)); await m.close();
     })(),
     (async () => {
       const p = await at(4); await p.locator('#co>div:not(.note)', { hasText: '8' }).first().tap(); ok(/فوج 2019/.test(await tip(p)), 'board 4: a tap on a matrix cell explains it, and the text stays', await tip(p));

@@ -34,22 +34,49 @@ const TOL = +opt('tolerance', process.env.VERIFY_TOLERANCE ?? 8);
 export const ARGS = ['--disable-gpu', '--disable-partial-raster', '--disable-skia-runtime-opts'];
 
 /* Corrections of fact made to the content after v1. They are applied to the copy of v1 that the build is compared with,
-   so everything else is still compared exactly, and a build without them fails. The values are written out here, not
-   read from src/data, so that a slip there shows. Each must find its place exactly once.
-   2026-12-22: event 1071 left out (no public source was found), so its programme was last seen in 2023 and board 4's
-   headline counts 5; event 949 rests on the Emirate's public posts, with the date and count they give. */
+   so everything else is still compared exactly, and a build without them fails. Each must find its place exactly once.
+   2026-12-22: the approved list of the sector's events replaces the first one (242 events for 206; the rule of choice was
+   reviewed, 19 left and 55 came in). The events are too many to write out here, so they come from src/data; what is
+   written out, by hand, is TALLY, which they must meet, so that a slip in the data still shows. The sentences the new
+   list made untrue follow, each beside its new wording. December 2026 now holds an event, so v1 no longer draws it as
+   lying after the register's last day. */
+const TALLY = {
+  y: { 2016: 8, 2017: 11, 2018: 12, 2019: 24, 2020: 25, 2021: 16, 2022: 26, 2023: 27, 2024: 26, 2025: 33, 2026: 34 },
+  t: { n: 51, c: 47, d: 28, g: 26, b: 24, o: 19, e: 16, s: 16, f: 15 },
+  l: { em: 119, br: 49, ot: 38, ce: 25, mi: 11 },
+  p: { mk: 9, hj: 7, ba: 7, ql: 7, bj: 6, qu: 6, aq: 6, md: 4, bh: 3, gz: 1, '': 186 },
+  m: { 1: 54, 0: 188 }, x: { 1: 64, 0: 178 }, c: { 1: 47, 0: 195 },
+};
+const PROSE = [
+  ['ظهرت 6 منها مجدداً', 'ظهرت 5 منها مجدداً'],
+  // v1 typed these two board 4 KPIs by hand; the build computes them
+  ["[14, 'ظهرت في 2025 أو 2026'], [7, 'لم تظهر بعد 2024']", "[13, 'ظهرت في 2025 أو 2026'], [8, 'لم تظهر بعد 2024']"],
+  // and this one, the decade's average share of turning points
+  ['pc(42, 206)', 'pc(54, 242)'],
+  ['إلى نحو 22 بعدها', 'إلى نحو 26 بعدها'],
+  ['وبني حسن وغامد الزناد بلا حدث باسميهما', 'وغامد الزناد أقلها: حدث واحد باسمها'],
+  ["ltr('6/12/2026') + ' م: 206 أحداث في", "ltr('22/12/2026') + ' م: 242 حدثاً في"],
+  ["ltr('29/11/2026')", "ltr('9/12/2026')"],
+  ['const FT = [SRC + ED + LD, ', "const FT = [SRC + ' وزادت على النسخة السابقة (206) بمراجعة قاعدة الاختيار، لا بنمو العمل.' + ED + LD, "],
+  ['و98 حدثاً مصدرها', 'و143 حدثاً مصدرها'],
+  [' ورد اسم غامد الزناد مرة واحدة خارج تصنيف القطاع.', ''],
+  ['متتبعة بجميع القطاعات.', 'متتبعة في أحداث القطاع.'],
+  ['الوزارة تتصدر 12 حدثاً فقط، لكن 7 منها', 'الوزارة تتصدر 11 حدثاً فقط، لكن 8 منها'],
+  ['حين تلتقي الإمارة بالوزارة يصير أكثر من نصف الأحداث نقاطاً فارقة', 'النقاط الفارقة <span dir="ltr">36%</span> من لقاءات الإمارة بالوزارة، و<span dir="ltr">17%</span> من بقية الأحداث'],
+  ['إلا محطتين: المندق والحجرة.', 'إلا 4 منها: المندق والعقيق وقلوة والحجرة.'],
+  ['ديسمبر 2026 خارج مدة السجل.', 'ديسمبر 2026 غير مكتمل.'],
+  ['gone = m === 11 && y === 2026', 'gone = false'],
+];
 function corrected(html) {
   const once = (s, a, b) => { if (s.split(a).length !== 2) throw new Error(`v1 correction: «${a.slice(0, 60)}» found ${s.split(a).length - 1} times`); return s.replace(a, () => b); };
-  const [, open, json] = html.match(/(<script id="data"[^>]*>)([\s\S]*?)<\/script>/), D = JSON.parse(json);
-  const out = D.ev.findIndex(e => e.i === 1071), ev = D.ev.find(e => e.i === 949), th = D.th.filter(t => t.ids.includes(1071));
-  if (out < 0 || !ev || th.length !== 1) throw new Error('v1 correction: events 949 and 1071 are not where they were');
-  D.ev.splice(out, 1);
-  th[0].ids = th[0].ids.filter(i => i !== 1071); th[0].z = 2023;
-  Object.assign(ev, { iso: '2026-02-09', w: '<span dir="ltr">9/2/2026</span> م الموافق <span dir="ltr">21/8/1447</span> هـ', e: 'النسخة الثانية من قافلة التنمية الرقمية في 9 محافظات، أولها المخواة', s: 'Emara_Albaha', u: 'https://x.com/Emara_Albaha/status/2021174189915336916' });
-  html = once(html, open + json, open + JSON.stringify(D).replace(/<\//g, '<\\/'));
-  html = once(html, 'ظهرت 6 منها مجدداً', 'ظهرت 5 منها مجدداً');
-  // v1 typed these two board 4 KPIs by hand; the build computes them
-  return once(html, "[14, 'ظهرت في 2025 أو 2026'], [7, 'لم تظهر بعد 2024']", "[13, 'ظهرت في 2025 أو 2026'], [8, 'لم تظهر بعد 2024']");
+  const [, open, json] = html.match(/(<script id="data"[^>]*>)([\s\S]*?)<\/script>/), D = JSON.parse(json), N = JSON.parse(readFileSync(join(ROOT, 'src', 'data', 'events.json'), 'utf8'));
+  for (const [k, want] of Object.entries(TALLY)) {
+    const is = {}; N.ev.forEach(e => is[e[k]] = (is[e[k]] || 0) + 1);
+    for (const v of new Set([...Object.keys(is), ...Object.keys(want)])) if (is[v] !== want[v]) throw new Error(`the data: ${k}=${v} counts ${is[v]}, not ${want[v]}`);
+  }
+  if (JSON.stringify(N.xl) !== JSON.stringify(D.xl)) throw new Error('the data: board 5 is a count of its own and does not change');
+  html = once(html, open + json, open + JSON.stringify(N).replace(/<\//g, '<\\/'));
+  return PROSE.reduce((h, [a, b]) => once(h, a, b), html);
 }
 
 export function baseline() {
@@ -223,8 +250,8 @@ export async function compare(baseFile, newFile, { only = ONLY, quiet = false, s
     if (B.errors.length) other.push(`console errors in the new build: ${B.errors.join(' | ')}`);
     if (B.outside.length) other.push(`outside requests in the new build: ${B.outside.join(' ')}`);
     if (A.errors.length && !quiet) console.log(`  note: the base build logged ${A.errors.length} console error(s): ${A.errors[0]}`);
-    if (sc.name === 'board1@1366x768') { const k = B.snaps[0].dom.kpi.join(','); if (k !== '206,42,38,47') other.push(`board 1 KPIs read ${k}, not 206,42,38,47`); }
-    if (sc.name === 'b1-dialog' && B.snaps[0].dom.dlg !== 206) other.push(`the dialog opened with ${B.snaps[0].dom.dlg} events, not 206`);
+    if (sc.name === 'board1@1366x768') { const k = B.snaps[0].dom.kpi.join(','); if (k !== '242,54,64,47') other.push(`board 1 KPIs read ${k}, not 242,54,64,47`); }
+    if (sc.name === 'b1-dialog' && B.snaps[0].dom.dlg !== 242) other.push(`the dialog opened with ${B.snaps[0].dom.dlg} events, not 242`);
     if (other.length) pixelOnly = false;
     return { bad: [...bad, ...other], pixelOnly, here, px, B };
   };
@@ -261,7 +288,7 @@ async function selfTest(baseFile) {
   const src = readFileSync(baseFile, 'utf8'), mut = [];
   const mk = (name, from, to) => { if (!src.includes(from)) throw new Error('mutant anchor missing: ' + from); const f = join(ROOT, '.verify', `mutant-${name}.html`); writeFileSync(f, src.replace(from, to)); mut.push([name, f]); };
   mk('colour', '--or:#F7941D', '--or:#F7941E');
-  mk('number', '206 أحداث في قطاع', '207 أحداث في قطاع');
+  mk('number', '242 حدثاً في قطاع', '243 حدثاً في قطاع');
   // a change only pixels can see (the cards' corner radius is not among the computed styles compared): the pixel path
   // must fail it, through all of v1's reloads
   mk('radius', '.card{background:var(--card);border-radius:8px', '.card{background:var(--card);border-radius:9px');
