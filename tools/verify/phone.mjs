@@ -167,7 +167,7 @@ const WATCH = ([svg, card, key, { visited = true, pace = 1, old, stuck }]) => {
   if (location.protocol === 'about:') return;
   const every = window.setInterval, to = window.scrollTo; window.setInterval = (f, ms) => every(f, ms / pace);
   if (visited) sessionStorage.setItem(key, 1);
-  if (stuck) window.scrollTo = (...a) => { if (a[0]?.behavior === 'smooth') to.call(window, 0, scrollY + 1); else to.apply(window, a); };
+  window.__glides = 0; window.scrollTo = (...a) => { const glide = a[0]?.behavior === 'smooth'; if (glide) __glides++; if (glide && stuck) to.call(window, 0, scrollY + 1); else to.apply(window, a); };
   if (old) { addEventListener('scrollend', e => e.stopImmediatePropagation(), true); addEventListener('DOMContentLoaded', () => document.head.append(Object.assign(document.createElement('style'), { textContent: '*{overflow-anchor:none!important}' }))); }
   window.__steps = []; window.__now = () => {
     const q = s => document.querySelector(s).getBoundingClientRect(), s = q(svg), c = q(card), sticky = getComputedStyle(document.querySelector('.top')).position === 'sticky';
@@ -201,6 +201,7 @@ function framing(browser, tag, size) {
       const { p, done } = await page(n, { old, pace: Math.max(1, TICKS[n] / 250) }), note = old ? ' (older Safari)' : ''; await fresh(p); await p.locator('#play').tap(); await p.waitForFunction(() => __steps.length > 5 && !__now().run, null, { polling: 50, timeout: 30000 });
       const s = [...await p.evaluate(() => __steps), await nowAt(p)], [, a, b] = s, rest = s.slice(2), tops = rest.map(x => CHARTS[n][2] ? x.top : x.card);
       check(a.y === 0 && a.run && a.kpi === FIRST[n], who(n, 'the press draws the first step and turns the button at once' + note), say(a));
+      check(await p.evaluate(() => __glides) === 1, who(n, 'one glide takes the page there' + note));
       check(framed(n, b), who(n, 'the page has come to the chart before the years go on' + note), say(b));
       if (n === 1 && b.h <= room(b)) check(b.foot <= b.dock - 8 && b.top >= b.nav + 8, who(n, 'with the whole drawing in view, its first year among it' + note), say(b));
       check(Math.max(...tops) - Math.min(...tops) <= 1, who(n, `and keeps its place to the end of the ${rest.length} steps${note}`), `its top at ${[...new Set(tops)]}`); await done();
@@ -209,8 +210,8 @@ function framing(browser, tag, size) {
       // no step shorter than half a second, so that the years are still going when they are held
       const tick = Math.max(500, TICKS[n]), { p, done } = await page(n, { pace: TICKS[n] / tick }); await fresh(p); await p.locator('#play').tap(); const s = await steps(p, 3);
       const held = await press(p); await p.waitForTimeout(tick + 300); const later = await nowAt(p); check(!held.run && later.kpi === held.kpi && near(held.top, s.at(-1).top) && later.top === held.top, who(n, 'a hold holds, and the chart does not move'), say(held));
-      await fresh(p); await p.evaluate(() => { document.querySelector('#play').addEventListener('click', () => { window.__t = performance.now(); }, true); }); await press(p); const g = await steps(p, 3), t = await p.evaluate(() => __t);
-      check(g[1].at - t < 400 && g[2].at - g[1].at < tick + 330 && Math.abs(g[2].top - g[1].top) <= 1, who(n, 'played on from there it starts at once: the chart is in its place'), `${Math.round(g[1].at - t)} and ${Math.round(g[2].at - t)} ms, ${say(g[2])}`);
+      await fresh(p); await p.evaluate(() => { __glides = 0; }); await press(p); const g = await steps(p, 3), glides = await p.evaluate(() => __glides);
+      check(!glides && g[2].run && Math.abs(g[2].top - g[1].top) <= 1, who(n, 'played on from there it starts at once: the chart is in its place, and nothing is scrolled'), `${glides} glides, ${say(g[2])}`);
       await press(p, true); await p.waitForTimeout(600); const z = await nowAt(p); check(!z.run && z.y === 0, who(n, 'a hold never moves the page, wherever it stands'), say(z)); await done();
     },
     async () => {
