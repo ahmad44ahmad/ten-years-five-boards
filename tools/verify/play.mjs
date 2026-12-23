@@ -54,7 +54,7 @@ for (const e of opt('engines', process.env.PHONE_ENGINES || 'chromium').split(',
         check(!log.length, who + 'no console errors in the opening', log.join(' | ')); await done();
       })(),
       (async () => {
-        const { p, done } = await open(o, 'no-preference'); await toChart(p); await p.waitForTimeout(700); check(await p.locator('#play').textContent() === 'إيقاف', who + 'the opening is playing');
+        const { p, done } = await open(o, 'no-preference'); await toChart(p); check(await p.waitForFunction(() => document.querySelector('#play').textContent === 'إيقاف').then(() => true, () => false), who + 'the opening is playing');
         await press(p, o.hasTouch ? '.kpi button:nth-child(2)' : '.kind button[data-v="m"]'); await p.waitForTimeout(700);
         check((await kpi(p)).startsWith('54,54,') && await years(p) === 'all', who + 'a tap during the opening ends it, and does what it was meant to', await kpi(p) + ' ' + await years(p)); await done();
       })(),
