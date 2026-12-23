@@ -18,33 +18,36 @@ export const frame = (what, start) => {
   const y = target(what);
   if (Math.abs(scrollY - y) <= NEAR) { start(); return null; }
   if (matchMedia('(prefers-reduced-motion:reduce)').matches) { scrollTo(0, y); start(); return null; }
-  const from = scrollY; let t = 0, was = from, looks = 0;
-  const off = () => { clearTimeout(t); removeEventListener('scrollend', end); }, there = () => Math.abs(scrollY - y) <= 2, go = () => { off(); start(); };
+  let t = 0, was = scrollY, looks = 0, held = false;
+  const touch = () => { held = true; }, off = () => { clearTimeout(t); removeEventListener('scrollend', end); removeEventListener('touchstart', touch); }, there = () => Math.abs(scrollY - y) <= 2, go = () => { off(); start(); };
   const end = () => { if (there()) go(); }; // the end of an earlier glide is not this one's
-  // not every Safari has scrollend: after 420 ms, start if the page is there or at rest, and look again while it still moves
+  // not every Safari has scrollend: after 420 ms, look, and look again while the page still moves. A glide that never began, or stopped on
+  // its way (a busy phone), is ended here, so that the years never go on out of sight; a finger that has taken the page keeps it
   const look = () => {
-    if (scrollY === from) scrollTo(0, y); // the glide never began (a busy phone): be there before the years go on
-    if (there() || Math.abs(scrollY - was) < 1 || ++looks > 5) go(); else { was = scrollY; t = setTimeout(look, 100); }
+    if (!there() && Math.abs(scrollY - was) >= 1 && ++looks <= 5) { was = scrollY; t = setTimeout(look, 100); return; }
+    if (!there() && !held) scrollTo(0, y);
+    go();
   };
-  addEventListener('scrollend', end); t = setTimeout(look, 420); scrollTo({ top: y, behavior: 'smooth' });
+  addEventListener('scrollend', end); addEventListener('touchstart', touch, { passive: true }); t = setTimeout(look, 420); scrollTo({ top: y, behavior: 'smooth' });
   return off;
 };
 /* call f once this share of the drawing, or as much as the band can hold, has come to stand in the band: a page that still glides by
    is let past, so that the first years are not spent on the way. f says whether that was all. Returns what ends the watch */
 export const whenSeen = (q, share, f) => {
-  let io = null, t = 0, size = 0, shown = 0; // shown: what the reader sees of it, also in a page that embeds this one
+  let io = null, t = 0, size = 0, shown = 0, over = false; // shown: what the reader sees of it, also in a page that embeds this one
   const seen = () => {
     if (!$('.dock')) return false; // the window has grown to the laptop view
     const { top, height } = band(), r = $(q).getBoundingClientRect();
     return r.height > 0 && Math.min(shown, r.bottom - top, top + height - r.top) >= Math.min(share * r.height, .95 * height);
   };
   const look = es => { shown = es.at(-1).intersectionRect.height; clearTimeout(t); if (seen()) rest(scrollY); };
-  // the chart may stand whole in the band while the page still glides: look again until the page has stopped
-  const rest = y => { t = setTimeout(() => { if (!seen()) return; if (Math.abs(scrollY - y) > 1) rest(scrollY); else if (f()) off(); }, 150); };
+  // the chart may stand whole in the band while the page still glides: look again until the page has stopped, and in a drawn frame, for a
+  // busy phone that draws none looks as if it stood still
+  const rest = y => { t = setTimeout(() => requestAnimationFrame(() => { if (over || !seen()) return; if (Math.abs(scrollY - y) > 1) rest(scrollY); else if (f()) off(); }), 150); };
   const arm = () => {
     io?.disconnect(); if (!$('.dock')) return; const b = band();
     io = new IntersectionObserver(look, { rootMargin: `-${b.top}px 0px -${innerHeight - b.top - b.height}px 0px`, threshold: Array.from({ length: 41 }, (_, i) => i / 40) }); io.observe($(q));
   };
-  const turned = () => { clearTimeout(size); size = setTimeout(arm, 100); }, off = () => { clearTimeout(t); clearTimeout(size); io?.disconnect(); removeEventListener('resize', turned); };
+  const turned = () => { clearTimeout(size); size = setTimeout(arm, 100); }, off = () => { over = true; clearTimeout(t); clearTimeout(size); io?.disconnect(); removeEventListener('resize', turned); };
   arm(); addEventListener('resize', turned); return off; // a phone turned on its side has another band
 };

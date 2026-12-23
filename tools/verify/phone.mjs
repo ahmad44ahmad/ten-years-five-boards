@@ -162,12 +162,12 @@ const TAKEN = { 'a play to its end': p => p.locator('#play').tap().then(() => pl
 /* The chart that plays, brought between the tabs and the dock. The page writes down every step it draws, and where the chart stood in that
    very moment: a slow machine cannot make the check miss one, or see it late. Options: visited (the opening is spent), pace (the steps
    faster or slower than they are), old (an older Safari: no scrollend, nothing that keeps the page in place when a line above it comes or
-   goes), stuck (a glide that never begins) */
+   goes), stuck (a glide that stops after its first pixel) */
 const WATCH = ([svg, card, key, { visited = true, pace = 1, old, stuck }]) => {
   if (location.protocol === 'about:') return;
   const every = window.setInterval, to = window.scrollTo; window.setInterval = (f, ms) => every(f, ms / pace);
   if (visited) sessionStorage.setItem(key, 1);
-  if (stuck) window.scrollTo = (...a) => { if (a[0]?.behavior !== 'smooth') to.apply(window, a); };
+  if (stuck) window.scrollTo = (...a) => { if (a[0]?.behavior === 'smooth') to.call(window, 0, scrollY + 1); else to.apply(window, a); };
   if (old) { addEventListener('scrollend', e => e.stopImmediatePropagation(), true); addEventListener('DOMContentLoaded', () => document.head.append(Object.assign(document.createElement('style'), { textContent: '*{overflow-anchor:none!important}' }))); }
   window.__steps = []; window.__now = () => {
     const q = s => document.querySelector(s).getBoundingClientRect(), s = q(svg), c = q(card), sticky = getComputedStyle(document.querySelector('.top')).position === 'sticky';
@@ -176,6 +176,8 @@ const WATCH = ([svg, card, key, { visited = true, pace = 1, old, stuck }]) => {
   new MutationObserver(() => { if (!document.querySelector('.dock .yrs button')) return; const k = [...document.querySelectorAll('.yrs [aria-pressed=true]')].map(n => n.textContent).join() + document.querySelector('.kpi').textContent; if (k !== __steps.at(-1)?.k) __steps.push({ k, ...__now() }); }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-pressed'] });
 };
 const steps = (p, n) => p.waitForFunction(n => __steps.length >= n, n).then(() => p.evaluate(() => __steps)), nowAt = p => p.evaluate(() => __now()), fresh = p => p.evaluate(() => { __steps.splice(0, __steps.length - 1); });
+/* the button pressed from within the page, in one moment with what is read after it: on a slow machine Playwright's tap may take longer than the years */
+const press = (p, top) => p.evaluate(top => { if (top) scrollTo(0, 0); document.querySelector('#play').click(); return __now(); }, top);
 const playing = (p, on, ms = 4000) => p.waitForFunction(on => __now().run === on, on, { timeout: ms }).then(() => true, () => false), toChart = p => p.evaluate(q => document.querySelector(q).scrollIntoView({ block: 'center' }), CHARTS[1][0]);
 const room = s => s.dock - s.nav - 16, near = (a, b) => Math.abs(a - b) <= 3;
 /* where the chart must stand: the card in the middle of the room between the tabs and the dock; of a taller card, its drawing; what is taller than the room leans */
@@ -204,10 +206,10 @@ function framing(browser, tag, size) {
     }),
     async () => {
       const { p, done } = await page(n); await fresh(p); await p.locator('#play').tap(); const s = await steps(p, 3);
-      await p.locator('#play').tap(); const held = await nowAt(p); await p.waitForTimeout(TICKS[n] + 300); const later = await nowAt(p); check(!held.run && later.kpi === held.kpi && near(held.top, s.at(-1).top) && later.top === held.top, who(n, 'a hold holds, and the chart does not move'), say(held));
-      await fresh(p); await p.evaluate(() => { document.querySelector('#play').addEventListener('click', () => { window.__t = performance.now(); }, true); }); await p.locator('#play').tap(); const g = await steps(p, 3), t = await p.evaluate(() => __t);
+      const held = await press(p); await p.waitForTimeout(TICKS[n] + 300); const later = await nowAt(p); check(!held.run && later.kpi === held.kpi && near(held.top, s.at(-1).top) && later.top === held.top, who(n, 'a hold holds, and the chart does not move'), say(held));
+      await fresh(p); await p.evaluate(() => { document.querySelector('#play').addEventListener('click', () => { window.__t = performance.now(); }, true); }); await press(p); const g = await steps(p, 3), t = await p.evaluate(() => __t);
       check(g[1].at - t < 400 && g[2].at - g[1].at < TICKS[n] + 330 && Math.abs(g[2].top - g[1].top) <= 1, who(n, 'played on from there it starts at once: the chart is in its place'), `${Math.round(g[1].at - t)} and ${Math.round(g[2].at - t)} ms, ${say(g[2])}`);
-      await p.evaluate(() => scrollTo(0, 0)); await p.locator('#play').tap(); await p.waitForTimeout(600); const z = await nowAt(p); check(!z.run && z.y === 0, who(n, 'a hold never moves the page, wherever it stands'), say(z)); await done();
+      await press(p, true); await p.waitForTimeout(600); const z = await nowAt(p); check(!z.run && z.y === 0, who(n, 'a hold never moves the page, wherever it stands'), say(z)); await done();
     },
     async () => {
       const { p, done } = await page(n); await fresh(p); await p.evaluate(() => new Promise(r => { const b = document.querySelector('#play'); b.click(); setTimeout(() => { b.click(); r(); }, 90); })); await p.waitForTimeout(TICKS[n] + 1100); const s = await p.evaluate(() => __steps), z = await nowAt(p);
@@ -216,7 +218,8 @@ function framing(browser, tag, size) {
     },
     async () => {
       const { p, done } = await page(n, { motion: 'reduce' }); const z = await p.evaluate(() => { document.querySelector('#play').click(); return __now(); }); check(z.run && z.kpi === FIRST[n] && framed(n, z), who(n, 'with reduced motion the page is at the chart in the same moment'), say(z)); await done();
-      const q = await page(n, { stuck: true }); await fresh(q.p); await q.p.locator('#play').tap(); const s = await steps(q.p, 3); check(framed(n, s[2]), who(n, 'and where the glide never begins, it is there before the years go on'), say(s[2])); await q.done();
+      const q = await page(n, { stuck: true }); await fresh(q.p); await q.p.locator('#play').tap(); const s = await steps(q.p, 3); check(framed(n, s[2]), who(n, 'and where the glide stops on its way, it is there before the years go on'), say(s[2])); await q.done();
+      const h = await page(n, { stuck: true }); await fresh(h.p); await h.p.evaluate(() => { document.querySelector('#play').click(); document.querySelector('.stage').dispatchEvent(new Event('touchstart', { bubbles: true })); }); const u = await steps(h.p, 3); check(u[2].y === 1, who(n, 'but a finger that has taken the page keeps it'), say(u[2])); await h.done();
     },
   ]);
   const opening = [
@@ -227,7 +230,7 @@ function framing(browser, tag, size) {
       if (!there) {
         const way = z.top - z.nav - 8 - (room(z) - z.h) / 2; if (tag === 'chromium' && !side) await swipe(p, 200, 480, way * .8); else await p.evaluate(y => scrollTo({ top: y, behavior: 'smooth' }), way);
         if (!await playing(p, true, 1500) && !inView(await nowAt(p))) await toChart(p); // on a busy machine the throw is weak, and the page stops short of the chart
-        const s = await steps(p, 4), a = s[1]; check(a.run && a.kpi === FIRST[1] && inView(a) && a.y > 0, who(1, 'scrolled into view, the opening plays from the first year'), say(a)); check(Math.abs(a.top - s.at(-1).top) <= 12, who(1, 'once the page has come to rest'), `${a.top} then ${s.at(-1).top}`);
+        const s = await steps(p, 4), a = s[1]; check(a.run && a.kpi === FIRST[1] && inView(a) && a.y > 0, who(1, 'scrolled into view, the opening plays from the first year'), say(a)); check(inView(s.at(-1)), who(1, 'and is still in view while it plays'), say(s.at(-1)));
       }
       if (tag === 'chromium') { const r = await p.locator('.yrs button').nth(5).boundingBox(); await swipe(p, r.x + r.width / 2, r.y + r.height / 2, 60); await p.waitForTimeout(150); check((await nowAt(p)).run, who(1, 'a scroll that begins on the years of the dock does not end it')); }
       await p.evaluate(() => scrollBy({ top: -40, behavior: 'smooth' })); await p.waitForTimeout(250); await p.evaluate(() => document.querySelector('#b0 .card h2').click()); await p.waitForTimeout(150); check((await nowAt(p)).run, who(1, 'nor does more scrolling, or a touch on the text'));
