@@ -20,7 +20,7 @@ const UPTO = { 2016: 8, 2017: 19, 2018: 31, 2019: 55, 2020: 80, 2026: 242 };
 for (const e of opt('engines', process.env.PHONE_ENGINES || 'chromium').split(',')) {
   const browser = await pw[e].launch(e === 'chromium' ? { channel: process.env.PW_CHANNEL || 'chromium', args: ARGS } : {});
   const open = async (o, motion, fake) => {
-    const ctx = await browser.newContext({ ...o, reducedMotion: motion }), p = await ctx.newPage(), log = []; ctx.setDefaultTimeout(10000);
+    const ctx = await browser.newContext({ ...o, reducedMotion: motion }), p = await ctx.newPage(), log = []; ctx.setDefaultTimeout(25000); // Safari's engine on a slow machine may draw nothing for its first seconds
     p.on('pageerror', x => log.push(x.message)); p.on('console', m => m.type() === 'error' && log.push(m.text()));
     // the page writes down each year the clock names, and when: a busy machine cannot make the test miss one
     await p.addInitScript(() => { window.__named = []; new MutationObserver(() => { const y = [...document.querySelectorAll('#clock text')].map(n => n.textContent).find(t => t.startsWith('حتى')); if (y && y !== __named.at(-1)?.y) __named.push({ y, t: performance.now() }); }).observe(document, { childList: true, subtree: true }); });

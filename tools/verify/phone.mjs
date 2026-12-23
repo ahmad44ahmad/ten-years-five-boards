@@ -175,10 +175,11 @@ const WATCH = ([svg, card, key, { visited = true, pace = 1, old, stuck }]) => {
   };
   new MutationObserver(() => { if (!document.querySelector('.dock .yrs button')) return; const k = [...document.querySelectorAll('.yrs [aria-pressed=true]')].map(n => n.textContent).join() + document.querySelector('.kpi').textContent; if (k !== __steps.at(-1)?.k) __steps.push({ k, ...__now() }); }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-pressed'] });
 };
-const steps = (p, n) => p.waitForFunction(n => __steps.length >= n, n).then(() => p.evaluate(() => __steps)), nowAt = p => p.evaluate(() => __now()), fresh = p => p.evaluate(() => { __steps.splice(0, __steps.length - 1); });
+/* asked by the clock, not at every drawn frame: Safari's engine on a slow machine may draw none for seconds */
+const steps = (p, n) => p.waitForFunction(n => __steps.length >= n, n, { polling: 50, timeout: 30000 }).then(() => p.evaluate(() => __steps)), nowAt = p => p.evaluate(() => __now()), fresh = p => p.evaluate(() => { __steps.splice(0, __steps.length - 1); });
 /* the button pressed from within the page, in one moment with what is read after it: on a slow machine Playwright's tap may take longer than the years */
 const press = (p, top) => p.evaluate(top => { if (top) scrollTo(0, 0); document.querySelector('#play').click(); return __now(); }, top);
-const playing = (p, on, ms = 4000) => p.waitForFunction(on => __now().run === on, on, { timeout: ms }).then(() => true, () => false), toChart = p => p.evaluate(q => document.querySelector(q).scrollIntoView({ block: 'center' }), CHARTS[1][0]);
+const playing = (p, on, ms = 4000) => p.waitForFunction(on => __now().run === on, on, { timeout: ms, polling: 50 }).then(() => true, () => false), toChart = p => p.evaluate(q => document.querySelector(q).scrollIntoView({ block: 'center' }), CHARTS[1][0]);
 const room = s => s.dock - s.nav - 16, near = (a, b) => Math.abs(a - b) <= 3;
 /* where the chart must stand: the card in the middle of the room between the tabs and the dock; of a taller card, its drawing; what is taller than the room leans */
 const framed = (n, s) => { const [, , own, lean] = CHARTS[n], [top, h] = s.cardH > room(s) && own ? [s.top, s.h] : [s.card, s.cardH], free = room(s) - h; return near(top, s.nav + 8 + free * (free < 0 ? lean : .5)) || free >= 0 && s.y > 0 && Math.abs(top - (s.nav + 8 + free / 2)) <= 24; };
@@ -197,7 +198,7 @@ function framing(browser, tag, size) {
   const boards = Object.keys(CHARTS).map(Number).flatMap(n => [
     ...[false, true].map(old => async () => {
       // the first step at once, then the way there, then the years to their end, a little faster than they are
-      const { p, done } = await page(n, { old, pace: Math.max(1, TICKS[n] / 250) }), note = old ? ' (older Safari)' : ''; await fresh(p); await p.locator('#play').tap(); await p.waitForFunction(() => __steps.length > 5 && !__now().run);
+      const { p, done } = await page(n, { old, pace: Math.max(1, TICKS[n] / 250) }), note = old ? ' (older Safari)' : ''; await fresh(p); await p.locator('#play').tap(); await p.waitForFunction(() => __steps.length > 5 && !__now().run, null, { polling: 50, timeout: 30000 });
       const s = [...await p.evaluate(() => __steps), await nowAt(p)], [, a, b] = s, rest = s.slice(2), tops = rest.map(x => CHARTS[n][2] ? x.top : x.card);
       check(a.y === 0 && a.run && a.kpi === FIRST[n], who(n, 'the press draws the first step and turns the button at once' + note), say(a));
       check(framed(n, b), who(n, 'the page has come to the chart before the years go on' + note), say(b));
@@ -205,10 +206,11 @@ function framing(browser, tag, size) {
       check(Math.max(...tops) - Math.min(...tops) <= 1, who(n, `and keeps its place to the end of the ${rest.length} steps${note}`), `its top at ${[...new Set(tops)]}`); await done();
     }),
     async () => {
-      const { p, done } = await page(n); await fresh(p); await p.locator('#play').tap(); const s = await steps(p, 3);
-      const held = await press(p); await p.waitForTimeout(TICKS[n] + 300); const later = await nowAt(p); check(!held.run && later.kpi === held.kpi && near(held.top, s.at(-1).top) && later.top === held.top, who(n, 'a hold holds, and the chart does not move'), say(held));
+      // no step shorter than half a second, so that the years are still going when they are held
+      const tick = Math.max(500, TICKS[n]), { p, done } = await page(n, { pace: TICKS[n] / tick }); await fresh(p); await p.locator('#play').tap(); const s = await steps(p, 3);
+      const held = await press(p); await p.waitForTimeout(tick + 300); const later = await nowAt(p); check(!held.run && later.kpi === held.kpi && near(held.top, s.at(-1).top) && later.top === held.top, who(n, 'a hold holds, and the chart does not move'), say(held));
       await fresh(p); await p.evaluate(() => { document.querySelector('#play').addEventListener('click', () => { window.__t = performance.now(); }, true); }); await press(p); const g = await steps(p, 3), t = await p.evaluate(() => __t);
-      check(g[1].at - t < 400 && g[2].at - g[1].at < TICKS[n] + 330 && Math.abs(g[2].top - g[1].top) <= 1, who(n, 'played on from there it starts at once: the chart is in its place'), `${Math.round(g[1].at - t)} and ${Math.round(g[2].at - t)} ms, ${say(g[2])}`);
+      check(g[1].at - t < 400 && g[2].at - g[1].at < tick + 330 && Math.abs(g[2].top - g[1].top) <= 1, who(n, 'played on from there it starts at once: the chart is in its place'), `${Math.round(g[1].at - t)} and ${Math.round(g[2].at - t)} ms, ${say(g[2])}`);
       await press(p, true); await p.waitForTimeout(600); const z = await nowAt(p); check(!z.run && z.y === 0, who(n, 'a hold never moves the page, wherever it stands'), say(z)); await done();
     },
     async () => {
@@ -229,7 +231,7 @@ function framing(browser, tag, size) {
       check(there ? s0.length > 1 : s0.length === 1 && !z.run && z.kpi === LAST, who(1, there ? 'the chart is in view at once, and the opening plays' : 'the first visit keeps the whole decade while the chart is behind the dock'), `${s0.length} steps, ${say(z)}`);
       if (!there) {
         const way = z.top - z.nav - 8 - (room(z) - z.h) / 2; if (tag === 'chromium' && !side) await swipe(p, 200, 480, way * .8); else await p.evaluate(y => scrollTo({ top: y, behavior: 'smooth' }), way);
-        if (!await playing(p, true, 1500) && !inView(await nowAt(p))) await toChart(p); // on a busy machine the throw is weak, and the page stops short of the chart
+        if (!await playing(p, true, 2500) && !inView(await nowAt(p))) await toChart(p); // on a busy machine the throw is weak, and the page stops short of the chart
         const s = await steps(p, 4), a = s[1]; check(a.run && a.kpi === FIRST[1] && inView(a) && a.y > 0, who(1, 'scrolled into view, the opening plays from the first year'), say(a)); check(inView(s.at(-1)), who(1, 'and is still in view while it plays'), say(s.at(-1)));
       }
       if (tag === 'chromium') { const r = await p.locator('.yrs button').nth(5).boundingBox(); await swipe(p, r.x + r.width / 2, r.y + r.height / 2, 60); await p.waitForTimeout(150); check((await nowAt(p)).run, who(1, 'a scroll that begins on the years of the dock does not end it')); }
