@@ -120,7 +120,7 @@ function play(by, tick = TICK) {
    waits, the whole decade drawn, until the clock has been scrolled into view, and is dropped if the reader has played or
    picked the years before that. */
 const INTRO = 'ten-years-intro';
-const taken = () => { if (!unwatch) return; unwatch(); unwatch = null; sessionStorage.setItem(INTRO, 1); };
+const taken = () => { if (!unwatch) return; unwatch(); unwatch = null; try { sessionStorage.setItem(INTRO, 1); } catch { /* a private window may refuse: the button must still work */ } };
 function intro() {
   const slim = narrow();
   try { if (sessionStorage.getItem(INTRO)) return; if (!slim || st.b) sessionStorage.setItem(INTRO, 1); } catch { return; }
