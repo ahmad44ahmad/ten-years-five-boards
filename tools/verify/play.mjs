@@ -30,6 +30,8 @@ for (const e of opt('engines', process.env.PHONE_ENGINES || 'chromium').split(',
     return { p, log, done: () => ctx.close() };
   };
   await Promise.all([['laptop', LAPTOP], ['phone', PHONE]].flatMap(([name, o]) => {
+    // on a phone the opening waits until the clock is scrolled into view (phone.mjs looks at the waiting itself)
+    const toChart = p => o.hasTouch ? p.locator('#clock').evaluate(n => n.scrollIntoView({ block: 'center' })) : null;
     const who = `${e} ${name}: `, press = (p, q) => o.hasTouch ? p.locator(q).tap() : p.locator(q).click();
     return [
       (async () => {
@@ -45,14 +47,14 @@ for (const e of opt('engines', process.env.PHONE_ENGINES || 'chromium').split(',
         check(!log.length, who + 'no console errors', log.join(' | ')); await done();
       })(),
       (async () => {
-        const { p, log, done } = await open(o, 'no-preference'); await p.waitForFunction(() => __named.length && ![...document.querySelectorAll('#clock text')].some(n => n.textContent.startsWith('حتى')));
+        const { p, log, done } = await open(o, 'no-preference'); await toChart(p); await p.waitForFunction(() => __named.length && ![...document.querySelectorAll('#clock text')].some(n => n.textContent.startsWith('حتى')));
         const seen = await p.evaluate(() => __named), took = seen.at(-1).t - seen[0].t;
         check(seen.map(x => x.y.slice(-4)).join() === '2016,2017,2018,2019,2020,2021,2022,2023,2024,2025' && took > 2500 && took < 6500 && await kpi(p) === '242,54,64,47', who + 'the first visit draws the decade in once, every year in turn', `${seen.map(x => x.y.slice(-4))}, ${Math.round(took)} ms, ${await kpi(p)}`);
-        await p.reload(); await p.waitForTimeout(900); check(!(await p.evaluate(() => __named.length)) && await kpi(p) === '242,54,64,47', who + 'and not again in the same visit', await kpi(p));
+        await p.reload(); await p.waitForFunction(() => document.querySelector('.kpi')?.childElementCount > 0); await toChart(p); await p.waitForTimeout(900); check(!(await p.evaluate(() => __named.length)) && await kpi(p) === '242,54,64,47', who + 'and not again in the same visit', await kpi(p));
         check(!log.length, who + 'no console errors in the opening', log.join(' | ')); await done();
       })(),
       (async () => {
-        const { p, done } = await open(o, 'no-preference'); await p.waitForTimeout(700);
+        const { p, done } = await open(o, 'no-preference'); await toChart(p); await p.waitForTimeout(700); check(await p.locator('#play').textContent() === 'إيقاف', who + 'the opening is playing');
         await press(p, o.hasTouch ? '.kpi button:nth-child(2)' : '.kind button[data-v="m"]'); await p.waitForTimeout(700);
         check((await kpi(p)).startsWith('54,54,') && await years(p) === 'all', who + 'a tap during the opening ends it, and does what it was meant to', await kpi(p) + ' ' + await years(p)); await done();
       })(),

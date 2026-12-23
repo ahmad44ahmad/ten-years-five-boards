@@ -3,6 +3,7 @@ import { D, TP, YS } from './core/data.js';
 import { st, F, allYears, hooks } from './core/state.js';
 import { $, $$, el, narrow } from './core/dom.js';
 import { sum, nf, cnt } from './core/format.js';
+import { frame, whenSeen } from './core/frame.js';
 import { open } from './evidence.js';
 import { B, FT, LENS, LEAD, MO, KINDS, AGES, KPI, ALL_TOPICS, ALL_EVENTS, NEXT } from '../data/copy.js';
 import { decade } from './boards/decade.js';
@@ -14,7 +15,9 @@ import { lens } from './boards/emirate.js';
 const DRAW = [decade, flow, map, cohort, lens];
 const PLAY = 'تشغيل السنوات', STOP = 'إيقاف', TICK = 1100;
 let timer = 0;
-const stop = () => { clearInterval(timer); timer = 0; st.run = false; $('#play').textContent = PLAY; $('#play').classList.remove('run'); $('.kpi').removeAttribute('aria-busy'); };
+/* on a phone: wait calls off a start that waits for the page to arrive; unwatch ends the watch for the opening */
+let wait = null, unwatch = null;
+const stop = () => { clearInterval(timer); timer = 0; wait?.(); wait = null; st.run = false; $('#play').textContent = PLAY; $('#play').classList.remove('run'); $('.kpi').removeAttribute('aria-busy'); };
 /* the selection in words, for the lead paragraph and the evidence dialog's title */
 const KN = Object.fromEntries(KINDS.slice(1));
 const desc = () => [KN[st.k], st.t && D.names[st.t], st.mo && MO[st.mo - 1], st.l && LEAD[st.l], st.y0 === st.y1 ? st.y0 : allYears() ? '' : 'من ' + st.y0 + ' إلى ' + st.y1].filter(Boolean).join('، ') || ALL_EVENTS;
@@ -73,7 +76,7 @@ function render() {
 }
 /* a year button: from the whole decade it picks one year; a second year makes a range; the same year again resets */
 function pickYear(y) {
-  stop(); st.grow = false;
+  taken(); stop(); st.grow = false;
   if (allYears()) st.y0 = st.y1 = y;
   else if (st.y0 === st.y1 && st.y0 !== y) { const a = st.y0; st.y0 = Math.min(a, y); st.y1 = Math.max(a, y); }
   else if (st.y0 === y && st.y1 === y) { st.y0 = 2016; st.y1 = 2026; }
@@ -89,7 +92,7 @@ function dragYears() {
     if (ev.pointerType === 'mouse' && !ev.buttons) from = 0; // released outside the window
     if (!from) return;
     const y = at(ev.clientX); if (!y || (!moved && y === from)) return;
-    if (!moved) { moved = true; stop(); st.grow = false; if (!allYears() && st.y0 !== st.y1) from = from === st.y0 ? st.y1 : from === st.y1 ? st.y0 : from; }
+    if (!moved) { moved = true; taken(); stop(); st.grow = false; if (!allYears() && st.y0 !== st.y1) from = from === st.y0 ? st.y1 : from === st.y1 ? st.y0 : from; }
     const a = Math.min(from, y), b = Math.max(from, y); if (a !== st.y0 || b !== st.y1) { st.y0 = a; st.y1 = b; render(); }
   });
   const end = () => { from = 0; }; addEventListener('pointerup', end); addEventListener('pointercancel', end);
@@ -100,23 +103,42 @@ function dragYears() {
 }
 /* the years one by one, each added to the ones before it: on board 1 a ring of the clock, on board 3 the places' dots.
    Stopped part way it goes on from there; from the end, or from a chosen period, it starts again at 2016. */
-function play(ev, tick = TICK) {
-  if (timer) { stop(); render(); return; }
+/* by = the press that asked for it; the opening has none, and never moves the page under a finger that is scrolling it */
+const FRAME = { 0: { card: '#b0>.card', draw: '#clock', lean: .5 /* the first year is the ring in the middle */ }, 2: { card: '#b2>.draw', lean: .5 } };
+function play(by, tick = TICK) {
+  if (by) taken();
+  if (timer || wait) { stop(); render(); return; }
   if (st.grow && !allYears()) st.y1++; else { st.y0 = 2016; st.y1 = 2016; resetSeen(); }
   // aria-busy: a screen reader is told the numbers once the years stop, not at every step
   st.grow = st.run = true; render(); $('#play').textContent = STOP; $('#play').classList.toggle('run', narrow()); $('.kpi').setAttribute('aria-busy', 'true');
-  timer = setInterval(() => { if (st.y1 >= 2026) return stop(); st.y1++; render(); }, tick);
+  const run = () => { wait = null; timer = setInterval(() => { if (st.y1 >= 2026) return stop(); st.y1++; render(); }, tick); };
+  // on a phone the first year is drawn at once, then the chart is brought between the tabs and the dock, then the years go on
+  if (by && narrow()) wait = frame(FRAME[st.b], run); else run();
 }
 /* The first visit opens on the clock drawing itself, ring by ring, in about four seconds: it shows that a ring is a year
-   and that the page moves. Once per visit; never with reduced motion; the first tap, click or key ends it. */
+   and that the page moves. Once per visit; never with reduced motion; the first tap, click or key ends it. On a phone it
+   waits, the whole decade drawn, until the clock has been scrolled into view, and is dropped if the reader has played or
+   picked the years before that. */
+const INTRO = 'ten-years-intro';
+const taken = () => { if (!unwatch) return; unwatch(); unwatch = null; sessionStorage.setItem(INTRO, 1); };
 function intro() {
-  try { if (sessionStorage.getItem('ten-years-intro')) return; sessionStorage.setItem('ten-years-intro', 1); } catch { return; }
+  const slim = narrow();
+  try { if (sessionStorage.getItem(INTRO)) return; if (!slim || st.b) sessionStorage.setItem(INTRO, 1); } catch { return; }
   if (st.b || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  if (slim) unwatch = whenSeen('#clock', .7, () => { if (desc() !== ALL_EVENTS) return false; taken(); opening(); return true; });
+  else opening();
+}
+function opening() {
   play(null, 340);
   const end = ev => {
+    if (narrow() && ev.type === 'click' && !ev.target.closest('button,select,a,svg')) return; // a touch on the text is not an order
     removeEventListener('click', end, true); removeEventListener('keydown', end, true); removeEventListener('pointermove', drag, true);
     if (timer && !ev.target.closest?.('#play')) { stop(); st.grow = false; st.y1 = 2026; render(); }
-  }, drag = ev => { if (ev.buttons && ev.target.closest?.('.yrs')) end(ev); };
+  }, drag = ev => {
+    if (!ev.buttons || !ev.target.closest?.('.yrs')) return;
+    if (narrow()) { const r = ev.target.closest('button')?.getBoundingClientRect(); if (!r || ev.clientX >= r.left && ev.clientX < r.right) return; } // a finger that scrolls from there picks no year
+    end(ev);
+  };
   addEventListener('click', end, true); addEventListener('keydown', end, true); addEventListener('pointermove', drag, true);
 }
 
