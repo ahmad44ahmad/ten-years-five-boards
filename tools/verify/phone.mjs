@@ -13,7 +13,7 @@ import * as pw from 'playwright';
 import { ROOT } from '../build.mjs';
 import * as copy from '../../src/data/copy.js';
 import { ARGS } from './compare.mjs';
-import { CARDS, CLIPBOARD, FAINT, FLOWS, MEAN, ORDER, READ, SAID, STANDS, THICK, WINDOW, differ, expected, load, misflow, misplaced, misread, misshown, selections, topicOrder } from './figures.mjs';
+import { CARDS, CLIPBOARD, FAINT, FLOWS, KIT, MAPS, MEAN, ORDER, READ, SAID, STANDS, WINDOW, differ, expected, load, misflow, mismap, misplaced, misread, misshown, selections, topicOrder } from './figures.mjs';
 
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : args[i + 1]; };
 const file = opt('new', join(ROOT, 'dist', 'index.html')), URL_ = /^https?:/.test(file) ? file : pathToFileURL(resolve(file)).href;
@@ -110,8 +110,15 @@ async function cards(browser, tag, size) {
 /* board 2 under its three lenses and the same selections, a page to each lens */
 async function flows(browser, tag, size) {
   const list = selections(load()), { ctx, at, log } = await phone(browser, size);
-  const wrong = (await Promise.all(['l', 'x', 'r'].map(async v => { const p = await at(2); await p.evaluate(`window.__read = ${READ}; window.__thick = ${THICK}`); return misflow(load(), copy, v, list, await p.evaluate(FLOWS, [list, v, copy.LEAD])); }))).flat();
+  const wrong = (await Promise.all(['l', 'x', 'r'].map(async v => { const p = await at(2); await p.evaluate(KIT); return misflow(load(), copy, v, list, await p.evaluate(FLOWS, [list, v, copy.LEAD])); }))).flat();
   check(list.length > 150 && !wrong.length && !log.length, `${tag} ${size[0]} board 2: its three lenses under ${list.length} selections, the figures of the data, no label on another or out of the drawing`, `${wrong.length}: ` + [...wrong.slice(0, 4), ...log].join(' | ')); await ctx.close();
+}
+
+/* board 3 under the same selections, shared out among three pages */
+async function maps(browser, tag, size) {
+  const list = selections(load()), share = Array.from({ length: 3 }, (_, i) => list.filter((_, k) => k % 3 === i)), { ctx, at, log } = await phone(browser, size);
+  const wrong = (await Promise.all(share.map(async part => { const p = await at(3); await p.evaluate(KIT); return mismap(load(), copy, part, await p.evaluate(MAPS, [part, copy.LEAD])); }))).flat();
+  check(list.length > 150 && !wrong.length && !log.length, `${tag} ${size[0]} board 3: the map under ${list.length} selections, the figures of the data, and every word clear of the rest`, `${wrong.length}: ` + [...wrong.slice(0, 4), ...log].join(' | ')); await ctx.close();
 }
 
 async function touch(browser, tag) {
@@ -311,7 +318,7 @@ function framing(browser, tag, size) {
 for (const e of ENGINES) {
   const browser = await pw[e].launch(e === 'chromium' ? { channel: process.env.PW_CHANNEL || 'chromium', args: ARGS } : {});
   const only = opt('only', ''), part = k => !only || only === k;
-  await Promise.all([...(part('layout') ? SIZES.map(s => layout(browser, e, s)) : []), part('content') && content(browser, e), ...(part('content') ? [[390, 664], [360, 600]].flatMap(s => [cards(browser, e, s), flows(browser, e, s)]) : []), part('touch') && touch(browser, e)]);
+  await Promise.all([...(part('layout') ? SIZES.map(s => layout(browser, e, s)) : []), part('content') && content(browser, e), ...(part('content') ? [[390, 664], [360, 600]].flatMap(s => [cards(browser, e, s), flows(browser, e, s), maps(browser, e, s)]) : []), part('touch') && touch(browser, e)]);
   // six windows at a time: with more, Safari's engine stops drawing in some of them
   const left = !part('framing') ? [] : FRAMES.filter(s => [s.join('x'), ''].includes(opt('size', ''))).flatMap(s => framing(browser, e, s)); await Promise.all(Array.from({ length: 6 }, async () => { while (left.length) await left.shift()(); }));
   await browser.close();

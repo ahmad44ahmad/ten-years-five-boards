@@ -71,8 +71,17 @@ export const LENS = { l: { n: 'من يتصدر الحدث', o: LEAD, h: 'الو�
 /* board 3: places [label, latitude, longitude] */
 export const PL = { ba: ['رغدان بالباحة', 20.0125, 41.4653], mk: ['المخواة', 19.7833, 41.4333], bj: ['بلجرشي', 19.8594, 41.5572], qu: ['القرى', 20.2335, 41.3629], hj: ['الحجرة', 20.2333, 41.05], aq: ['العقيق', 20.2685, 41.6494], ql: ['قلوة', 20, 41.0833], md: ['المندق', 20.1833, 41.2333], bh: ['بني حسن', 20.0581, 41.3631], gz: ['غامد الزناد', 19.5984, 41.5284] };
 
+/* under a place that no shown event names: the name is missing, not the work */
+export const NONE = 'لا حدث باسمها';
 /* the line between the Sarat and Tihama; the bands' own names are in GOV (context.js) */
 export const SCARP = 'جرف السراة';
+/* the caravan whose named stops the map joins when its topic is chosen. all = the stops it made: the register calls the last one named the eighth */
+export const CARAVAN = { name: 'قافلة نماء الباحة', topic: 'g', all: 8 };
+/* the words beside the map */
+export const MAPS = {
+  events: 'كل نقطة حدث، والبرتقالية نقطة فارقة.',
+  caravan: n => `القوس: ${CARAVAN.name}، ${n} محطات مذكورة بأسمائها من ${CARAVAN.all}، بترتيب تواريخها في ديسمبر 2023 لا بطريق سيرها.`,
+};
 
 /* board 5: the emirate's published plans. These figures are not in the register: units are drawn one square each */
 export const PLANS = {

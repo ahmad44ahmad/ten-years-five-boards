@@ -14,7 +14,7 @@ import { chromium } from 'playwright';
 import { ROOT } from '../build.mjs';
 import * as copy from '../../src/data/copy.js';
 import { ARGS } from './compare.mjs';
-import { CARDS, CLIPBOARD, FAINT, FLOWS, MEAN, ORDER, PINNED, PUBLISHED, READ, REF, SAID, STANDS, THICK, WINDOW, differ, expected, headline, load, misflow, misplaced, misread, misshown, selections, topicOrder, uneven } from './figures.mjs';
+import { CARDS, CLIPBOARD, FAINT, FLOWS, KIT, MAPS, MEAN, ORDER, PINNED, PUBLISHED, READ, REF, SAID, STANDS, THICK, WINDOW, differ, expected, headline, load, misflow, mismap, misplaced, misread, misshown, selections, topicOrder, uneven } from './figures.mjs';
 
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : args[i + 1]; };
 const file = opt('new', join(ROOT, 'dist', 'index.html')), href = f => /^https?:/.test(f) ? f : pathToFileURL(resolve(f)).href;
@@ -82,6 +82,7 @@ async function suite(browser, url, { views = VIEWS, boards = [1, 2, 3, 4, 5], ac
     await reads(p, n, who); await looks(p, who);
     if (n === 2) { const off = uneven(await p.evaluate(THICK)); check(!off.length, `${who}: a bar as thick as its group is large`, off.join(' | ')); }
     if (n === 3) { const off = misplaced(await p.evaluate(STANDS)); check(!off.length, `${who}: every place inside its own band`, off.join(' | ')); }
+    if (n === 3 && !v[2]) { await p.evaluate(KIT); const g = [{ t: 'g' }], wrong = mismap(load(), copy, g, await p.evaluate(MAPS, [g, copy.LEAD])); check(!wrong.length, `${who}: the caravan joins its named stops, by date`, wrong.join(' | ')); await looks(p, `${who}, with the caravan`); await p.locator('#clear').click(); }
     if (n === 1 && !v[2]) { const wrong = misread(load(), [{}], await p.evaluate(CARDS, [[{}], copy.LEAD])); check(!wrong.length, `${who}: the reading card in five lines at most`, wrong.join(' | ')); }
     if (n === 1 && !v[2]) { await p.locator('#official').click(); const off = misshown(await p.evaluate(WINDOW)); check(!off.length, `${who}: every official figure with its period and source`, off.slice(0, 4).join(' | ')); await p.locator('#ctx header button').click(); check(!(await p.evaluate(WINDOW)).open, `${who}: and its button closes the window`); }
     const shot = () => p.screenshot({ path: join(shots && bad.length > was || log.length ? OUT : SHOTS, `desktop-${n}@${v.join('x')}.png`) });
@@ -113,9 +114,14 @@ const ACTS = ({ browser, open, check, looks, reads, kpi, dlg, calm }) => [
   },
   ...['l', 'x', 'r'].map(v => async () => {
     // board 2 under each lens and every topic, lead, year, month and kind, and a topic with each of the others
-    const { p, done } = await open(2, [1560, 900]), list = selections(load()); await p.evaluate(`window.__read = ${READ}; window.__thick = ${THICK}`); const wrong = misflow(load(), copy, v, list, await p.evaluate(FLOWS, [list, v, copy.LEAD]));
+    const { p, done } = await open(2, [1560, 900]), list = selections(load()); await p.evaluate(KIT); const wrong = misflow(load(), copy, v, list, await p.evaluate(FLOWS, [list, v, copy.LEAD]));
     check(list.length > 150 && !wrong.length, `board 2 by «${copy.LENS[v].n}» under ${list.length} selections: the figures of the data, no label on another or out of the drawing`, `${wrong.length}: ` + wrong.slice(0, 4).join(' | ')); await done(`board 2 by «${copy.LENS[v].n}» swept`);
   }),
+  async () => {
+    // board 3 under the same selections: the places, the bands and the caravan of the data, and no word of the map on another, on a disc or under the key
+    const { p, done } = await open(3, [1560, 900]), list = selections(load()); await p.evaluate(KIT); const wrong = mismap(load(), copy, list, await p.evaluate(MAPS, [list, copy.LEAD]));
+    check(list.length > 150 && !wrong.length, `board 3 under ${list.length} selections: the figures of the data, and every word of the map clear of the rest`, `${wrong.length}: ` + wrong.slice(0, 4).join(' | ')); await done('board 3 swept');
+  },
   async () => {
     // the pin: the first press keeps a path lit and offers its events, the second opens them; it moves, follows the filters, and is let go
     const { p, done } = await open(2, [1560, 900]), ev = load().ev.filter(e => e.t), n = f => ev.filter(f).length, at = name => p.locator(`#flow [aria-label^="${name}"]`).first(), see = () => p.waitForTimeout(260).then(() => p.evaluate(PINNED)), click = name => at(name).dispatchEvent('click');
@@ -265,6 +271,7 @@ const FAULTS = [
   ['bars of one thickness for all', 2, css('.bar{height:.8rem!important}'), 'a bar as thick as its group is large'],
   ['a lead moved to another body', 2, h => once(h, '"l":"em"', '"l":"ot"'), 'the figures of the approved list'],
   ['a place moved over the lip of the Sarat', 3, h => once(h, '19.7833', '19.9033'), 'every place inside its own band'],
+  ['a stop of the caravan that no longer names its place', 3, h => once(h, 'قافلة نماء الباحة تصل محطتها الرابعة', 'القافلة تصل محطتها الرابعة'), 'the caravan joins its named stops'],
   ['a picture asked from outside', 4, h => h.replace('</body>', '<img alt="" src="https://example.invalid/x.png"></body>'), 'no console errors or outside requests'],
 ];
 

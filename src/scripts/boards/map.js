@@ -6,7 +6,7 @@ import { C } from '../core/palette.js';
 import { sum, cnt } from '../core/format.js';
 import { hov, act, tipHtml } from '../tooltip.js';
 import { open } from '../evidence.js';
-import { PL, SCARP } from '../../data/copy.js';
+import { PL, NONE, SCARP, CARAVAN, MAPS } from '../../data/copy.js';
 import { GOV } from '../../data/context.js';
 
 /* a place's offset from Baha city in km: [east, north] */
@@ -20,9 +20,13 @@ const AREA = { 'تهامة': [edge, [[60, -90], [-90, -90], [-90, 64]]], 'شرق
 /* flat shades of the board's own colour: Tihama the deepest, the Sarat the lightest */
 const SHADE = { 'تهامة': [C.t40, .45], 'شرق السراة': [C.t20, 1], 'السراة': [C.white, .6] };
 /* where the bands' names stand, clear of every place: on the laptop, on a phone */
-const NAMES = { 'تهامة': [[-30, -26], [-30, -28]], 'شرق السراة': [[28, 10], [29, 15]], 'السراة': [[-23.4, 4], [-1.5, 36]], edge: [[-17, -16], [-17, -14]] };
+const NAMES = { 'تهامة': [[-30, -26], [-30, -28]], 'شرق السراة': [[28, 10], [29, 13]], 'السراة': [[3, 13], [-1.5, 36]], edge: [[-17, -16], [-17, -14]] };
 /* a border as a soft curve: through the middle of each side, bent towards each corner */
 const soft = L => L.slice(1, -1).map(([x, y], i) => { const [a, b] = L[i + 2]; return `Q${x} ${y} ${(x + a) / 2} ${(y + b) / 2}`; }).join('') + 'L' + L.at(-1).join(' ');
+/* the caravan's stops that the register names, by date */
+const STOPS = EV.filter(e => e.p && e.e.includes(CARAVAN.name)).sort((a, b) => a.iso < b.iso ? -1 : 1);
+/* how far each leg bends, as a part of its length: chosen so that the legs run beside the places' names and not through them */
+const BEND = [-.3, -.37, .48];
 let seen = new Set();
 /* the play button starts the map from an empty set, so every dot pops in again */
 export const resetSeen = () => { seen = new Set(); };
@@ -38,6 +42,10 @@ export function map() {
   Object.keys(AREA).forEach(b => { const [x, y] = at(NAMES[b][+slim]), v = es.filter(e => e.p && GOV[e.p].band === b); T(s, x, y - .6 * f, b, { s: 1.1 * f, w: 600, c: C.b80 }); T(s, x, y + .6 * f, cnt(v.length), { c: C.b80 }).dataset.of = b; });
   T(s, ...at(NAMES.edge[+slim]), SCARP, { c: C.b80 });
   Object.keys(PL).forEach(p => { const [dx, dy] = km(p); if (p !== 'ba') S(s, 'line', { x1: cx, y1: cy, x2: cx + dx * k, y2: cy - dy * k, stroke: C.t40, 'stroke-width': 1.5 }); });
+  // the caravan: its named stops joined by date; dashed, for the stops between them are not named
+  const stops = st.t === CARAVAN.topic ? STOPS.filter(e => es.includes(e)) : [], day = Object.fromEntries(stops.map(e => [e.p, +e.iso.slice(8) + '/' + e.mo]));
+  stops.slice(1).forEach((e, i) => { const [x0, y0] = at(km(stops[i].p)), [x1, y1] = at(km(e.p)); S(s, 'path', { class: 'way', d: `M${x0} ${y0}Q${(x0 + x1) / 2 + BEND[i] * (y0 - y1)} ${(y0 + y1) / 2 + BEND[i] * (x1 - x0)} ${x1} ${y1}`, fill: 'none', stroke: C.navy, 'stroke-width': 2, 'stroke-dasharray': '7 5' }); });
+  $('#mn').innerHTML = MAPS.events + (stops.length ? '<br>' + MAPS.caravan(stops.length) : '');
   const r = slim ? w / 105 : Math.max(4.5, .42 * f), g0 = r * 2.35;
   Object.keys(PL).forEach(p => {
     const [dx, dy] = km(p), x = cx + dx * k, y = cy - dy * k, v = es.filter(e => e.p === p).sort((a, b) => a.iso < b.iso ? -1 : 1), rad = v.length ? g0 * .62 * Math.sqrt(v.length) + r : r * 1.6, g = S(s, 'g', { 'data-p': p });
@@ -45,13 +53,16 @@ export function map() {
     // the place's events in a sunflower spiral, oldest at the centre
     v.forEach((e, i) => { const a = i * 2.39996, q = v.length === 1 ? 0 : g0 * .6 * Math.sqrt(i + .35), c = S(g, 'circle', { cx: x + q * Math.cos(a), cy: y + q * Math.sin(a), r, fill: e.m ? C.or : C.navy }); now.add(e.i); if (!seen.has(e.i)) c.classList.add('pop'); hov(c, tipHtml(e.w, e.e)); });
     if (slim) {
-      const side = SIDE[p], e = rad + 5, tx = side === 'r' ? x + e + .4 * f : side === 'l' ? x - e - .4 * f : x, ty = side === 't' ? y - e - 1.9 * f : side ? y - .55 * f : y + e + .8 * f, at = side === 'r' ? 'right' : side === 'l' ? 'left' : 'mid';
-      T(g, tx, ty, PL[p][0], { s: f, w: 800, at, halo: C.white }); T(g, tx, ty + 1.15 * f, v.length ? cnt(v.length) : 'لا حدث باسمها', { s: 13, at, halo: C.white });
+      // under the name a line each; over a place or to its left, where a wide line would reach the next disc, «no event» takes two
+      const side = SIDE[p], e = rad + 5, lines = [...(v.length ? [cnt(v.length)] : side && side !== 'r' ? NONE.split(/ (?=\S+$)/) : [NONE])], tx = side === 'r' ? x + e + .4 * f : side === 'l' ? x - e - .4 * f : x, ty = side === 't' ? y - e - (.75 + 1.15 * (lines.length + !!day[p])) * f : side ? y - .55 * f : y + e + .8 * f, at = side === 'r' ? 'right' : side === 'l' ? 'left' : 'mid';
+      T(g, tx, ty, PL[p][0], { s: f, w: 800, at, halo: C.white }); lines.forEach((t, i) => T(g, tx, ty + 1.15 * (i + 1) * f, t, { s: 13, at, halo: C.white }));
+      if (day[p]) T(g, tx, ty + 1.15 * (lines.length + 1) * f, day[p], { s: 13, w: 600, at, halo: C.white }).classList.add('day');
       S(g, 'circle', { cx: x, cy: y, r: Math.max(e, 22), fill: 'transparent' });
       if (v.length) act(g, PL[p][0] + ' ' + cnt(v.length), () => open(PL[p][0], v));
       return;
     }
-    const ly = y + rad + 5 + .95 * f; T(g, x, ly, PL[p][0], { s: 1.1 * f, w: 800, halo: C.white }); T(g, x, ly + 1.2 * f, v.length ? cnt(v.length) : 'لا حدث باسمها', { halo: C.white });
+    const ly = y + rad + 5 + .95 * f; T(g, x, ly, PL[p][0], { s: 1.1 * f, w: 800, halo: C.white }); T(g, x, ly + 1.2 * f, v.length ? cnt(v.length) : NONE, { halo: C.white });
+    if (day[p]) T(g, x, ly + 2.4 * f, day[p], { w: 600, halo: C.white }).classList.add('day');
     if (v.length) act(g, PL[p][0] + ' ' + cnt(v.length), () => open(PL[p][0], v));
   });
   seen = now;
@@ -62,6 +73,6 @@ export function map() {
   const ks = Object.keys(PL).sort((a, b) => EV.filter(e => e.p === b).length - EV.filter(e => e.p === a).length), o = [el('div'), ...YS.map(y => el('div', 'yl', String(y))), el('div')];
   ks.forEach(p => { const v = es.filter(e => e.p === p), l = el('button', 'lb', p === 'ba' ? 'رغدان' : PL[p][0]); act(l, PL[p][0], () => v.length && open(PL[p][0], v)); o.push(l); YS.forEach(y => { const c = v.filter(e => e.y === y), b = el(c.length ? 'button' : 'div', 'c' + (c.length ? ' f' : '') + (sum(c, 'm') ? ' m' : ''), c.length || ''); if (c.length) { act(b, PL[p][0] + ' ' + y, () => open(PL[p][0] + ' ' + y, c)); hov(b, tipHtml(`${PL[p][0]}، ${y}`, cnt(c.length))); } o.push(b); }); o.push(el('div', '', String(v.length))); });
   $('#pm').replaceChildren(...o);
-  const nm = es.filter(e => e.p).length; $('#wh').textContent = `${nm} من ${cnt(es.length).replace('لا أحداث', '0')} ذُكر فيها المكان`;
+  const nm = es.filter(e => e.p).length; $('#wh').textContent = `${nm} من ${cnt(es.length).replace('لا أحداث', '0').replace('حدثان', 'حدثين')} ذُكر فيها المكان`;
   $('#wf').replaceChildren(...[...es].sort((a, b) => !!b.p - !!a.p).map(e => el('i', e.p ? 'f' : '')));
 }

@@ -87,23 +87,27 @@ export function misread(D, list, got, fixed) {
 
 /* board 2 under a lens (l, x or r) and a selection: each group's share of turning points (under ten events the counts alone), and the events of every node. The events in which
    the register names no role of the emirate are told apart by who leads them */
-export function paths(D, copy, lens = 'l', { t, mo, l, k, y = [2016, 2026] } = {}) {
-  const ev = D.ev.filter(e => e.t && (!t || e.t === t) && (!mo || e.mo === mo) && (!l || e.l === l) && (!k || e[k]) && e.y >= y[0] && e.y <= y[1]);
+const shown = (D, { t, mo, l, k, y = [2016, 2026] } = {}) => D.ev.filter(e => e.t && (!t || e.t === t) && (!mo || e.mo === mo) && (!l || e.l === l) && (!k || e[k]) && e.y >= y[0] && e.y <= y[1]);
+export function paths(D, copy, lens = 'l', sel = {}) {
+  const ev = shown(D, sel);
   const side = { l: e => copy.LEAD[e.l], x: e => copy.CROSS[e.x], r: e => copy.ROLE[e.r === 'r0' ? (e.l === 'em' ? 'r0e' : 'r0o') : e.r] }[lens], by = f => ev.reduce((o, e) => { (o[f(e)] ||= []).push(e); return o; }, {}), count = o => Object.fromEntries(Object.entries(o).map(([name, v]) => [name, n(v)]));
   return { rates: Object.fromEntries(Object.entries(by(side)).map(([name, v]) => [name, n(v) < 10 ? [m(v), n(v)] : [pct(m(v), n(v)), m(v), n(v)]])), nodes: { groups: count(by(side)), topics: count(by(e => D.names[e.t])) } };
 }
 /* the side card's bars, against the counts beside them: .45rem and up to .6 more, by the square root of the group's part of the largest. bars = what THICK gives */
 export const THICK = () => [...document.querySelectorAll('#rate button')].map(b => [+b.querySelector('.note').textContent.match(/\d+$/)[0], parseFloat(getComputedStyle(b.querySelector('.bar')).height) / parseFloat(getComputedStyle(document.documentElement).fontSize)]);
 export const uneven = bars => { const most = Math.max(...bars.map(b => b[0])); return bars.filter(([v, h]) => Math.abs(h - .45 - .6 * Math.sqrt(v / most)) > .01).map(([v, h]) => `the bar of ${v} events is ${h.toFixed(2)}rem thick`); };
-/* runs inside the page, on board 2: makes each selection by the page's own controls (a lead or a month is chosen on board 1), and gives back
-   what the board reads, the labels that lie on one another, and those that stand out of the drawing. window.__read is READ, below, and window.__thick is THICK */
+/* runs inside the page: makes a selection by the page's own controls. home = the board to come back to (a lead or a month is chosen on board 1) */
+const PICK = ({ t, l, y, k, mo }, home, names) => {
+  const q = s => document.querySelector(s), press = (s, v) => [...document.querySelectorAll(s)].find(v).click(), board = i => document.querySelectorAll('nav button')[i].click();
+  q('#clear').click(); if (l || mo) { board(0); if (l) press('#dleg button', b => b.getAttribute('aria-label') === names[l]); if (mo) document.querySelectorAll('#clock [fill="transparent"]')[mo - 1].dispatchEvent(new MouseEvent('click', { bubbles: true })); board(home); }
+  if (t) { q('#topic').value = t; q('#topic').dispatchEvent(new Event('change')); } if (k) press('.kind button', b => b.dataset.v === k); if (y) { press('.yrs button', b => +b.dataset.v === y[0]); if (y[1] !== y[0]) press('.yrs button', b => +b.dataset.v === y[1]); }
+};
+/* runs inside the page, on board 2: under each selection what the board reads, the labels that lie on one another, and those that stand out of
+   the drawing. The page needs KIT, below, first */
 export const FLOWS = ([list, lens, names]) => {
-  const q = s => document.querySelector(s), press = (s, v) => [...document.querySelectorAll(s)].find(v).click(), K = window.__K || 1, board = i => document.querySelectorAll('nav button')[i].click();
-  press('.lens button', b => b.dataset.v === lens);
-  return list.map(({ t, l, y, k, mo }) => {
-    q('#clear').click(); if (l || mo) { board(0); if (l) press('#dleg button', b => b.getAttribute('aria-label') === names[l]); if (mo) document.querySelectorAll('#clock [fill="transparent"]')[mo - 1].dispatchEvent(new MouseEvent('click', { bubbles: true })); board(1); }
-    if (t) { q('#topic').value = t; q('#topic').dispatchEvent(new Event('change')); } if (k) press('.kind button', b => b.dataset.v === k); if (y) { press('.yrs button', b => +b.dataset.v === y[0]); if (y[1] !== y[0]) press('.yrs button', b => +b.dataset.v === y[1]); }
-    const box = q('#flow').getBoundingClientRect(), g = [...document.querySelectorAll('#flow text')].map(x => [x.textContent, x.getBoundingClientRect()]), hits = [], out = [];
+  const K = window.__K || 1; document.querySelector(`.lens button[data-v="${lens}"]`).click();
+  return list.map(s => {
+    window.__pick(s, 1, names); const box = document.querySelector('#flow').getBoundingClientRect(), g = [...document.querySelectorAll('#flow text')].map(x => [x.textContent, x.getBoundingClientRect()]), hits = [], out = [];
     g.forEach(([a, r], i) => { const over = Math.max(box.left - r.left, r.right - box.right, box.top - r.top, r.bottom - box.bottom) / K; if (over > 4) out.push(`${a} (${over.toFixed(1)}px)`); g.slice(i + 1).forEach(([b, z]) => { if (Math.min(r.right, z.right) - Math.max(r.left, z.left) > 2 * K && Math.min(r.bottom, z.bottom) - Math.max(r.top, z.top) > .34 * Math.min(r.height, z.height)) hits.push(`«${a}» on «${b}»`); }); });
     return { ...window.__read(), bars: window.__thick(), hits, out };
   });
@@ -120,8 +124,34 @@ export const PINNED = () => {
     under: r.width ? all('text,rect,path').filter(n => { const q = n.getBoundingClientRect(); return [...bar.children].map(b => b.getBoundingClientRect()).some(r => Math.min(r.right, q.right) - Math.max(r.left, q.left) > K && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > K); }).map(n => label(n) || n.textContent) : [], dlg: document.querySelector('#dlg').open ? document.querySelectorAll('#dl li').length : 0 };
 };
 
-/* board 3: the events of each band, by the governorates it holds (GOV) */
-const inBands = ev => Object.fromEntries([...new Set(Object.values(GOV).map(g => g.band))].map(b => [b, n(ev.filter(e => e.p && GOV[e.p].band === b))]));
+/* board 3 under a selection: at each place its events and their turning points, as many dots of each colour; the events of each band, by the
+   governorates it holds (GOV); the caravan's named stops with their dates, joined by one leg fewer, only when its topic is chosen */
+const STOP = { 679: 'md', 1095: 'aq', 1096: 'ql', 701: 'hj' };
+export function spots(D, copy, sel = {}) {
+  const ev = shown(D, sel), at = p => ev.filter(e => e.p === p), name = p => copy.PL[p][0], stops = sel.t === 'g' ? ev.filter(e => STOP[e.i]) : [];
+  return {
+    map: Object.fromEntries(Object.keys(GOV).map(p => [name(p), { n: n(at(p)), dots: [n(at(p)), m(at(p))] }])),
+    bands: Object.fromEntries([...new Set(Object.values(GOV).map(g => g.band))].map(b => [b, n(ev.filter(e => e.p && GOV[e.p].band === b))])),
+    stops: Object.fromEntries(stops.map(e => [name(STOP[e.i]), `${+e.iso.slice(8)}/${+e.iso.slice(5, 7)}`])), legs: Math.max(0, n(stops) - 1),
+    named: [n(ev.filter(e => e.p)), n(ev)],
+  };
+}
+/* runs inside the page: the words of the map that lie on one another, on a disc, under the key or out of the drawing */
+const CLEAR = () => {
+  const K = window.__K || 1, box = document.querySelector('#map').getBoundingClientRect(), key = document.querySelector('.rd').getBoundingClientRect(), all = q => [...document.querySelectorAll('#map ' + q)], out = [], hits = [];
+  const words = all('text').map(x => [x.textContent, x.getBoundingClientRect()]), discs = all('g[data-p]').map(g => [g.dataset.p, g.querySelector('circle').getBoundingClientRect()]), meet = (r, z) => [Math.min(r.right, z.right) - Math.max(r.left, z.left), Math.min(r.bottom, z.bottom) - Math.max(r.top, z.top)].map(v => v / K);
+  words.forEach(([a, r], i) => {
+    const over = Math.max(box.left - r.left, r.right - box.right, box.top - r.top, r.bottom - box.bottom) / K; if (over > 4) out.push(`${a} (${over.toFixed(1)}px)`);
+    words.slice(i + 1).forEach(([b, z]) => { const [x, y] = meet(r, z); if (x > 2 && y * K > .34 * Math.min(r.height, z.height)) hits.push(`«${a}» on «${b}»`); });
+    discs.forEach(([p, z]) => { const x = (z.left + z.right) / 2, y = (z.top + z.bottom) / 2, gap = (Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom)) - z.width / 2) / K; if (gap < -2) hits.push(`«${a}» on the disc of ${p}`); });
+  });
+  [...words, ...discs].forEach(([a, r]) => { if (Math.min(...meet(r, key)) > 1) hits.push(`«${a}» under the key`); });
+  return { hits, out };
+};
+/* runs inside the page, on board 3, after KIT: what it reads under each selection, and how its words stand */
+export const MAPS = ([list, names]) => list.map(s => { window.__pick(s, 2, names); return { ...window.__read(), ...window.__clear() }; });
+/* what is wrong with them, a line each */
+export const mismap = (D, copy, list, got) => list.flatMap((s, i) => { const g = got[i]; return [...differ(g, spots(D, copy, s)), g.hits.length && 'words that meet: ' + g.hits.slice(0, 3).join(', '), g.out.length && 'out of the drawing: ' + g.out.slice(0, 2).join(', ')].filter(Boolean).map(w => `${JSON.stringify(s)} ${w}`); });
 /* runs inside the page: the band whose drawn shape holds each place's own point */
 export const STANDS = () => Object.fromEntries([...document.querySelectorAll('#map g[data-p]')].map(g => { const c = g.querySelector('circle'), q = c.ownerSVGElement.createSVGPoint(); q.x = +c.getAttribute('cx'); q.y = +c.getAttribute('cy'); return [g.dataset.p, [...document.querySelectorAll('#map [data-band]')].filter(b => b.isPointInFill(q)).map(b => b.dataset.band).join(' and ')]; }));
 /* the places that stand elsewhere than GOV puts them, a line each */
@@ -148,7 +178,7 @@ export function expected(D, copy) {
       says: reading(D),
     },
     2: { kpi, ...paths(D, copy) },
-    3: { kpi, places: map(place, v => [...byYear(v), n(v)]), named: [n(EV.filter(e => e.p)), n(EV)], dots: [n(EV.filter(e => e.p)), n(EV)], bands: inBands(EV) },
+    3: { kpi, places: map(place, v => [...byYear(v), n(v)]), dots: [n(EV.filter(e => e.p)), n(EV)], ...spots(D, copy) },
     4: {
       kpi: [n(TH), n(TH.filter(t => t.z >= 2025)), n(TH.filter(t => t.z < 2025))],
       lanes: Object.fromEntries(TH.map(t => [t.n, t.c])),
@@ -163,7 +193,7 @@ export function expected(D, copy) {
 export const READ = () => {
   const b = +document.body.dataset.b + 1, all = q => [...document.querySelectorAll(q)], txt = x => x.textContent.trim();
   const nums = s => (s.replace(/(\d),(?=\d{3})/g, '$1').match(/\d+(\.\d+)?/g) || []).map(Number);
-  const num = s => /حدث واحد/.test(s) ? 1 : /حدثان/.test(s) ? 2 : nums(s)[0] ?? 0;
+  const num = s => /حدث واحد/.test(s) ? 1 : /حدثان|حدثين/.test(s) ? 2 : nums(s)[0] ?? 0;
   /* a grid whose rows are a label, eleven cells and perhaps a total */
   const rows = (q, len) => { const k = [...document.querySelector(q).children], o = {}; k.forEach((x, i) => { if (x.matches('button.lb')) o[txt(x)] = k.slice(i + 1, i + 1 + len).map(c => +txt(c) || 0); }); return o; };
   const kpi = all('.kpi b').map(x => nums(txt(x))[0]);
@@ -173,11 +203,17 @@ export const READ = () => {
   if (b === 2) return { kpi, rates: Object.fromEntries(all('#rate button').map(x => [txt(x.querySelector('.n span')), [...nums(txt(x.querySelector('b'))), ...nums(txt(x.querySelector('.note')))]])),
     // the nodes by their colour: groups navy, topics teal; on a phone the name is on the node and its label together
     nodes: Object.fromEntries([['groups', '#0F3144'], ['topics', '#269798']].map(([k, c]) => [k, Object.fromEntries(all(`#flow rect[fill="${c}"]`).map(x => (x.closest('[aria-label][role=button]')).getAttribute('aria-label').match(/^(.+?) (\d+ [^ ،]+|حدث واحد|حدثان)(،.*)?$/)).map(a => [a[1], num(a[2])]))])) };
-  if (b === 3) return { kpi, places: rows('#pm', 12), named: nums(txt(document.querySelector('#wh'))), dots: [all('#wf i.f').length, all('#wf i').length], bands: Object.fromEntries(all('#map [data-of]').map(x => [x.dataset.of, num(txt(x))])) };
+  if (b === 3) return { kpi, places: rows('#pm', 12), named: txt(document.querySelector('#wh')).split(' من ').map(num), dots: [all('#wf i.f').length, all('#wf i').length], bands: Object.fromEntries(all('#map [data-of]').map(x => [x.dataset.of, num(txt(x))])),
+    // a place on the map: its name, its count, and the dots in its disc, the orange ones apart; then the caravan's dates and legs
+    map: Object.fromEntries(all('#map g[data-p]').map(g => { const t = [...g.querySelectorAll('text')].map(txt), of = c => g.querySelectorAll(`circle[fill="${c}"]`).length; return [t[0], { n: num(t[1]), dots: [of('#0F3144') + of('#F7941D'), of('#F7941D')] }]; })),
+    stops: Object.fromEntries(all('#map .day').map(x => [txt(x.parentNode.querySelector('text')), txt(x)])), legs: all('#map .way').length };
   if (b === 4) { const lanes = {}; all('#ln .r:not(.hd)').forEach(r => { const o = lanes[txt(r.querySelector('.nm'))] = {}; r.querySelectorAll('.tk b').forEach(c => { o[c.getAttribute('aria-label').slice(-4)] = +txt(c); }); });
     return { kpi, lanes, matrix: Object.fromEntries(Object.entries(rows('#co', 11)).map(([k, v]) => [k.slice(0, 4), v])), curve: all('#surv [fill="transparent"]').map(x => nums(x.getAttribute('aria-label').split('، ')[1]).slice(0, 2)) }; }
   return { kpi, posts: Object.fromEntries(all('#lens > g').map(g => [...g.querySelectorAll('text')].map(txt)).filter(a => a.length === 2).map(([p, y]) => [y, +p])), card: all('#yc dd').map(x => +txt(x)) };
 };
+
+/* what FLOWS and MAPS need in the page before they run */
+export const KIT = `window.__read = ${READ}; window.__thick = ${THICK}; window.__pick = ${PICK}; window.__clear = ${CLEAR}`;
 
 /* runs inside the page: board 1's topics from the top down, and the average month as the ring draws it, measured against December's bar */
 export const ORDER = () => [...document.querySelectorAll('#heat button.lb')].map(n => [n.getBoundingClientRect().top, n.textContent]).sort((a, b) => a[0] - b[0]).map(a => a[1]);

@@ -68,6 +68,7 @@
 
  /* board 3: the map is 84 km by about 77 with its labels */
  #b2 .draw{flex:none;aspect-ratio:1/1;width:100%;max-width:34rem;margin-inline:auto}
+ .rd{position:static;width:auto;padding:0;background:none}
  .pm{grid-template-columns:4.5rem repeat(11,minmax(0,1fr)) 1.3rem;grid-template-rows:auto;grid-auto-rows:2.1rem}
  .pm .yl{font-size:.75rem;letter-spacing:-.02em}
  .pm .lb{align-self:stretch;font-size:.9375rem}

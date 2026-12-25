@@ -1,5 +1,8 @@
 /* 3 */
 body[data-b="2"] #b2{display:grid;grid-template-columns:minmax(0,57fr) minmax(0,43fr)}
+/* the map's key: over its empty corner, below the ring of 40 km and to the right of the last places (map.js) */
+#b2{position:relative}
+.rd{position:absolute;inset-block-end:.9rem;inset-inline-start:.9rem;width:15rem;padding:.7rem .75rem;border-radius:8px;background:#FFF}
 #b2 .side{display:grid;grid-template-rows:minmax(0,1fr) auto;gap:1.2rem;min-height:0}
 .pm{flex:1;display:grid;grid-template-columns:7.5rem repeat(11,minmax(0,1fr)) 2.6rem;grid-auto-rows:minmax(0,1fr);gap:2px;min-height:0;margin-block-start:.4rem}
 .pm>*{display:grid;place-items:center;line-height:1}

@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT } from '../build.mjs';
-import { B, FT, LENS, PL, ROLE } from '../../src/data/copy.js';
+import { B, CARAVAN, FT, LENS, MAPS, PL, ROLE } from '../../src/data/copy.js';
 import { CONTEXT, GOV, LINE } from '../../src/data/context.js';
 import { sum, pc, nf } from '../../src/scripts/core/format.js';
 import { drift, load } from './figures.mjs';
@@ -39,6 +39,8 @@ const checks = [
   [LENS.r.h, 'ما تطلقه الإمارة أو تشارك فيه يتحول أكثر مما ترعاه', Math.min(role('r1'), role('r2')) > role('r3'), true],
   [B[2].h, 'المخواة أكثر المحافظات ذكراً', ['ba', 'bj', 'qu', 'hj', 'aq', 'ql', 'md', 'bh', 'gz'].every(p => place(p) < place('mk')), true],
   [B[2].h, 'وغامد الزناد أقلها: حدث واحد باسمها', place('gz') + ':' + ['ba', 'mk', 'bj', 'qu', 'hj', 'aq', 'ql', 'md', 'bh'].every(p => place(p) > 1), '1:true'],
+  [MAPS.caravan(4), 'القوس: قافلة نماء الباحة، 4 محطات مذكورة بأسمائها من 8، بترتيب تواريخها في ديسمبر 2023', EV.filter(e => e.e.includes('قافلة نماء الباحة') && e.p).length + ':' + EV.filter(e => e.e.includes('قافلة نماء الباحة') && e.p).every(e => e.y === 2023 && e.mo === 12), '4:true'],
+  [HTML, 'بلغت قافلة نماء الباحة محطتها الثامنة', EV.some(e => e.e.includes('قافلة نماء الباحة') && e.e.includes('في محطتها الثامنة')), true],
   [FT[2], 'والنطاقات الثلاثة تقريبية للعرض', new Set(Object.values(GOV).map(g => g.band)).size, 3],
   [HTML, 'إلا 4 منها: المندق والعقيق وقلوة والحجرة', EV.filter(e => e.e.includes('قافلة نماء الباحة') && e.p).map(e => e.p).join(), 'md,aq,ql,hj'],
   [B[3].h, 'فوج 2019 هو الأكبر: 8 برامج وشراكات', cohort[0][0] + ':' + cohort[0][1] + (cohort[1][1] < cohort[0][1] ? '' : ' (tied)'), '2019:8'],
@@ -114,9 +116,12 @@ const lens = [
 ];
 
 /* board 3: what the map counts and computes while the page runs, held to figures typed by hand */
-const named = EV.filter(e => e.p), band = b => named.filter(e => GOV[e.p].band === b).length;
+const named = EV.filter(e => e.p), stops = named.filter(e => e.e.includes(CARAVAN.name)).sort((a, b) => a.iso < b.iso ? -1 : 1), band = b => named.filter(e => GOV[e.p].band === b).length;
 const map = [
   ['the events of the three bands, and their sum', ['السراة', 'تهامة', 'شرق السراة'].map(band).join('+') + '=' + named.length, '26+24+6=56'],
+  ['the caravan\'s named stops, by date', stops.map(e => `${e.p} ${e.iso}`).join(', '), 'md 2023-12-01, aq 2023-12-09, ql 2023-12-21, hj 2023-12-30'],
+  ['the stops it made: the register calls the last one named the eighth, and numbers two of the others', stops.map(e => e.e.match(/محطتها (\S+)/)?.[1] || '-').join() + ':' + CARAVAN.all, '-,الرابعة,السادسة,الثامنة:8'],
+  ['its stops are shown together or not at all: one year, month, lead, topic, and none a turning point', String(new Set(stops.map(e => [e.y, e.mo, e.l, e.t, e.m, e.x, e.c].join())).size), '1'],
   ['the places of each band', ['السراة', 'تهامة', 'شرق السراة'].map(b => Object.keys(GOV).filter(p => GOV[p].band === b).sort().join()).join(' '), 'ba,bh,bj,md,qu gz,hj,mk,ql aq'],
 ];
 
@@ -133,5 +138,5 @@ for (const [what, is, want] of lens) { const ok = is === want; if (!ok) bad++; c
 for (const [what, is, want] of map) { const ok = is === want; if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'}  the map: ${what}${ok ? '' : `: ${is}, not ${want}`}`); }
 const wrong = checks.filter(([copy, says, is, want]) => !copy.includes(says) || is !== want).length;
 console.log(`\n${bad ? 'FAIL' : 'PASS'}: ${checks.length - wrong} of ${checks.length} quoted figures agree with the data, and ${rules.length} rules of the context figures, ${card.length} of the reading card, ${lens.length} of the emirate's role and ${map.length} of the map were read.`);
-console.log('Not checkable from the data: the caravan\'s eighth stop (board 3 note), the cover\'s 3,428 posts and the plans on board 5.');
+console.log('Not checkable from the data: the cover\'s 3,428 posts and the plans on board 5.');
 process.exit(bad ? 1 : 0);
