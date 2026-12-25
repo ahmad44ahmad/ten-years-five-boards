@@ -24,6 +24,7 @@ body[data-b="0"] #b0{display:grid;grid-template-columns:minmax(0,41fr) minmax(0,
 .dn li button:hover{background:var(--navy3)}
 .dn li i{width:.85rem;height:.85rem;border-radius:3px}
 .dn li b{font-weight:600}
-.ins li{padding-block:.42rem;border-block-start:1px solid var(--rule);line-height:1.5}
+.ins li{padding-block:.38rem;border-block-start:1px solid var(--rule);line-height:1.5}
 .ins li:first-child{border:0}
+.ins .of{color:var(--mut)}
 .ins b{font-weight:600;color:#FFF}

@@ -13,7 +13,7 @@ import * as pw from 'playwright';
 import { ROOT } from '../build.mjs';
 import * as copy from '../../src/data/copy.js';
 import { ARGS } from './compare.mjs';
-import { CLIPBOARD, FAINT, MEAN, ORDER, READ, SAID, differ, expected, load, topicOrder } from './figures.mjs';
+import { CARDS, CLIPBOARD, FAINT, MEAN, ORDER, READ, SAID, differ, expected, load, misread, selections, topicOrder } from './figures.mjs';
 
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : args[i + 1]; };
 const file = opt('new', join(ROOT, 'dist', 'index.html')), URL_ = /^https?:/.test(file) ? file : pathToFileURL(resolve(file)).href;
@@ -93,6 +93,10 @@ async function content(browser, tag) {
   await Promise.all([1, 2, 3, 4, 5].map(async n => {
     const p = await at(n), off = differ(await p.evaluate(READ), want[n]), is = await p.evaluate(WORDS), must = words(n);
     check(!off.length, `${tag} board ${n}: the figures of the approved list`, off.join(' | '));
+    if (n === 1) for (const size of [[390, 664], [360, 600]]) {
+      await p.setViewportSize({ width: size[0], height: size[1] }); await calm(p); const list = selections(load()), wrong = misread(load(), list, await p.evaluate(CARDS, [list, copy.LEAD]));
+      check(list.length > 150 && !wrong.length, `${tag} ${size[0]} board 1: the reading card under ${list.length} selections, five lines at most, nothing cut off`, `${wrong.length}: ` + wrong.slice(0, 4).join(' | '));
+    }
     for (const k in must) { const lost = must[k].filter(s => !is[k].includes(s)); check(!lost.length, `${tag} board ${n}: «${k}» in full, as the copy has it`, lost.map(s => s.slice(0, 90)).join(' | ')); }
   }));
   await ctx.close();

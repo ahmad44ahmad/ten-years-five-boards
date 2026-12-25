@@ -1,6 +1,6 @@
 /* The boards' copy and labels, kept apart from the drawing code.
    A number written in prose here is checked against src/data/events.json by tools/verify/check-copy.mjs. */
-import { ltr, pc } from '../scripts/core/format.js';
+import { ltr, pc, nf, cnt, pts, form, runs } from '../scripts/core/format.js';
 
 export const MO = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 export const LEAD = { em: 'الإمارة', br: 'فرع الوزارة ووحداته', ce: 'مركز التأهيل الشامل', ot: 'جمعيات وجهات أخرى', mi: 'الوزارة والوزير' };
@@ -40,6 +40,23 @@ export const KPI = {
 
 /* board 1: what a month's tooltip adds to its own events */
 export const MONTH = { rest: (k, n) => ` بقية الأشهر: ${k} من ${n} (${pc(k, n)}).`, mean: v => ` متوسط الشهر ${ltr(v)}.`, partial: ' ديسمبر 2026 غير مكتمل.' };
+
+/* board 1, the reading card. Under ten events a share says nothing: the counts stand alone. The difference is taken between the two shares as printed */
+const part = (k, n) => n < 10 ? `${k} من ${n}` : `<b>${pc(k, n)}</b> (${k} من ${n})`, whole = (k, n) => Math.round(100 * k / n);
+const by = d => d === 1 ? 'بنقطة مئوية واحدة' : d === 2 ? 'بنقطتين مئويتين' : 'بـ' + form(d, '', '', 'نقاط مئوية', 'نقطة مئوية', 'نقطة مئوية');
+export const SAYS = {
+  none: 'لا أحداث بهذا الاختيار. امسح الاختيار للعودة.',
+  pace: (a, b) => `المرصود في السنة: <b>${ltr(a)}</b> قبل 2019، ثم <b>${ltr(b)}</b> منذ 2019.`,
+  december: (n, all, k) => `<b>ديسمبر</b>: ${cnt(n)} (${pc(n, all)})، منها ${pts(k)} (${pc(k, n)}).`,
+  meeting: (k, n, q, r) => `النقاط الفارقة <b>${pc(k, n)}</b> حين تلتقي الإمارة بالوزارة (${k} من ${n})، و<b>${pc(q, r)}</b> في بقية الأحداث (${q} من ${r}).`,
+  centre: (a, b, n, k, lead) => `من ${a} إلى ${b}: ${cnt(n)}، منها ${pts(k)}، وتصدّر المركز ${lead}.`,
+  /* k turning points of n events, beside the decade's q of r */
+  points: (k, n, q, r) => { const d = whole(k, n) - whole(q, r); return !k ? 'لا نقاط فارقة في هذا الاختيار' + (n < 10 ? '.' : `، ونصيبها في العقد كله ${pc(q, r)}.`) : n < 10 ? `النقاط الفارقة: ${part(k, n)}.`
+    : `نصيب النقاط الفارقة: ${part(k, n)}` + (n === r ? '.' : !d ? '، وهو نصيبها في العقد كله.' : `، ${d > 0 ? 'أعلى' : 'أدنى'} من العقد كله (${pc(q, r)}) ${by(Math.abs(d))}.`); },
+  tracked: (k, n) => `في برامج متتبعة: ${part(k, n)}.`,
+  /* an official figure in one line, from its record: the label names what is counted, so the unit is left to the window */
+  official: r => r.label + (r.value == null ? '' : ': ' + ltr(nf(r.value) + (r.unit === '%' ? '%' : ''))) + ` (${r.source}، ${runs(r.period)}).`,
+};
 
 /* board 2: the three reading lenses */
 export const LENS = { l: { n: 'من يتصدر الحدث', o: LEAD, h: 'الوزارة تتصدر 11 حدثاً فقط، لكن 8 منها نقاط فارقة', r: 'نسبة النقاط الفارقة بحسب المتصدر' },

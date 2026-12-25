@@ -5,6 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { CONTEXT, LINE } from '../../src/data/context.js';
 
 const DATA = join(fileURLToPath(new URL('../..', import.meta.url)), 'src', 'data', 'events.json');
 export const load = () => JSON.parse(readFileSync(DATA, 'utf8'));
@@ -40,8 +41,49 @@ export function drift(D) {
 export const topicOrder = D => Object.keys(D.names).map(t => [D.names[t], D.ev.filter(e => e.t === t).length, 'cnbdsgeof'.indexOf(t)]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).map(a => a[0]);
 
 const YEARS = Array.from({ length: 11 }, (_, i) => 2016 + i), n = a => a.length, m = a => a.filter(e => e.m).length, pct = (a, b) => Math.round(100 * a / b);
-/* the most frequent value, or null when two share the first place (the page then says nothing) */
-const top = (ev, k) => { const c = {}; ev.forEach(e => { c[e[k]] = (c[e[k]] || 0) + 1; }); const r = Object.entries(c).sort((a, b) => b[1] - a[1]); return r[1] && r[0][1] === r[1][1] ? null : r[0]; };
+
+/* the numbers board 1's reading card must give for a selection { t, mo, l, k, y: [from, to] }, line by line; one or two points of
+   difference are written in words. Null where nothing is left to read */
+export function reading(D, { t, mo, l, k, y = [2016, 2026] } = {}) {
+  const EV = D.ev.filter(e => e.t), before = EV.filter(e => (!t || e.t === t) && (!mo || e.mo === mo) && (!l || e.l === l) && e.y >= y[0] && e.y <= y[1]), ev = before.filter(e => !k || e[k]), N = n(ev); if (!N) return null;
+  const whole = y[0] === 2016 && y[1] === 2026 && !mo && !l, topic = t || (k === 'c' ? 'c' : ''), of = (a, b) => b < 10 ? [a, b] : [pct(a, b), a, b], span = (a, b) => ev.filter(e => e.y >= a && e.y <= b), out = [];
+  const official = id => { const r = CONTEXT.find(c => c.id === id); return [...(r.value == null ? [] : [r.value]), ...(r.period.match(/\d+/g) || []).map(Number)]; };
+  if (whole && !t && !k) {
+    const dec = ev.filter(e => e.mo === 12), met = ev.filter(e => e.x), rest = ev.filter(e => !e.x);
+    out.push([+(n(span(2016, 2018)) / 3).toFixed(1), 2019, +(n(span(2019, 2026)) / 8).toFixed(1), 2019], [n(dec), pct(n(dec), N), m(dec), pct(m(dec), n(dec))], [pct(m(met), n(met)), m(met), n(met), pct(m(rest), n(rest)), m(rest), n(rest)], official(LINE.all));
+  } else {
+    if (whole && topic === 'c' && (!k || k === 'c')) out.push(...[[2016, 2020], [2021, 2026]].map(([a, b]) => { const v = span(a, b); return [a, b, n(v), m(v), n(v.filter(e => e.l === 'ce'))]; }));
+    else {
+      const all = k === 'm' ? before : ev, base = pct(m(EV), n(EV)), is = pct(m(all), n(all)), d = Math.abs(is - base), ids = new Set(D.th.flatMap(p => p.ids));
+      out.push(!m(all) ? n(all) < 10 ? [] : [base] : [...of(m(all), n(all)), ...(n(all) < 10 || !d ? [] : [base, ...(d > 2 ? [d] : [])])], of(n(ev.filter(e => ids.has(e.i))), N));
+    }
+    if (LINE[topic]) out.push(official(LINE[topic]));
+  }
+  return out;
+}
+/* the selections the card is read under: each topic, lead, year, month and kind alone, then a topic with a lead, a year or a kind */
+export function selections(D) {
+  const T = Object.keys(D.names).map(t => ({ t })), L = Object.keys(TALLY.l).map(l => ({ l })), Y = YEARS.map(y => ({ y: [y, y] })), K = ['m', 'x', 'c'].map(k => ({ k }));
+  return [{}, ...T, ...L, ...Y, ...K, ...YEARS.concat(2027).map((_, i) => ({ mo: i + 1 })), { y: [2016, 2020] }, { t: 'c', y: [2021, 2026] }, { t: 'c', k: 'c' }, ...T.flatMap(a => [...L, ...Y, ...K].map(b => ({ ...a, ...b })))].filter(s => reading(D, s));
+}
+/* runs inside the page: makes each selection by the page's own controls, and gives back what the card then reads, in how many lines, and what
+   is cut off or pushed. names = LEAD of copy.js, by which the legend's buttons are called */
+export const CARDS = ([list, names]) => {
+  const q = s => document.querySelector(s), press = (s, v) => [...document.querySelectorAll(s)].find(v).click(), K = window.__K || 1, card = q('#ins').closest('.card'), tall = () => Math.round(q('#b0 .low').getBoundingClientRect().height / K);
+  const nums = s => (s.replace(/(\d),(?=\d{3})/g, '$1').match(/\d+(\.\d+)?/g) || []).map(Number), was = tall();
+  return list.map(({ t, l, y, k, mo }) => {
+    q('#clear').click(); if (t) { q('#topic').value = t; q('#topic').dispatchEvent(new Event('change')); } if (l) press('#dleg button', b => b.getAttribute('aria-label') === names[l]); if (k) press('.kind button', b => b.dataset.v === k);
+    if (mo) document.querySelectorAll('#clock [fill="transparent"]')[mo - 1].dispatchEvent(new MouseEvent('click', { bubbles: true })); if (y) { press('.yrs button', b => +b.dataset.v === y[0]); if (y[1] !== y[0]) press('.yrs button', b => +b.dataset.v === y[1]); }
+    const li = [...document.querySelectorAll('#ins li')], c = card.getBoundingClientRect(), lines = li.map(n => { const r = document.createRange(); r.selectNodeContents(n); return Math.round(r.getBoundingClientRect().height / K / parseFloat(getComputedStyle(n).lineHeight)) || 1; });
+    return { says: li.map(n => nums(n.textContent)), text: li.map(n => n.textContent).join(' | '), lines: lines.reduce((a, b) => a + b, 0), grown: tall() - was, out: li.some(n => { const r = n.getBoundingClientRect(); return r.bottom > c.bottom + 1 || r.left < c.left || r.right > c.right || n.scrollWidth > n.clientWidth + 1 || n.scrollHeight > n.clientHeight + 1; }) };
+  });
+};
+/* what is wrong with them, a line each. fixed: the card shares its row with others, and may not make it taller */
+export function misread(D, list, got, fixed) {
+  return list.flatMap((s, i) => { const g = got[i], who = JSON.stringify(s), want = reading(D, s), bad = [];
+    if (JSON.stringify(g.says) !== JSON.stringify(want)) bad.push(`${who} reads «${g.text}», the data give ${JSON.stringify(want)}`);
+    if (g.lines > 5) bad.push(`${who} takes ${g.lines} lines`); if (g.out) bad.push(`${who} is cut off`); if (fixed && g.grown) bad.push(`${who} makes the row ${g.grown}px taller`); return bad; });
+}
 
 /* names the page gives the groups; copy = src/data/copy.js, which is data, not drawing */
 export function expected(D, copy) {
@@ -52,7 +94,7 @@ export function expected(D, copy) {
   const place = Object.fromEntries(Object.keys(PL).map(k => [k === 'ba' ? 'رغدان' : PL[k][0], EV.filter(e => e.p === k)]));
   const TH = D.th.map(t => { const ev = t.ids.map(i => BY.get(i)), c = {}; ev.forEach(e => { c[e.y] = (c[e.y] || 0) + 1; }); return { ...t, c }; });
   const first = [...new Set(TH.map(t => t.a))], old = TH.filter(t => t.a <= 2019);
-  const T = top(EV, 't'), M = top(EV, 'mo'), Y = top(EV, 'y'), kpi = [n(EV), m(EV), n(EV.filter(e => e.x)), n(EV.filter(e => e.c))];
+  const kpi = [n(EV), m(EV), n(EV.filter(e => e.x)), n(EV.filter(e => e.c))];
   return {
     lens: { x: rates(group(CROSS, 'x')), r: rates(group(ROLE, 'r')) }, // board 2 under its two other lenses
     1: {
@@ -61,7 +103,7 @@ export function expected(D, copy) {
       years: byYear(EV),
       months: Object.fromEntries(MO.map((name, i) => [name, n(EV.filter(e => e.mo === i + 1))])),
       lead: map(group(LEAD, 'l'), v => [n(v), m(v), ...(n(v) < 10 ? [] : [pct(m(v), n(v))])]),
-      says: [T && [T[1], pct(T[1], n(EV))], M && [M[1], pct(M[1], n(EV))], Y && [+Y[0], Y[1]], [pct(m(EV), n(EV)), pct(m(EV), n(EV))]].filter(Boolean).slice(0, 4),
+      says: reading(D),
     },
     2: { kpi, rates: rates(group(LEAD, 'l')) },
     3: { kpi, places: map(place, v => [...byYear(v), n(v)]), named: [n(EV.filter(e => e.p)), n(EV)], dots: [n(EV.filter(e => e.p)), n(EV)] },

@@ -60,6 +60,9 @@ export const CONTEXT = [
   { id: 'b-2026', topic: 'b', label: 'خمس شهادات دولية ضمن مشروع الجاهزية المؤسسية', value: null, unit: '', period: '9/12/2026', source: EMARA, ref: 'السجل، الحدث 1113', series: null, note: '', show: true },
 ];
 
+/* the one figure the reading card on board 1 gives with a topic, and with the whole decade; a topic with no figure of its own has no line */
+export const LINE = { all: 'pop', c: 'res-25', d: 'pwd', s: 'ss-22', n: 'npo-26-11', b: 'b-2023' };
+
 /* the ten governorates, by the keys of PL in copy.js: population (census 2022) and civil associations by the council's count,
    September 2024 (N2174118) and November 2026 (N2732502) */
 export const GOV = {

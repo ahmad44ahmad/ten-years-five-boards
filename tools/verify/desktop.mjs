@@ -14,7 +14,7 @@ import { chromium } from 'playwright';
 import { ROOT } from '../build.mjs';
 import * as copy from '../../src/data/copy.js';
 import { ARGS } from './compare.mjs';
-import { CLIPBOARD, FAINT, MEAN, ORDER, PUBLISHED, READ, REF, SAID, differ, expected, headline, load, topicOrder } from './figures.mjs';
+import { CARDS, CLIPBOARD, FAINT, MEAN, ORDER, PUBLISHED, READ, REF, SAID, differ, expected, headline, load, misread, selections, topicOrder } from './figures.mjs';
 
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : args[i + 1]; };
 const file = opt('new', join(ROOT, 'dist', 'index.html')), href = f => /^https?:/.test(f) ? f : pathToFileURL(resolve(f)).href;
@@ -158,6 +158,11 @@ const ACTS = ({ browser, open, check, looks, reads, kpi, dlg, calm }) => [
     await p.locator('#clear').click(); await p.locator('#dleg button').nth(1).click(); await same('by the branch'); await p.locator('#clear').click();
     await p.locator('#play').click(); await p.clock.runFor(1100 * 2 + 50); await same('while the years play'); check(await p.evaluate(MEAN) === null, 'no average while the years play', await p.evaluate(MEAN));
     await p.clock.runFor(1100 * 11); check(await p.evaluate(MEAN) === +(242 / 12 / 50).toFixed(3), 'and it is back when they have played to their end', await p.evaluate(MEAN)); await done('the clock and the topics');
+  },
+  async () => {
+    // the reading card under every topic, lead, year, month and kind, and a topic with each of the others
+    const { p, done } = await open(1, [1560, 900]), list = selections(load()), wrong = misread(load(), list, await p.evaluate(CARDS, [list, copy.LEAD]), true);
+    check(list.length > 150 && !wrong.length, `the reading card under ${list.length} selections: the figures of the data, five lines at most, nothing cut off or pushed`, `${wrong.length}: ` + wrong.slice(0, 4).join(' | ')); await done('the reading card');
   },
   /* the link, made in a tab of its own: by the newer way, by the older one, and where neither works */
   ...['api', 'hand', 'none'].map(mode => async () => {

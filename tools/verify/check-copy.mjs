@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT } from '../build.mjs';
 import { B, FT, LENS, PL } from '../../src/data/copy.js';
-import { CONTEXT, GOV } from '../../src/data/context.js';
+import { CONTEXT, GOV, LINE } from '../../src/data/context.js';
 import { sum, pc, nf } from '../../src/scripts/core/format.js';
 import { drift, load } from './figures.mjs';
 
@@ -86,6 +86,19 @@ const rules = [
   ['figures the register also holds as events are there', [594, 1028, 644, 1113].map(i => BY.get(i)?.iso).join(), '2022-12-01,2026-08-22,2023-05-02,2026-12-09'],
 ];
 
+/* what board 1's reading card and December's tooltip compute while the page runs: held here to the figures typed by hand from the approved
+   register. That the page prints them is for desktop.mjs and phone.mjs to see */
+const pair = v => sum(v, 'm') + ' of ' + v.length, dec = EV.filter(e => e.mo === 12), centre = (a, b) => { const v = EV.filter(e => e.c && e.y >= a && e.y <= b); return [v.length, sum(v, 'm'), v.filter(e => e.l === 'ce').length].join(); }, tracked = new Set(D.th.flatMap(t => t.ids));
+const card = [
+  ['events in a year, before 2019 and since', years(2016, 2018).toFixed(1) + ' ' + years(2019, 2026).toFixed(1), '10.3 26.4'],
+  ['turning points in December, and in the other months', pair(dec) + ', ' + pair(EV.filter(e => e.mo !== 12)), '8 of 50, 46 of 192'],
+  ['turning points where the emirate meets the ministry, and elsewhere', pair(cross) + ', ' + pair(rest), '23 of 64, 31 of 178'],
+  ['the centre\'s events, their turning points and those it leads, to 2020 and since', centre(2016, 2020) + ' ' + centre(2021, 2026), '17,3,6 30,10,19'],
+  ['turning points of the whole decade', pair(EV), '54 of 242'],
+  ['events in tracked programmes', String(EV.filter(e => tracked.has(e.i)).length), '124'],
+  ['each topic with a line has a figure that is shown, and of its own', Object.entries(LINE).filter(([t, id]) => !C[id]?.show || C[id].topic !== t).join() || 'none', 'none'],
+];
+
 let bad = slips.length;
 console.log(slips.length ? 'FAIL  the data part from the approved register: ' + slips.join('; ') : 'ok    the data meet the totals of the approved register, group by group and year by year');
 for (const [copy, says, is, want] of checks) {
@@ -94,7 +107,8 @@ for (const [copy, says, is, want] of checks) {
   console.log(`${ok ? 'ok  ' : 'FAIL'}  «${says.replace(/<[^>]+>/g, '')}»` + (ok ? '' : quoted ? `: the data gives ${is}, the copy says ${want}` : ': this phrase is no longer in the copy; update the check'));
 }
 for (const [what, is, want] of rules) { const ok = is === want; if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'}  context: ${what}${ok ? '' : `: ${is}, not ${want}`}`); }
+for (const [what, is, want] of card) { const ok = is === want; if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'}  reading card: ${what}${ok ? '' : `: ${is}, not ${want}`}`); }
 const wrong = checks.filter(([copy, says, is, want]) => !copy.includes(says) || is !== want).length;
-console.log(`\n${bad ? 'FAIL' : 'PASS'}: ${checks.length - wrong} of ${checks.length} quoted figures agree with the data, and ${rules.length} rules of the context figures were read.`);
+console.log(`\n${bad ? 'FAIL' : 'PASS'}: ${checks.length - wrong} of ${checks.length} quoted figures agree with the data, and ${rules.length} rules of the context figures and ${card.length} of the reading card were read.`);
 console.log('Not checkable from the data: the caravan\'s eighth stop (board 3 note), the cover\'s 3,428 posts and the plans on board 5.');
 process.exit(bad ? 1 : 0);

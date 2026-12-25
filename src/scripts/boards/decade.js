@@ -6,7 +6,9 @@ import { C } from '../core/palette.js';
 import { sum, pc, cnt, pts, cntPts } from '../core/format.js';
 import { hov, act, keys, tipHtml } from '../tooltip.js';
 import { open } from '../evidence.js';
-import { MO, LEAD, MONTH } from '../../data/copy.js';
+import { chosen } from '../share.js';
+import { MO, LEAD, MONTH, SAYS } from '../../data/copy.js';
+import { CONTEXT, LINE } from '../../data/context.js';
 
 /* the lead's colour; the ministry's is the identity's yellow at 40%: the full yellow cannot be told from the orange beside it */
 const LCOL = { em: C.teal, br: C.white, ce: C.t40, ot: C.b60, mi: C.y40 };
@@ -79,17 +81,26 @@ function donut() {
   $('#dleg').replaceChildren(...ks.map(([k, v]) => { const li = el('li', st.l && st.l !== k ? 'off' : ''), b = el('button', '', `<i style="background:${LCOL[k]}"></i><span>${LEAD[k]}</span><span><b>${v.length}</b> منها ${sum(v, 'm')}${share(1, v.length) && ` (${share(sum(v, 'm'), v.length)})`}</span>`); act(b, LEAD[k], () => tog('l', k, '')); li.append(b); return li; }));
 }
 
-/* the most frequent value of f over es: [value, count, tied with the runner-up] */
-const top = (es, f) => { const c = {}; es.forEach(e => c[f(e)] = (c[f(e)] || 0) + 1); const r = Object.entries(c).sort((a, b) => b[1] - a[1]); return [...(r[0] || ['', 0]), r.length > 1 && r[0][1] === r[1][1]]; };
+/* What the figures on screen say, in five lines at most: the card has room for no more. The whole decade and the centre have readings
+   of their own; any other selection is set beside the decade */
+const TRACKED = new Set(D.th.flatMap(t => t.ids));
 function ins() {
-  const es = F(), n = es.length, o = []; if (!n) { $('#ins').replaceChildren(el('li', '', 'لا أحداث بهذا الاختيار. امسح الاختيار للعودة.')); return; }
-  const [t, tn, tt] = top(es, e => e.t), [m, mn, mt] = top(es, e => e.mo), [y, yn, yt] = top(es, e => e.y), k = sum(es, 'm'), x = sum(es, 'x');
-  if (!st.t && !tt) o.push(`أكثر الموضوعات: <b>${D.names[t]}</b>، ${cnt(tn)} (${pc(tn, n)}).`);
-  if (!st.mo && !mt) o.push(`أعلى شهر: <b>${MO[m - 1]}</b>، ${cnt(mn)} (${pc(mn, n)}).`);
-  if (st.y0 !== st.y1 && !yt) o.push(`أعلى سنة: <b>${y}</b>، ${cnt(yn)}.`);
-  if (st.k !== 'm') o.push(`النقاط الفارقة ${pc(k, n)} من المعروض، ومعدل العقد كله ${pc(sum(EV, 'm'), EV.length)}.`);
-  if (st.k !== 'x' && o.length < 4) o.push(`التقت الإمارة بالوزارة في ${pc(x, n)} منها.`);
-  $('#ins').replaceChildren(...o.slice(0, 4).map(h => el('li', '', h)));
+  const es = F(), n = es.length, pts = a => sum(a, 'm'), topic = st.t || (st.k === 'c' ? 'c' : ''), alone = allYears() && !st.mo && !st.l, o = [];
+  if (!n) { $('#ins').replaceChildren(el('li', '', SAYS.none)); return; }
+  if (!chosen()) {
+    const year = (a, b) => (es.filter(e => e.y >= a && e.y <= b).length / (b - a + 1)).toFixed(1), dec = es.filter(e => e.mo === 12), met = es.filter(e => e.x), rest = es.filter(e => !e.x);
+    o.push(SAYS.pace(year(2016, 2018), year(2019, 2026)), SAYS.december(dec.length, n, pts(dec)), SAYS.meeting(pts(met), met.length, pts(rest), rest.length));
+  } else if (topic === 'c' && alone && st.k !== 'm' && st.k !== 'x') {
+    for (const [a, b] of [[2016, 2020], [2021, 2026]]) { const v = es.filter(e => e.y >= a && e.y <= b); o.push(SAYS.centre(a, b, v.length, pts(v), v.filter(e => e.l === 'ce').length)); }
+  } else {
+    // among turning points alone their share would always be 100%: it is taken before that filter
+    const all = st.k === 'm' ? F('k') : es;
+    o.push(SAYS.points(pts(all), all.length, pts(EV), EV.length), SAYS.tracked(es.filter(e => TRACKED.has(e.i)).length, n));
+  }
+  const id = chosen() ? LINE[topic] : LINE.all, own = o.map(h => el('li', '', h));
+  // the official figure is no count of events: the last line, set apart by its colour
+  if (id) own.push(el('li', 'of', SAYS.official(CONTEXT.find(r => r.id === id))));
+  $('#ins').replaceChildren(...own);
 }
 
 export const decade = () => { heat(); donut(); ins(); clock(); };
