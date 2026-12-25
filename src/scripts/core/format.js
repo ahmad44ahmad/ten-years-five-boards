@@ -9,5 +9,7 @@ export const form = (n, one, two, few, acc, gen) => { const r = n % 100; return 
 export const cnt = n => form(n, 'حدث واحد', 'حدثان', 'أحداث', 'حدثاً', 'حدث');
 export const npos = n => form(n, 'جمعية واحدة', 'جمعيتان', 'جمعيات', 'جمعية', 'جمعية');
 export const pts = n => form(n, 'نقطة فارقة واحدة', 'نقطتان فارقتان', 'نقاط فارقة', 'نقطة فارقة', 'نقطة فارقة');
+/* the counted word alone, where the number stands apart from it in a type of its own */
+export const noun = (n, one, two, few, acc) => { const r = n % 100; return n === 0 || r >= 3 && r <= 10 ? few : r >= 11 ? acc : r === 2 ? two : one; };
 /* "n events, of which k turning points"; the clause is left out when k is 0 */
 export const cntPts = (n, k) => cnt(n) + (k ? '، منها ' + pts(k) : '');

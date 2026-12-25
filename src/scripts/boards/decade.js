@@ -3,7 +3,7 @@ import { D, EV, YS, TP } from '../core/data.js';
 import { st, F, outY, allYears, tog } from '../core/state.js';
 import { $, el, R, S, T, box, pt, arc, narrow } from '../core/dom.js';
 import { C } from '../core/palette.js';
-import { sum, pc, cnt, pts, cntPts } from '../core/format.js';
+import { sum, pc, cnt, pts, cntPts, noun } from '../core/format.js';
 import { hov, act, keys, tipHtml } from '../tooltip.js';
 import { open } from '../evidence.js';
 import { chosen } from '../share.js';
@@ -48,7 +48,7 @@ function clock() {
   });
   if (mean) S(s, 'circle', { class: 'mean', cx, cy, r: b0 + top * mean / mx, fill: 'none', stroke: C.white, 'stroke-width': 1.6, 'stroke-dasharray': '.1 4.5', 'stroke-linecap': 'round', 'pointer-events': 'none' });
   if (st.grow && !allYears()) T(s, w, (slim ? 1.1 : 1.6) * fs, 'حتى ' + st.y1, { s: (slim ? 1.5 : 1.9) * fs, w: 800, at: 'left', c: C.white });
-  const c = F(); T(s, cx, cy - fs * .5, String(c.length), { s: r0 * .78, w: 800, c: C.white }); T(s, cx, cy + r0 * .52, c.length % 100 >= 3 && c.length % 100 <= 10 ? 'أحداث' : 'حدثاً', { s: fs, c: C.b20 });
+  const c = F(); T(s, cx, cy - fs * .5, String(c.length), { s: r0 * .78, w: 800, c: C.white }); T(s, cx, cy + r0 * .52, noun(c.length, 'حدث', 'حدثان', 'أحداث', 'حدثاً'), { s: fs, c: C.b20 });
 }
 
 /* the topics by their events over the whole decade: an order of its own, so that no row jumps under a filter or while the years play */
@@ -77,7 +77,7 @@ function donut() {
   ks.forEach(([k, v]) => { const d = Math.min(2 * Math.PI * v.length / n, 2 * Math.PI - .0001), g = S(s, 'g', st.l && st.l !== k ? { class: 'off' } : {}), m = sum(v, 'm');
     const p = S(g, 'path', { d: arc(cx, cy, P * .68, P, a + .015, a + Math.max(d, .04) - .015), fill: LCOL[k] }); if (m) S(g, 'path', { d: arc(cx, cy, P * .55, P * .64, a + .015, a + .015 + Math.max(.02, (d - .03) * m / v.length)), fill: C.or });
     act(p, LEAD[k] + ' ' + cnt(v.length), () => tog('l', k, '')); hov(p, tipHtml(LEAD[k], `${cnt(v.length)}، منها ${pts(m)}`)); a += d; });
-  const m = sum(F(), 'm'); T(s, cx, cy - .1 * P, String(m), { s: P * .42, w: 800, c: C.or }); T(s, cx, cy + .24 * P, 'نقطة فارقة', { s: Math.max(13, .85 * R()), c: C.b20 });
+  const m = sum(F(), 'm'); T(s, cx, cy - .1 * P, String(m), { s: P * .42, w: 800, c: C.or }); T(s, cx, cy + .24 * P, noun(m, 'نقطة فارقة', 'نقطتان فارقتان', 'نقاط فارقة', 'نقطة فارقة'), { s: Math.max(13, .85 * R()), c: C.b20 });
   $('#dleg').replaceChildren(...ks.map(([k, v]) => { const li = el('li', st.l && st.l !== k ? 'off' : ''), b = el('button', '', `<i style="background:${LCOL[k]}"></i><span>${LEAD[k]}</span><span><b>${v.length}</b> منها ${sum(v, 'm')}${share(1, v.length) && ` (${share(sum(v, 'm'), v.length)})`}</span>`); act(b, LEAD[k], () => tog('l', k, '')); li.append(b); return li; }));
 }
 

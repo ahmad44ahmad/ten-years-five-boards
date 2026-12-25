@@ -16,7 +16,7 @@ import { PNG } from 'pngjs';
 import { ROOT } from '../build.mjs';
 import * as copy from '../../src/data/copy.js';
 import { ARGS } from './compare.mjs';
-import { CARDS, CLIPBOARD, CROSSED, FAINT, FEW, FLOWS, KIT, LISTED, MAPS, MEAN, OPENS, ORDER, PINNED, PUBLISHED, READ, REF, SAID, SEARCHES, SIFT, STANDS, THICK, WINDOW, differ, expected, headline, load, meets, misflow, mislisted, mismap, misopened, misplaced, misread, misshown, pagesOf, selections, spots, topicOrder, uneven, yearCard } from './figures.mjs';
+import { CARDS, CLIPBOARD, CROSSED, FAINT, FEW, FLOWS, KIT, LISTED, MAPS, MEAN, MIDDLE, OPENS, ORDER, PINNED, PUBLISHED, READ, REF, SAID, SEARCHES, SIFT, STANDS, THICK, WINDOW, differ, expected, headline, load, meets, middle, misflow, mislisted, mismap, misopened, misplaced, misread, misshown, pagesOf, selections, spots, topicOrder, uneven, yearCard } from './figures.mjs';
 
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : args[i + 1]; };
 const file = opt('new', join(ROOT, 'dist', 'index.html')), href = f => /^https?:/.test(f) ? f : pathToFileURL(resolve(f)).href;
@@ -87,7 +87,7 @@ async function suite(browser, url, { views = VIEWS, boards = [1, 2, 3, 4, 5, 0 /
     if (n === 3 && !v[2]) { await p.evaluate(KIT); const g = [{ t: 'g' }], wrong = mismap(load(), copy, g, await p.evaluate(MAPS, [g, copy.LEAD])); check(!wrong.length, `${who}: the caravan joins its named stops, by date`, wrong.join(' | ')); await looks(p, `${who}, with the caravan`); await p.locator('#clear').click(); }
     if (n === 3) { await p.evaluate(KIT); for (const [r, name] of copy.READS.slice(1)) { const wrong = mismap(load(), copy, [{}], await p.evaluate(MAPS, [[{}], copy.LEAD, r]), r); check(!wrong.length, `${who}, read by «${name}»: the figures of the data, and every word of the map clear of the rest`, wrong.join(' | ')); await looks(p, `${who}, read by «${name}»`); } await p.evaluate(() => document.querySelector('#read button').click()); }
     if (n === 4) { const on = await p.evaluate(CROSSED); check(!on.length, `${who}: no word of the curve on its lines`, on.join(' | ')); }
-    if (n === 1 && !v[2]) { const wrong = misread(load(), [{}], await p.evaluate(CARDS, [[{}], copy.LEAD])); check(!wrong.length, `${who}: the reading card in five lines at most`, wrong.join(' | ')); }
+    if (n === 1 && !v[2]) { await p.evaluate(KIT); const some = [{}, { y: [2017, 2017], mo: 5 }, { t: 's', y: [2024, 2024] }], wrong = misread(load(), some, await p.evaluate(CARDS, [some, copy.LEAD])); check(!wrong.length, `${who}: the reading card in five lines at most, and the words in the middle of the drawings`, wrong.join(' | ')); await p.locator('#clear').click(); }
     if (n === 1 && !v[2]) { await p.locator('#official').click(); const off = misshown(await p.evaluate(WINDOW)); check(!off.length, `${who}: every official figure with its period and source`, off.slice(0, 4).join(' | ')); await p.locator('#ctx header button').click(); check(!(await p.evaluate(WINDOW)).open, `${who}: and its button closes the window`); }
     if (n === 1 && !v[2]) {
       // the window of all the events: under each search, and with the turning points alone
@@ -359,8 +359,8 @@ const ACTS = ({ browser, open, check, looks, reads, kpi, dlg, calm }) => [
   },
   async () => {
     // the reading card under every topic, lead, year, month and kind, and a topic with each of the others
-    const { p, done } = await open(1, [1560, 900]), list = selections(load()), wrong = misread(load(), list, await p.evaluate(CARDS, [list, copy.LEAD]), true);
-    check(list.length > 150 && !wrong.length, `the reading card under ${list.length} selections: the figures of the data, five lines at most, nothing cut off or pushed`, `${wrong.length}: ` + wrong.slice(0, 4).join(' | ')); await done('the reading card');
+    const { p, done } = await open(1, [1560, 900]), list = selections(load()); await p.evaluate(KIT); const wrong = misread(load(), list, await p.evaluate(CARDS, [list, copy.LEAD]), true);
+    check(list.length > 150 && !wrong.length, `the reading card under ${list.length} selections: the figures of the data, five lines at most, nothing cut off or pushed, and the words in the middle of the drawings`, `${wrong.length}: ` + wrong.slice(0, 4).join(' | ')); await done('the reading card');
   },
   async () => {
     // the window leads with the topic that is selected, by the topic list or by «the centre»; a topic with no figures of its own changes nothing
@@ -403,12 +403,14 @@ const ACTS = ({ browser, open, check, looks, reads, kpi, dlg, calm }) => [
   ...[
     ['#1:k=c,y=2021-2026', 1, { k: 'c', y: [2021, 2026] }], ['#1:k=x,t=b,mo=12,l=em,y=2020-2025', 1, { k: 'x', t: 'b', mo: 12, l: 'em', y: [2020, 2025] }], ['#1%3Ak%3Dc%2Cy%3D2021-2026', 1, { k: 'c', y: [2021, 2026] }],
     ['#2:y=2023,lens=x', 2, { y: [2023, 2023] }, 'x'], ['#3:t=n', 3, { t: 'n' }], ['#1:k=m,y=2026-2021,t=zz', 1, { k: 'm' }],
+    ['#1:y=2017,mo=5', 1, { y: [2017, 2017], mo: 5 }, 'l', '2 حدثان'], ['#1:t=s,y=2024', 1, { t: 's', y: [2024, 2024] }, 'l', '4 نقاط فارقة'], ['#1:y=2017-2025', 1, { y: [2017, 2025] }, 'l', '200 حدث'], ['#1:l=em,y=2016-2025', 1, { l: 'em', y: [2016, 2025] }, 'l', '101 حدث'],
     ['#1:k=iso,t=zz,mo=13,l=constructor,y=1999-2050,lens=x,toString=1,%', 1, null], ['#1:', 1, null], ['#:k=', 1, null],
-  ].map(([hash, n, sel, lens = 'l']) => async () => {
+  ].map(([hash, n, sel, lens = 'l', says]) => async () => {
     const { p, done } = await open(n, LAPTOP, { hash, motion: sel ? 'no-preference' : 'reduce', before: [CLIPBOARD, 'api'] }), who = `the address ${hash}`; if (sel) await p.waitForTimeout(700);
     check(await kpi(p) === headline(sel || {}), `${who}: the numbers of its selection`, `${await kpi(p)}, not ${headline(sel || {})}`);
     check(await p.evaluate(() => location.hash) === '#' + n && await p.locator('#copy').isVisible() === !!sel, `${who}: the address goes back to the board's, and only a selection can be copied`, await p.evaluate(() => location.hash));
     check(await p.locator(`.lens button[data-v="${lens}"]`).getAttribute('aria-pressed') === 'true', `${who}: board 2's reading is «${lens}»`);
+    if (n === 1) { const is = await p.evaluate(MIDDLE), want = middle(load(), sel || {}); check(JSON.stringify(is) === JSON.stringify(want) && (!says || [is.clock, is.ring].includes(says)), `${who}: in the middle of the drawings «${says || want.clock}»`, JSON.stringify(is)); }
     if (sel) { await p.locator('#copy').click(); const got = await p.evaluate(() => __copied.join()), again = await open(n, LAPTOP, { hash: got.slice(got.indexOf('#')) }); check(await kpi(again.p) === await kpi(p) && await again.p.locator('.head p').innerHTML() === await p.locator('.head p').innerHTML(), `${who}: copied and opened again, the same selection`, got); await again.done(who + ' again'); }
     await done(who);
   }),
@@ -437,8 +439,8 @@ const ACTS = ({ browser, open, check, looks, reads, kpi, dlg, calm }) => [
 
 /* one fault per rule, planted in the built page: [name, board, what is planted, the message that must name it] */
 const css = s => h => h.replace('</body>', () => `<style>${s}</style></body>`), once = (h, a, b) => { if (!h.includes(a)) throw new Error('self-test: nothing to change at ' + a); return h.replace(a, () => b); };
-/* the same by a pattern, where the built page has short names of its own */
-const swap = (h, re, to) => { if (!re.test(h)) throw new Error('self-test: nothing to change at ' + re); return h.replace(re, to); };
+/* the same by a pattern, where the built page has short names of its own: they change with every build, and may hold a $, which \w does not match */
+const swap = (h, pattern, to) => { const re = new RegExp(pattern.source.replace(/\[\\w\$\]|\\w/g, '[\\w$]')); if (!re.test(h)) throw new Error('self-test: nothing to change at ' + re); return h.replace(re, to); };
 const FAULTS = [
   ['a turning point lost from the data', 1, h => once(h, '"m":1', '"m":0'), 'the figures of the approved list'],
   ['the small text made smaller', 3, css('html.fit{--s:11px}'), 'no text under 12px on the stage'],
@@ -448,6 +450,7 @@ const FAULTS = [
   ['a pressed button in the old teal', 2, css('.seg button[aria-pressed=true]{background:var(--teal)!important;color:#FFF!important}'), 'every pressed button can be read'],
   ['an official figure without its source', 1, css('#ctx li:nth-child(2) .src{display:none}'), 'every official figure with its period and source'],
   ['a reading of six lines', 1, h => once(h, 'منذ 2019.', 'منذ 2019 في قطاع التنمية بالمنطقة كلها، بحسب السجل المعتمد.'), 'the reading card in five lines at most'],
+  ['one form of the word for one event and for two', 1, h => swap(h, /===2\?([\w$]+):([\w$]+)\}/, '===2?$2:$2}'), 'in the middle of the clock'],
   ['bars of one thickness for all', 2, css('.bar{height:.8rem!important}'), 'a bar as thick as its group is large'],
   ['a lead moved to another body', 2, h => once(h, '"l":"em"', '"l":"ot"'), 'the figures of the approved list'],
   ['a place moved over the lip of the Sarat', 3, h => once(h, '19.7833', '19.9033'), 'every place inside its own band'],

@@ -67,8 +67,17 @@ export function selections(D) {
   const T = Object.keys(D.names).map(t => ({ t })), L = Object.keys(TALLY.l).map(l => ({ l })), Y = YEARS.map(y => ({ y: [y, y] })), K = ['m', 'x', 'c'].map(k => ({ k }));
   return [{}, ...T, ...L, ...Y, ...K, ...YEARS.concat(2027).map((_, i) => ({ mo: i + 1 })), { y: [2016, 2020] }, { t: 'c', y: [2021, 2026] }, { t: 'c', k: 'c' }, ...T.flatMap(a => [...L, ...Y, ...K].map(b => ({ ...a, ...b })))].filter(s => reading(D, s));
 }
+/* the numbers in the middle of the clock and of the ring of leads, each with its word: which form a number takes is asked of the language's own rules, not of the page.
+   100, 101, 200 take the singular, as 1 does. MIDDLE runs inside the page; tight = the word stands out of the ring it is in */
+const ARABIC = new Intl.PluralRules('ar'), word = (k, [one, two, few, many]) => ({ zero: few, one, two, few, many, other: one })[ARABIC.select(k)];
+export const middle = (D, sel) => { const ev = shown(D, sel); return { clock: `${n(ev)} ${word(n(ev), ['حدث', 'حدثان', 'أحداث', 'حدثاً'])}`, ring: `${m(ev)} ${word(m(ev), ['نقطة فارقة', 'نقطتان فارقتان', 'نقاط فارقة', 'نقطة فارقة'])}`, tight: false }; };
+export const MIDDLE = () => {
+  const last = q => [...document.querySelector(q).children].filter(x => x.tagName === 'text').slice(-2), say = q => last(q).map(x => x.textContent).join(' '), s = document.querySelector('#donut'), v = s.viewBox.baseVal, b = last('#donut')[1].getBBox();
+  const inner = Math.min(...[...s.querySelectorAll('path')].flatMap(x => [...x.getAttribute('d').matchAll(/A([\d.]+)/g)].map(a => +a[1]))), far = Math.max(...[b.x, b.x + b.width].flatMap(x => [b.y, b.y + b.height].map(y => Math.hypot(x - v.width / 2, y - v.height / 2))));
+  return { clock: say('#clock'), ring: say('#donut'), tight: far > inner };
+};
 /* runs inside the page: makes each selection by the page's own controls, and gives back what the card then reads, in how many lines, and what
-   is cut off or pushed. names = LEAD of copy.js, by which the legend's buttons are called */
+   is cut off or pushed. names = LEAD of copy.js, by which the legend's buttons are called. The page needs KIT, below, first */
 export const CARDS = ([list, names]) => {
   const q = s => document.querySelector(s), press = (s, v) => [...document.querySelectorAll(s)].find(v).click(), K = window.__K || 1, card = q('#ins').closest('.card'), tall = () => Math.round(q('#b0 .low').getBoundingClientRect().height / K);
   const nums = s => (s.replace(/(\d),(?=\d{3})/g, '$1').match(/\d+(\.\d+)?/g) || []).map(Number), was = tall();
@@ -76,12 +85,13 @@ export const CARDS = ([list, names]) => {
     q('#clear').click(); if (t) { q('#topic').value = t; q('#topic').dispatchEvent(new Event('change')); } if (l) press('#dleg button', b => b.getAttribute('aria-label') === names[l]); if (k) press('.kind button', b => b.dataset.v === k);
     if (mo) document.querySelectorAll('#clock [fill="transparent"]')[mo - 1].dispatchEvent(new MouseEvent('click', { bubbles: true })); if (y) { press('.yrs button', b => +b.dataset.v === y[0]); if (y[1] !== y[0]) press('.yrs button', b => +b.dataset.v === y[1]); }
     const li = [...document.querySelectorAll('#ins li')], c = card.getBoundingClientRect(), lines = li.map(n => { const r = document.createRange(); r.selectNodeContents(n); return Math.round(r.getBoundingClientRect().height / K / parseFloat(getComputedStyle(n).lineHeight)) || 1; });
-    return { says: li.map(n => nums(n.textContent)), text: li.map(n => n.textContent).join(' | '), lines: lines.reduce((a, b) => a + b, 0), grown: tall() - was, out: li.some(n => { const r = n.getBoundingClientRect(); return r.bottom > c.bottom + 1 || r.left < c.left || r.right > c.right || n.scrollWidth > n.clientWidth + 1 || n.scrollHeight > n.clientHeight + 1; }) };
+    return { middle: window.__middle(), says: li.map(n => nums(n.textContent)), text: li.map(n => n.textContent).join(' | '), lines: lines.reduce((a, b) => a + b, 0), grown: tall() - was, out: li.some(n => { const r = n.getBoundingClientRect(); return r.bottom > c.bottom + 1 || r.left < c.left || r.right > c.right || n.scrollWidth > n.clientWidth + 1 || n.scrollHeight > n.clientHeight + 1; }) };
   });
 };
 /* what is wrong with them, a line each. fixed: the card shares its row with others, and may not make it taller */
 export function misread(D, list, got, fixed) {
   return list.flatMap((s, i) => { const g = got[i], who = JSON.stringify(s), want = reading(D, s), bad = [];
+    const mid = JSON.stringify(middle(D, s)); if (JSON.stringify(g.middle) !== mid) bad.push(`${who} in the middle of the clock and the ring ${JSON.stringify(g.middle)}, not ${mid}`);
     if (JSON.stringify(g.says) !== JSON.stringify(want)) bad.push(`${who} reads «${g.text}», the data give ${JSON.stringify(want)}`);
     if (g.lines > 5) bad.push(`${who} takes ${g.lines} lines`); if (g.out) bad.push(`${who} is cut off`); if (fixed && g.grown) bad.push(`${who} makes the row ${g.grown}px taller`); return bad; });
 }
@@ -306,8 +316,8 @@ export const READ = () => {
     })() };
 };
 
-/* what FLOWS and MAPS need in the page before they run */
-export const KIT = `window.__read = ${READ}; window.__thick = ${THICK}; window.__pick = ${PICK}; window.__clear = ${CLEAR}`;
+/* what CARDS, FLOWS and MAPS need in the page before they run */
+export const KIT = `window.__read = ${READ}; window.__thick = ${THICK}; window.__pick = ${PICK}; window.__clear = ${CLEAR}; window.__middle = ${MIDDLE}`;
 
 /* runs inside the page: board 1's topics from the top down, and the average month as the ring draws it, measured against December's bar */
 export const ORDER = () => [...document.querySelectorAll('#heat button.lb')].map(n => [n.getBoundingClientRect().top, n.textContent]).sort((a, b) => a[0] - b[0]).map(a => a[1]);

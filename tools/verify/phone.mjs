@@ -148,8 +148,8 @@ async function low(browser, tag) {
    pages, since every selection draws the board anew */
 async function cards(browser, tag, size) {
   const list = selections(load()), share = Array.from({ length: 3 }, (_, i) => list.filter((_, k) => k % 3 === i)), { ctx, at, log } = await phone(browser, size);
-  const wrong = (await Promise.all(share.map(async part => misread(load(), part, await (await at(1)).evaluate(CARDS, [part, copy.LEAD]))))).flat();
-  check(list.length > 150 && !wrong.length && !log.length, `${tag} ${size[0]} board 1: the reading card under ${list.length} selections, five lines at most, nothing cut off`, `${wrong.length}: ` + [...wrong.slice(0, 4), ...log].join(' | ')); await ctx.close();
+  const wrong = (await Promise.all(share.map(async part => { const p = await at(1); await p.evaluate(KIT); return misread(load(), part, await p.evaluate(CARDS, [part, copy.LEAD])); }))).flat();
+  check(list.length > 150 && !wrong.length && !log.length, `${tag} ${size[0]} board 1: the reading card under ${list.length} selections, five lines at most, nothing cut off, and the words in the middle of the clock and the ring`, `${wrong.length}: ` + [...wrong.slice(0, 4), ...log].join(' | ')); await ctx.close();
 }
 
 /* board 2 under its three lenses and the same selections, a page to each lens */
