@@ -68,6 +68,8 @@ How `diff:v1` compares:
 - Board 1's reading card (`ins()` in decade.js, its sentences in `SAYS`, copy.js) has five lines at most. A share always comes with its
   count, and under ten events the counts stand alone. `reading()` in figures.mjs computes the same lines apart from the page, and `verify`
   and `verify:phone` compare them under 174 selections, with the words in the middle of the clock and the ring (`noun()`): a new sentence changes both.
+- A cell of the heat map with no events stays a button (the checks read all 99) with `aria-disabled` and without `act()`: its class `.hit` would keep the tooltip
+  from a tap. Playwright's `click()` and `tap()` wait for such a button to be enabled: a check presses it by its place on the screen.
 - The heat map orders its topics by the whole decade's totals, whatever is selected or playing; `TP` keeps its own order for the rest.
   The dotted ring round the clock is the average month: absent while the years play, so board 1 is drawn once more when they end.
 - Board 2: `group()` in flow.js alone says which group an event belongs to; the laptop, the phone and the side card read it. The 163 events with

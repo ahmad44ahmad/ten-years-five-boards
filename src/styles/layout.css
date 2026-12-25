@@ -53,6 +53,7 @@ h2{font-size:1.05rem;font-weight:600;line-height:1.4}
 .draw{flex:1;min-height:0;position:relative}
 .draw svg{position:absolute;inset:0}
 .hit{cursor:pointer}.hit:hover{opacity:.8}
+button:disabled,button[aria-disabled=true]{cursor:default}.act:disabled{opacity:.55}
 .key{display:flex;flex-wrap:wrap;gap:.2rem 1.2rem;font-size:var(--s);color:var(--mut)}
 .key li{display:flex;align-items:center;gap:.45rem}
 .key i{width:.85rem;height:.85rem;border-radius:3px;background:var(--k);flex:none}

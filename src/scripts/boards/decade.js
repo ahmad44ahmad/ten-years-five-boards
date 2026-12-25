@@ -66,7 +66,7 @@ function heat() {
   ROWS.forEach((t, i) => {
     const dim = st.t && st.t !== t ? ' off' : '', row = byTopic.filter(e => e.t === t), l = el('button', 'lb' + dim, D.names[t]); act(l, D.names[t], () => tog('t', t, '')); out.push(at(l, 3 + 2 * i, '1 / span 9'));
     YS.forEach((y, j) => { const c = row.filter(e => e.y === y), [col] = ramp(c.length), k = sum(c, 'm'), b = el('button', 'c' + (k ? ' m' : '') + (dim || (outY(y) ? ' off' : '')), c.length || ''); b.style.background = c.length === 1 ? C.teal50 : col; b.style.color = c.length > 2 ? C.navy : C.white;
-      hov(b, tipHtml(`${D.names[t]}، ${y}`, cntPts(c.length, k))); act(b, D.names[t] + ' ' + y + ' ' + cnt(c.length), () => c.length && open(D.names[t] + ' ' + y, c)); out.push(at(b, 4 + 2 * i, String(j + 1))); });
+      hov(b, tipHtml(`${D.names[t]}، ${y}`, cntPts(c.length, k))); if (c.length) act(b, D.names[t] + ' ' + y + ' ' + cnt(c.length), () => open(D.names[t] + ' ' + y, c)); else b.setAttribute('aria-disabled', true); /* it only says so, by its tooltip */ out.push(at(b, 4 + 2 * i, String(j + 1))); });
     const all = el('div', 'tt' + dim, String(row.length)); all.style.setProperty('--w', (100 * row.length / mt).toFixed(1) + '%'); out.push(at(all, 3 + 2 * i, '10 / span 2'));
   });
   g.replaceChildren(...out);

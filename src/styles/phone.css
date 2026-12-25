@@ -115,7 +115,7 @@
 
  /* a chevron, drawn: this row opens its events */
  .rate .n b,.ln button.nm{position:relative}
- .ln button.nm::after,.wk button:enabled::after,.dock .now::after,.next::after{content:"";flex:none;width:.45rem;height:.45rem;border:solid currentColor;border-width:0 0 2px 2px;transform:rotate(45deg);opacity:.55;margin-inline-end:.25rem}
+ .ln button.nm::after,.wk button:enabled::after,.dock .now:enabled::after,.next::after{content:"";flex:none;width:.45rem;height:.45rem;border:solid currentColor;border-width:0 0 2px 2px;transform:rotate(45deg);opacity:.55;margin-inline-end:.25rem}
 
  /* the next board */
  .next{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;width:calc(100% - 2*var(--pad));margin:1.25rem var(--pad) 0;padding:.9rem 1.1rem;border-radius:8px;background:var(--navy);color:#FFF}

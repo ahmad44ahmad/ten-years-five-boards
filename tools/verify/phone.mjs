@@ -229,6 +229,13 @@ async function touch(browser, tag) {
       await p.selectOption('#topic', 'c'); off = await see(load().names.c); ok(!off, 'with the centre selected its own come first', off); await p.locator('#ctx header button').tap(); ok(await shut() && (await kpi(p)).startsWith('47,'), 'the button closes them too, the selection kept', await kpi(p)); await p.close();
     },
     async () => {
+      // what has nothing to open: an empty cell of the heat map says so at a tap; with no event left, the dock's button is out of use and has no arrow
+      const p = await at(1), cell = p.locator('#heat button.c:empty').first(); await cell.evaluate(n => n.scrollIntoView({ block: 'center' })); await calm(p); const r = await cell.boundingBox(); await p.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2);
+      ok(/20\d\dلا أحداث$/.test(await tip(p)) && await dlg(p) === 0, 'a tap on an empty cell of the heat map says that it has no events, and opens nothing', await tip(p));
+      const D = load(), T = Object.keys(D.names).find(t => !D.ev.some(e => e.t === t && e.y === 2016)), look = () => p.evaluate(() => { const b = document.querySelector('.dock .now'); return [b.disabled, getComputedStyle(b, '::after').content !== 'none', b.querySelector('b').textContent].join(); });
+      await p.selectOption('#topic', T); const some = await look(); await p.locator('.yrs button[data-v="2016"]').tap(); ok(/^false,true,/.test(some) && await look() === 'true,false,لا أحداث', 'with no event left, the dock says so, and its button is out of use', `${some}; ${await look()}`); await p.close();
+    },
+    async () => {
       // a link opened in this tab, over an open sheet too: the page follows its address
       const p = await at(1), go = async h => { await p.goto(URL_ + h); await calm(p); }, is = async () => [await kpi(p), await p.evaluate(() => location.hash + document.body.dataset.b), await dlg(p)].join(' ');
       await go('#3'); ok(await is() === '242,54,64,47 #32 0', 'a link in an open tab, #3: the third board', await is()); await go('#1:k=c,y=2021-2026'); ok((await is()).startsWith('30,') && (await is()).endsWith(' #10 0') && /^30 /.test(await now(p)), 'then #1:k=c,y=2021-2026: the first with its 30 events, and the dock says so', await is());

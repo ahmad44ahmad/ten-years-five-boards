@@ -51,7 +51,7 @@ function phone() {
 const tabs = f => $$('nav button').forEach((n, i) => { n.innerHTML = f(B[i]); });
 function phoneRender(es) {
   dock.hidden = st.b > 2;
-  dock.querySelector('.now').innerHTML = `<b>${cnt(es.length)}</b><span>${desc()}</span>`;
+  const now = dock.querySelector('.now'); now.innerHTML = `<b>${cnt(es.length)}</b><span>${desc()}</span>`; now.disabled = !es.length;
   // the years' bars: the events of each year under the other filters, on one scale
   const by = YS.map(y => F('y').filter(e => e.y === y).length), mx = Math.max(1, ...by);
   $$('.yrs button').forEach((n, i) => n.setAttribute('style', '--h:' + (by[i] / mx).toFixed(3)));
@@ -95,7 +95,7 @@ function render() {
   $$('nav button').forEach((n, i) => n.setAttribute('aria-current', i === st.b)); $$('[data-on]').forEach(n => n.style.display = n.dataset.on.split(' ').includes(String(st.b)) ? '' : 'none');
   const press = (q, f) => $$(q + ' button').forEach(n => n.setAttribute('aria-pressed', f(n.dataset.v)));
   press('.lens', v => v === st.lens); press('#read', v => v === st.read); press('.age', v => (v === '1') === st.age); press('.kind', v => v === st.k); press('.yrs', v => +v >= st.y0 && +v <= st.y1); $('.yrs').classList.toggle('all', allYears()); $('#topic').value = st.t;
-  $('#list').textContent = 'اعرض الأحداث (' + es.length + ')';
+  $('#list').textContent = 'اعرض الأحداث (' + es.length + ')'; $('#list').disabled = !es.length;
   numbers(es); marks(); if (narrow()) phoneRender(es);
   DRAW[st.b](); aim();
 }

@@ -16,7 +16,7 @@ import { PNG } from 'pngjs';
 import { ROOT } from '../build.mjs';
 import * as copy from '../../src/data/copy.js';
 import { ARGS } from './compare.mjs';
-import { CARDS, CLIPBOARD, CROSSED, FAINT, FEW, FLOWS, KIT, LISTED, MAPS, MEAN, MIDDLE, OPENS, ORDER, PINNED, PUBLISHED, READ, REF, SAID, SEARCHES, SIFT, STANDS, THICK, WINDOW, differ, expected, headline, load, meets, middle, misflow, mislisted, mismap, misopened, misplaced, misread, misshown, pagesOf, selections, spots, topicOrder, uneven, yearCard } from './figures.mjs';
+import { CARDS, CLIPBOARD, CROSSED, FAINT, FEW, FLOWS, IDLE, KIT, LISTED, MAPS, MEAN, MIDDLE, OPENS, ORDER, PINNED, PUBLISHED, READ, REF, SAID, SEARCHES, SIFT, STANDS, THICK, WINDOW, differ, expected, headline, load, meets, middle, misflow, mislisted, mismap, misopened, misplaced, misread, misshown, pagesOf, selections, spots, topicOrder, uneven, yearCard } from './figures.mjs';
 
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : args[i + 1]; };
 const file = opt('new', join(ROOT, 'dist', 'index.html')), href = f => /^https?:/.test(f) ? f : pathToFileURL(resolve(f)).href;
@@ -88,6 +88,7 @@ async function suite(browser, url, { views = VIEWS, boards = [1, 2, 3, 4, 5, 0 /
     if (n === 3) { await p.evaluate(KIT); for (const [r, name] of copy.READS.slice(1)) { const wrong = mismap(load(), copy, [{}], await p.evaluate(MAPS, [[{}], copy.LEAD, r]), r); check(!wrong.length, `${who}, read by «${name}»: the figures of the data, and every word of the map clear of the rest`, wrong.join(' | ')); await looks(p, `${who}, read by «${name}»`); } await p.evaluate(() => document.querySelector('#read button').click()); }
     if (n === 4) { const on = await p.evaluate(CROSSED); check(!on.length, `${who}: no word of the curve on its lines`, on.join(' | ')); }
     if (n === 1 && !v[2]) { await p.evaluate(KIT); const some = [{}, { y: [2017, 2017], mo: 5 }, { t: 's', y: [2024, 2024] }], wrong = misread(load(), some, await p.evaluate(CARDS, [some, copy.LEAD])); check(!wrong.length, `${who}: the reading card in five lines at most, and the words in the middle of the drawings`, wrong.join(' | ')); await p.locator('#clear').click(); }
+    if (n === 1) { const s = await p.evaluate(IDLE); check(s.empty === 19 && !s.wrong.length, `${who}: the 19 empty cells of the heat map say so, and do not look like buttons`, `${s.empty} empty; ${s.wrong.length} wrong: ${s.wrong.slice(0, 3).join(' | ')}`); }
     if (n === 1 && !v[2]) { await p.locator('#official').click(); const off = misshown(await p.evaluate(WINDOW)); check(!off.length, `${who}: every official figure with its period and source`, off.slice(0, 4).join(' | ')); await p.locator('#ctx header button').click(); check(!(await p.evaluate(WINDOW)).open, `${who}: and its button closes the window`); }
     if (n === 1 && !v[2]) {
       // the window of all the events: under each search, and with the turning points alone
@@ -286,7 +287,14 @@ const ACTS = ({ browser, open, check, looks, reads, kpi, dlg, calm }) => [
   async () => {
     // an empty selection leaves no figure of the one before it
     const { p, done } = await open(2, LAPTOP), D = load(), [t, y] = Object.keys(D.names).flatMap(t => Object.keys(WANT[1].months).length ? Array.from({ length: 11 }, (_, i) => [t, 2016 + i]) : []).find(([t, y]) => !D.ev.some(e => e.t === t && e.y === y));
-    await p.selectOption('#topic', t); await p.locator(`.yrs button[data-v="${y}"]`).click(); const left = await p.evaluate(() => [document.querySelector('.kpi b').textContent, document.querySelectorAll('#rate button').length, document.querySelectorAll('#flow text').length].join()); check(left === '0,0,1', 'board 2 with no events left says so, and shows no figure', left); await done('board 2, empty');
+    await p.selectOption('#topic', t); await p.locator(`.yrs button[data-v="${y}"]`).click(); const left = await p.evaluate(() => [document.querySelector('.kpi b').textContent, document.querySelectorAll('#rate button').length, document.querySelectorAll('#flow text').length].join()); check(left === '0,0,1', 'board 2 with no events left says so, and shows no figure', left);
+    const list = () => p.evaluate(() => { const b = document.querySelector('#list'), s = getComputedStyle(b); return [b.disabled, s.cursor, s.opacity].join(); }), none = await list(); await p.locator('#clear').click(); check(none === 'true,default,0.55' && await list() === 'false,pointer,1', 'the button that lists the events is out of use while there are none', `${none}, then ${await list()}`); await done('board 2, empty');
+  },
+  async () => {
+    // an empty cell of the heat map: its tooltip, and nothing else, by the mouse and by the keyboard
+    const { p, done } = await open(1, LAPTOP), cell = p.locator('#heat button[aria-disabled=true]').first(), r = await cell.boundingBox(), says = () => p.evaluate(() => { const t = document.querySelector('#tip'); return t.style.display === 'block' ? t.textContent : ''; });
+    await p.mouse.move(r.x + r.width / 2, r.y + r.height / 2); const over = await says(); await p.mouse.down(); await p.mouse.up(); check(/20\d\dلا أحداث$/.test(over) && await dlg(p) === 0, 'an empty cell of the heat map says that it has no events, and opens nothing', `${over} ${await dlg(p)}`);
+    await p.mouse.move(5, 5); await p.locator('#topic').focus(); await cell.focus(); const by = await says(); await p.keyboard.press('Enter'); check(by === over && await dlg(p) === 0, 'and so by the keyboard', `${by} ${await dlg(p)}`); await done('an empty cell');
   },
   async () => {
     const { p, done } = await open(3, LAPTOP, { fake: true }); await p.locator('#play').click(); check((await kpi(p)).startsWith('8,'), 'board 3 plays from 2016', await kpi(p));
@@ -451,6 +459,7 @@ const FAULTS = [
   ['an official figure without its source', 1, css('#ctx li:nth-child(2) .src{display:none}'), 'every official figure with its period and source'],
   ['a reading of six lines', 1, h => once(h, 'منذ 2019.', 'منذ 2019 في قطاع التنمية بالمنطقة كلها، بحسب السجل المعتمد.'), 'the reading card in five lines at most'],
   ['one form of the word for one event and for two', 1, h => swap(h, /===2\?([\w$]+):([\w$]+)\}/, '===2?$2:$2}'), 'in the middle of the clock'],
+  ['an empty cell that looks like a button', 1, css('button[aria-disabled=true]{cursor:pointer!important}'), 'empty cells of the heat map'],
   ['bars of one thickness for all', 2, css('.bar{height:.8rem!important}'), 'a bar as thick as its group is large'],
   ['a lead moved to another body', 2, h => once(h, '"l":"em"', '"l":"ot"'), 'the figures of the approved list'],
   ['a place moved over the lip of the Sarat', 3, h => once(h, '19.7833', '19.9033'), 'every place inside its own band'],

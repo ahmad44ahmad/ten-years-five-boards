@@ -324,6 +324,9 @@ export const READ = () => {
 /* what CARDS, FLOWS and MAPS need in the page before they run */
 export const KIT = `window.__read = ${READ}; window.__thick = ${THICK}; window.__pick = ${PICK}; window.__clear = ${CLEAR}; window.__middle = ${MIDDLE}`;
 
+/* runs inside the page: the cells of the heat map that promise what they do not hold, or hold what they do not promise: one with no events is disabled by its
+   name for a screen reader, points at nothing, and says that there are none */
+export const IDLE = () => { const all = [...document.querySelectorAll('#heat button.c')], empty = all.filter(b => !b.textContent); return { empty: empty.length, wrong: all.filter(b => { const on = !!b.textContent, name = b.getAttribute('aria-label') || ''; return on !== b.classList.contains('hit') || on !== (b.getAttribute('aria-disabled') !== 'true') || on !== (getComputedStyle(b).cursor === 'pointer') || on === name.endsWith('لا أحداث') || !/20\d\d/.test(name); }).map(b => b.getAttribute('aria-label')) }; };
 /* runs inside the page: board 1's topics from the top down, and the average month as the ring draws it, measured against December's bar */
 export const ORDER = () => [...document.querySelectorAll('#heat button.lb')].map(n => [n.getBoundingClientRect().top, n.textContent]).sort((a, b) => a[0] - b[0]).map(a => a[1]);
 export const MEAN = () => { const ring = document.querySelector('#clock .mean'); if (!ring) return null; const arcs = f => [...document.querySelector(`#clock > g:nth-of-type(12) > path[fill="${f}"]:not([fill-opacity])`).getAttribute('d').matchAll(/A([\d.]+)/g)].map(m => +m[1]), foot = arcs('#F7941D')[1], head = arcs('#CFD6DB')[0]; return +((+ring.getAttribute('r') - foot) / (head - foot)).toFixed(3); };
