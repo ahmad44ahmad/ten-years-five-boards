@@ -147,6 +147,7 @@ const waves = [
   ['those eleven', gaps.filter(([a, b]) => b - a > 2).map(g => g.join('-')).sort().join(), '2018-2021,2019-2023,2019-2023,2019-2025,2019-2026,2020-2023,2020-2023,2020-2024,2022-2025,2022-2025,2023-2026'],
   ['the solid line: seen at that age or after it, or in 2025 or 2026', ages.map(k => counted(k).length).join(), '13,12,12,12,12,10,10,9'],
   ['the dotted line: seen at that very age', ages.map(k => exact(k).length).join(), '13,6,8,4,6,4,8,6'],
+  ['the shares of the solid line as printed', ages.map(k => Math.round(100 * counted(k).length / old.length)).join(), '100,92,92,92,92,77,77,69'],
   ['«of them» is true: whoever is seen at an age is counted there', ages.every(k => exact(k).every(t => counted(k).includes(t))), true],
   ['the second half of the definition changes the last point alone, by two programmes of 2019 last seen in 2025', ages.map(k => counted(k).length - old.filter(t => t.z - t.a >= k).length).join() + ' ' + counted(7).filter(t => t.z - t.a < 7).map(t => t.a + '-' + t.z).join(), '0,0,0,0,0,0,0,2 2019-2025,2019-2025'],
   ['each of the thirteen could have come to the age of seven', Math.max(...old.map(t => t.a)) + 7, 2026],
