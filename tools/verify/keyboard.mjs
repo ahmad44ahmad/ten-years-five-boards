@@ -101,10 +101,15 @@ check(its === 94 && !g.open && g.name === 'بلا اسم مكان، تتصدره
 await page.evaluate(() => { const s = document.querySelector('#topic'); s.value = 'g'; s.dispatchEvent(new Event('change')); }); check(!!(await group()).name, 'board 3: and keeps it when the selection changes');
 
 await ready(4);
-check(await tabTo('surv', 'img'), 'board 4: Tab reaches the survival curve');
+check(await tabTo('surv', 'button'), 'board 4: Tab reaches the curve');
 const pt = await focused();
-check(pt.role === 'img' && /%/.test(pt.label || ''), `board 4: a curve point is a named picture («${pt.label}»)`);
+check(pt.role === 'button' && /%/.test(pt.label || ''), `board 4: a curve point is a named button («${pt.label}»)`);
 check(await tipShown(), 'board 4: its tooltip shows on focus');
+const listed = () => page.evaluate(() => document.querySelector('#dlg').open ? document.querySelectorAll('#dl li').length : 0);
+for (const key of ['Enter', ' ']) { await page.keyboard.press(key); const v = await listed(); await page.keyboard.press('Escape'); check(v === 84 && !(await listed()) && (await focused()).label === pt.label, `board 4: ${key === ' ' ? 'Space' : key} opens the ${v} events of its programmes, and Escape gives the focus back`); }
+await press('#co>button:nth-child(14)', 'Enter'); const its4 = await listed(); await page.keyboard.press('Escape'); const cell4 = await focused();
+check(its4 === 3 && cell4.label === 'فوج 2016، سنة 2016، ظهر 2 من 2، 3 أحداث', `board 4: a cell of the matrix opens its ${its4} events by Enter, and has the focus back («${cell4.label}»)`);
+await page.keyboard.press('Tab'); check(/^فوج 2016، سنة 2017، /.test((await focused()).label || '') && await tipShown(), 'board 4: Tab goes on to the next cell, with its tooltip');
 
 check(errors.length === 0, 'no console errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 await browser.close();

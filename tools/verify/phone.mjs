@@ -13,7 +13,7 @@ import * as pw from 'playwright';
 import { ROOT } from '../build.mjs';
 import * as copy from '../../src/data/copy.js';
 import { ARGS } from './compare.mjs';
-import { CARDS, CLIPBOARD, FAINT, FEW, FLOWS, KIT, MAPS, MEAN, ORDER, READ, SAID, STANDS, WINDOW, differ, expected, load, misflow, mismap, misplaced, misread, misshown, selections, topicOrder } from './figures.mjs';
+import { CARDS, CLIPBOARD, CROSSED, FAINT, FEW, FLOWS, KIT, LISTS, MAPS, MEAN, ORDER, READ, SAID, STANDS, WINDOW, cells, differ, expected, load, misflow, mismap, misplaced, misread, misshown, selections, topicOrder } from './figures.mjs';
 
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : args[i + 1]; };
 const file = opt('new', join(ROOT, 'dist', 'index.html')), URL_ = /^https?:/.test(file) ? file : pathToFileURL(resolve(file)).href;
@@ -38,7 +38,7 @@ const calm = p => p.evaluate(() => new Promise(r => requestAnimationFrame(() => 
 /* the sentences a board shows, by the element that holds them */
 const WORDS = () => {
   const t = q => [...document.querySelectorAll(`#b${document.body.dataset.b} ${q}`)].map(n => n.textContent.trim()).filter(Boolean), top = q => [...document.querySelectorAll(q)].map(n => n.textContent.trim());
-  return { h1: top('h1'), lead: top('.head p'), foot: top('.foot'), kpiNames: top('.kpi span'), h2: t('h2'), notes: t('p.note'), plans: t('#st li,#st .us>div') };
+  return { h1: top('h1'), lead: top('.head p'), foot: top('.foot'), kpiNames: top('.kpi span'), h2: t('h2'), notes: t('p.note'), keys: t('.key li'), plans: t('#st li,#st .us>div') };
 };
 /* and what they must be, from the copy itself: this proves that the phone leaves nothing out, not that a sentence is true */
 const plain = s => s.replace(/<[^>]+>/g, '').trim(), HTML = readFileSync(join(ROOT, 'src', 'index.html'), 'utf8');
@@ -47,6 +47,7 @@ const words = n => {
   return { h1: [plain(n === 2 ? LENS.l.h : B[n - 1].h)], lead: [plain(B[n - 1].p)], foot: [plain(FT[n - 1])], kpiNames: (n === 4 ? KPI.cohorts : five ? KPI.emirate : KPI.events).map(k => k[0]),
     h2: [...own(/<h2[^>]*>([\s\S]*?)<\/h2>/g), ...(n === 2 ? [LENS.l.r] : []), ...(five ? [...PLANS.units, ...PLANS.figures].map(p => p[0]) : [])],
     notes: [...own(/<p class="note">([\s\S]*?)<\/p>/g), ...(five ? [...PLANS.units, ...PLANS.figures].map(p => p[1]).concat('أبرز التصنيفات: ' + plain(xl.k)) : [])],
+    keys: own(/<li>([\s\S]*?)<\/li>/g),
     plans: five ? [...PLANS.units.flatMap(p => p[2].map(([k, l]) => `${k} ${l}`)), ...PLANS.figures.flatMap(p => p[2].map(([k, l]) => k + l))] : [] };
 };
 const LAYOUT = () => {
@@ -87,6 +88,7 @@ async function layout(browser, tag, size) {
     await looks(who); if (n === 3) await p.evaluate(KIT);
     if (n === 3) { const off = misplaced(await p.evaluate(STANDS)); check(!off.length, `${who}: every place inside its own band`, off.join(' | ')); }
     if (n === 3) { for (const [v, name] of copy.READS.slice(1)) { await p.locator(`#read button[data-v="${v}"]`).tap(); await looks(`${who}, read by «${name}»`); const c = await p.evaluate(() => window.__clear()); check(!c.hits.length && !c.out.length, `${who}, read by «${name}»: every word of the map clear of the rest and inside it`, [...c.hits, ...c.out].slice(0, 3).join(' | ')); } await p.locator('#read button').first().tap(); }
+    if (n === 4) { const on = await p.evaluate(CROSSED); check(!on.length, `${who}: no word of the curve on its lines`, on.join(' | ')); }
     if (SHOTS) await p.screenshot({ path: join(SHOTS, `${tag}-${size[0]}-${n}${k < 0 ? '-selected' : ''}.png`) });
   }));
   check(!log.length, `${tag} ${size.join('x')}: no console errors or outside requests`, log.join(' | '));
@@ -207,13 +209,25 @@ async function touch(browser, tag) {
       await p.close(); const m = await at(3); await m.locator('#map g[role=button]', { hasText: 'المخواة' }).tap(); ok(await dlg(m) === 9, 'board 3: a place opens its 9 events', await dlg(m)); await m.close();
     })(),
     (async () => {
-      const p = await at(4); await p.locator('#co>div:not(.note)', { hasText: '8' }).first().tap(); ok(/فوج 2019/.test(await tip(p)), 'board 4: a tap on a matrix cell explains it, and the text stays', await tip(p));
-      await p.locator('#surv rect[fill="transparent"]').nth(7).tap(); ok(/7 من 13/.test(await tip(p)), 'board 4: a tap on the curve explains its point', await tip(p));
+      const p = await at(4), title = () => p.locator('#dt').textContent(), back = async () => { await p.goBack(); await p.waitForTimeout(200); };
+      await p.locator('#co>button:not(.lb)', { hasText: '8' }).tap(); ok(await title() === 'فوج 2019، سنة 2019، ظهر 8 من 8: 9 أحداث' && await dlg(p) === 9 && !(await tip(p)), 'board 4: a tap on a matrix cell opens its events, and the title says what the cell counts', await title());
+      await back(); ok(await dlg(p) === 0 && /#4$/.test(p.url()), 'board 4: Back closes them and stays on the board', p.url());
+      await p.locator('#surv rect[fill="transparent"]').nth(7).tap(); ok(await title() === LISTS[7] && await dlg(p) === 74 && !(await tip(p)), 'board 4: a tap on the curve opens the events of its programmes, and the title says how many by both definitions', await title()); await back();
+      await p.locator('#co>div:not(.note)[style]').first().tap(); ok(/^فوج 2017، سنة 2018ظهر 0 من 2$/.test(await tip(p)) && await dlg(p) === 0, 'board 4: a tap on a grey cell explains it, and opens nothing', await tip(p));
       await p.close(); const e = await at(5); await e.locator('#lens rect[fill="transparent"]').nth(3).tap(); ok(await e.locator('#yc .yy').textContent() === '2019', 'board 5: a tap on a year opens its card'); ok(!(await tip(e)), 'and leaves no tooltip behind', await tip(e)); await e.close();
     })(),
   ]);
   ok(!log.length, 'no console errors', log.join(' | '));
   await ctx.close();
+}
+
+/* board 4's cells on the narrowest phone, where they are 24 px wide: every one is hit by a finger 9 px off its middle, and opens its own events. Shared out among three pages */
+async function thumbs(browser, tag) {
+  const { ctx, at, log } = await phone(browser, [360, 600]), want = cells(load()), wrong = [], share = Array.from({ length: 3 }, (_, i) => want.map((c, k) => [c, k]).filter(([, k]) => k % 3 === i));
+  await Promise.all(share.map(async part => { const p = await at(4), all = p.locator('#co>button:not(.lb)');
+    for (const [c, k] of part) { const b = all.nth(k); await b.scrollIntoViewIfNeeded(); const r = await b.boundingBox(); await p.touchscreen.tap(r.x + r.width / 2 + (k % 2 ? 9 : -9), r.y + r.height / 2); const is = await p.waitForFunction(() => document.querySelector('#dlg').open && document.querySelector('#dt').textContent + '|' + document.querySelectorAll('#dl li').length, null, { timeout: 2000 }).then(h => h.jsonValue(), () => 'nothing');
+      if (!is.startsWith(`فوج ${c.c}، سنة ${c.y}، ظهر ${c.on} من ${c.of}: `) || !is.endsWith('|' + c.ev.length)) wrong.push(`${c.c}, ${c.y} opens ${is}`); await p.evaluate(() => document.querySelector('#dlg').close()); await p.waitForFunction(() => !history.state?.sheet); } }));
+  check(want.length === 45 && !wrong.length && !log.length, `${tag} 360 board 4: the 45 cells of the matrix, each hit 9 px off its middle, open their own events`, [...wrong.slice(0, 3), ...log].join(' | ')); await ctx.close();
 }
 
 /* iPhone Pro Max and a common iPhone, the whole screen and what Safari's bars leave of it; and one held on its side */
@@ -329,7 +343,7 @@ function framing(browser, tag, size) {
 for (const e of ENGINES) {
   const browser = await pw[e].launch(e === 'chromium' ? { channel: process.env.PW_CHANNEL || 'chromium', args: ARGS } : {});
   const only = opt('only', ''), part = k => !only || only === k;
-  await Promise.all([...(part('layout') ? SIZES.map(s => layout(browser, e, s)) : []), part('content') && content(browser, e), ...(part('content') ? [[390, 664], [360, 600]].flatMap(s => [cards(browser, e, s), flows(browser, e, s), maps(browser, e, s)]) : []), part('touch') && touch(browser, e)]);
+  await Promise.all([...(part('layout') ? SIZES.map(s => layout(browser, e, s)) : []), part('content') && content(browser, e), ...(part('content') ? [[390, 664], [360, 600]].flatMap(s => [cards(browser, e, s), flows(browser, e, s), maps(browser, e, s)]) : []), part('touch') && touch(browser, e), part('touch') && thumbs(browser, e)]);
   // six windows at a time: with more, Safari's engine stops drawing in some of them
   const left = !part('framing') ? [] : FRAMES.filter(s => [s.join('x'), ''].includes(opt('size', ''))).flatMap(s => framing(browser, e, s)); await Promise.all(Array.from({ length: 6 }, async () => { while (left.length) await left.shift()(); }));
   await browser.close();

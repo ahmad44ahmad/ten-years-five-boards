@@ -92,6 +92,17 @@ export const MAPS = {
   caravan: n => `القوس: ${CARAVAN.name}، ${n} محطات مذكورة بأسمائها من ${CARAVAN.all}، بترتيب تواريخها في ديسمبر 2023 لا بطريق سيرها.`,
 };
 
+/* board 4. A cell of the matrix, then a point of the curve: v programmes of n counted at the age k, o of them in the events of that very age.
+   «Counted» is the solid line's definition, written in the card's title and key: seen at that age or after it, or in 2025 or 2026 */
+const AGE = k => k ? 'بعد ' + form(k, 'سنة', 'سنتين', 'سنوات', 'سنة', 'سنة') : 'عند البداية', EXACT = (o, k) => k ? `وظهر ${o} منها في هذا العمر بعينه` : '';
+export const COHORT = {
+  name: (c, n) => `فوج ${c}، ${form(n, 'برنامج واحد', 'برنامجان', 'برامج', 'برنامجاً', 'برنامج')}`,
+  cell: (c, y) => `فوج ${c}، سنة ${y}`, seen: (v, n) => `ظهر ${v} من ${n}`,
+  share: (v, n, k) => `${pc(v, n)} ${AGE(k)}`,
+  says: (v, n, o, k) => `${v} من ${n} ظهرت في هذا العمر أو بعده، أو في 2025 أو 2026.` + (k ? ` ${EXACT(o, k)}.` : ''),
+  list: (v, n, o, k) => `كل أحداث ${form(v, 'برنامج واحد', 'برنامجين', 'برامج', 'برنامجاً', 'برنامج')} من ${n} ${AGE(k)}` + (k ? `، ${EXACT(o, k)}` : ''),
+};
+
 /* board 5: the emirate's published plans. These figures are not in the register: units are drawn one square each */
 export const PLANS = {
   units: [

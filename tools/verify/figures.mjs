@@ -173,6 +173,25 @@ export const STANDS = () => Object.fromEntries([...document.querySelectorAll('#m
 /* the places that stand elsewhere than GOV puts them, a line each */
 export const misplaced = is => [...Object.entries(GOV), ...[...new Set(Object.values(GOV).map(g => g.band))].map(b => [b, { name: 'the name ' + b, band: b }])].filter(([p, g]) => is[p] !== g.band).map(([p, g]) => `${g.name} is drawn in «${is[p] || 'no band'}», not in ${g.band}`);
 
+/* board 4: the filled cells of its matrix, each with its events; and the eight points of the curve, with every event of the programmes counted there */
+export const cells = D => { const BY = new Map(D.ev.map(e => [e.i, e])), out = []; for (const c of [...new Set(D.th.map(t => t.a))].sort()) for (let y = c; y <= 2026; y++) { const of = D.th.filter(t => t.a === c), at = t => t.ids.map(i => BY.get(i)).filter(e => e.y === y), on = of.filter(t => n(at(t))); if (n(on)) out.push({ c, y, on: n(on), of: n(of), ev: [...new Set(on.flatMap(at))] }); } return out; };
+export const points = D => { const BY = new Map(D.ev.map(e => [e.i, e])); return Array.from({ length: 8 }, (_, k) => [...new Set(D.th.filter(t => t.a <= 2019 && (t.z - t.a >= k || t.z >= 2025)).flatMap(t => t.ids))].map(i => BY.get(i))); };
+/* the titles of the lists that the points open, typed by hand */
+export const LISTS = ['كل أحداث 13 برنامجاً من 13 عند البداية: 84 حدثاً', 'كل أحداث 12 برنامجاً من 13 بعد سنة، وظهر 6 منها في هذا العمر بعينه: 83 حدثاً', 'كل أحداث 12 برنامجاً من 13 بعد سنتين، وظهر 8 منها في هذا العمر بعينه: 83 حدثاً', 'كل أحداث 12 برنامجاً من 13 بعد 3 سنوات، وظهر 4 منها في هذا العمر بعينه: 83 حدثاً',
+  'كل أحداث 12 برنامجاً من 13 بعد 4 سنوات، وظهر 6 منها في هذا العمر بعينه: 83 حدثاً', 'كل أحداث 10 برامج من 13 بعد 5 سنوات، وظهر 4 منها في هذا العمر بعينه: 78 حدثاً', 'كل أحداث 10 برامج من 13 بعد 6 سنوات، وظهر 8 منها في هذا العمر بعينه: 78 حدثاً', 'كل أحداث 9 برامج من 13 بعد 7 سنوات، وظهر 6 منها في هذا العمر بعينه: 74 حدثاً'];
+/* runs inside the page, on board 4: presses every filled cell and every point, and gives back the title of what opens and its events */
+export const OPENS = () => { const d = document.querySelector('#dlg'), see = q => [...document.querySelectorAll(q)].map(x => { x.dispatchEvent(new MouseEvent('click', { bubbles: true })); const is = d.open ? [document.querySelector('#dt').textContent, [...d.querySelectorAll('#dl li p:first-child')].map(p => p.textContent)] : ['nothing', []]; d.close(); return is; }); return { cells: see('#co>button:not(.lb)'), points: see('#surv rect[fill="transparent"]') }; };
+/* what is wrong with them, a line each */
+export function misopened(D, is) {
+  const same = (got, ev) => JSON.stringify([...got].sort()) === JSON.stringify(ev.map(e => e.e.replace(/<[^>]+>/g, '')).sort()), C = cells(D), P = points(D), bad = [];
+  if (is.cells.length !== C.length || is.points.length !== P.length) bad.push(`${is.cells.length} cells and ${is.points.length} points open something, not ${C.length} and ${P.length}`);
+  C.forEach(({ c, y, on, of, ev }, i) => { const [title, got] = is.cells[i] || ['', []]; if (!title.startsWith(`فوج ${c}، سنة ${y}، ظهر ${on} من ${of}: `) || !same(got, ev)) bad.push(`the cell ${c}, ${y} opens «${title}» with ${got.length} events, not ${ev.length}`); });
+  P.forEach((ev, k) => { const [title, got] = is.points[k] || ['', []]; if (title !== LISTS[k] || !same(got, ev)) bad.push(`the point +${k} opens «${title}» with ${got.length} events, not «${LISTS[k]}»`); });
+  return bad;
+}
+/* runs inside the page, on board 4: the words of the curve that lie on one of its two lines */
+export const CROSSED = () => { const K = window.__K || 1, words = [...document.querySelectorAll('#surv text')].map(t => [t.textContent, t.getBoundingClientRect()]), hit = new Set(); document.querySelectorAll('#surv .counted,#surv .exact').forEach(w => { const m = w.getScreenCTM(), L = w.getTotalLength(); for (let d = 0; d <= L; d += 2) { const q = w.getPointAtLength(d).matrixTransform(m); /* a line box is taller than its letters */ words.forEach(([a, r]) => { const lift = .18 * r.height; if (q.x > r.left - K && q.x < r.right + K && q.y > r.top + lift && q.y < r.bottom - lift) hit.add(`«${a}» on the line ${w.getAttribute('class')}`); }); } }); return [...hit]; };
+
 /* names the page gives the groups; copy = src/data/copy.js, which is data, not drawing */
 export function expected(D, copy) {
   const EV = D.ev.filter(e => e.t), BY = new Map(D.ev.map(e => [e.i, e])), { LEAD, PL, MO } = copy;
@@ -181,7 +200,7 @@ export function expected(D, copy) {
   const byYear = ev => YEARS.map(y => n(ev.filter(e => e.y === y)));
   const place = Object.fromEntries(Object.keys(PL).map(k => [k === 'ba' ? 'رغدان' : PL[k][0], EV.filter(e => e.p === k)]));
   const TH = D.th.map(t => { const ev = t.ids.map(i => BY.get(i)), c = {}; ev.forEach(e => { c[e.y] = (c[e.y] || 0) + 1; }); return { ...t, c }; });
-  const first = [...new Set(TH.map(t => t.a))], old = TH.filter(t => t.a <= 2019);
+  const first = [...new Set(TH.map(t => t.a))], old = TH.filter(t => t.a <= 2019), ages = Array.from({ length: 8 }, (_, k) => k);
   const kpi = [n(EV), m(EV), n(EV.filter(e => e.x)), n(EV.filter(e => e.c))];
   return {
     lens: { x: paths(D, copy, 'x'), r: paths(D, copy, 'r') }, // board 2 under its two other lenses
@@ -198,8 +217,14 @@ export function expected(D, copy) {
     4: {
       kpi: [n(TH), n(TH.filter(t => t.z >= 2025)), n(TH.filter(t => t.z < 2025))],
       lanes: Object.fromEntries(TH.map(t => [t.n, t.c])),
+      // from one appearance to the next; three years apart or more, the line is dotted
+      links: Object.fromEntries(TH.map(t => { const ys = Object.keys(t.c).map(Number); return [t.n, ys.slice(1).map((y, i) => `${ys[i]} to ${y}${y - ys[i] > 2 ? ', dotted' : ''}`)]; })),
       matrix: Object.fromEntries(first.map(c => { const v = TH.filter(t => t.a === c); return [c, YEARS.map((_, k) => c + k > 2026 ? 0 : n(v.filter(t => t.c[c + k])))]; })),
-      curve: Array.from({ length: 8 }, (_, k) => [n(old.filter(t => t.z - t.a >= k)), n(old)]),
+      // each filled cell: its programmes, the cohort's, and their events of that year, an event of two programmes once
+      cells: Object.fromEntries(cells(D).map(c => [`${c.c} ${c.y}`, [c.on, c.of, n(c.ev)]])),
+      // k years on: those seen at that age or after it, or in 2025 or 2026; and those seen at that very age
+      curve: ages.map(k => n(old.filter(t => t.z - t.a >= k || t.z >= 2025)) + ' of ' + n(old)), exact: ages.map(k => n(old.filter(t => t.c[t.a + k]))),
+      drawn: ages.map(k => [old.filter(t => t.z - t.a >= k || t.z >= 2025), old.filter(t => t.c[t.a + k])].map(v => pct(n(v), n(old)))), marks: ['10 من 13', '9 من 13', '6 من 13'],
     },
     5: { kpi: ['p', 'v', 'x'].map(k => D.xl.reduce((s, r) => s + r[k], 0)), posts: Object.fromEntries(D.xl.map(r => [r.y, r.p])), card: (r => [r.p, r.v, r.x, (100 * r.v / r.p).toFixed(1)].map(Number))(D.xl.find(r => r.y === 2024)) },
   };
@@ -229,7 +254,12 @@ export const READ = () => {
     // the area of each disc of associations for one of them, against the largest place's: 1 for all when the area follows the number
     area: (() => { if (document.querySelector('#read [aria-pressed=true]')?.dataset.v !== 'npo') return []; const v = all('#map g[data-p]').map(g => g.querySelector('circle').getAttribute('r') ** 2 / num(txt(g.querySelectorAll('text')[1]))); return [...new Set(v.map(x => +(x / v[0]).toFixed(2)))]; })() };
   if (b === 4) { const lanes = {}; all('#ln .r:not(.hd)').forEach(r => { const o = lanes[txt(r.querySelector('.nm'))] = {}; r.querySelectorAll('.tk b').forEach(c => { o[c.getAttribute('aria-label').slice(-4)] = +txt(c); }); });
-    return { kpi, lanes, matrix: Object.fromEntries(Object.entries(rows('#co', 11)).map(([k, v]) => [k.slice(0, 4), v])), curve: all('#surv [fill="transparent"]').map(x => nums(x.getAttribute('aria-label').split('، ')[1]).slice(0, 2)) }; }
+    return { kpi, lanes, matrix: Object.fromEntries(Object.entries(rows('#co', 11)).map(([k, v]) => [k.slice(0, 4), v])), // a link from the year of the appearance under its one end to that under the other
+      links: Object.fromEntries(all('#ln .r:not(.hd)').map(r => { const chips = [...r.querySelectorAll('.tk b')].map(c => [c.getAttribute('aria-label').slice(-4), c.getBoundingClientRect()]), at = x => chips.find(([, q]) => x >= q.left && x <= q.right)?.[0] || 'nowhere'; return [txt(r.querySelector('.nm')), [...r.querySelectorAll('.tk u')].map(u => { const q = u.getBoundingClientRect(); return `${at(q.right)} to ${at(q.left)}${getComputedStyle(u).borderTopStyle === 'dotted' ? ', dotted' : ''}`; })]; })),
+      cells: Object.fromEntries(all('#co>button:not(.lb)').map(x => { const s = x.getAttribute('aria-label').split('، '), [c, y] = [nums(s[0])[0], nums(s[1])[0]]; return [`${c} ${y}`, [+txt(x), nums(s[2])[1], num(s[3])]]; })),
+      curve: all('#surv [fill="transparent"]').map(x => { const a = nums(x.getAttribute('aria-label').split('، ')[1]); return a[0] + ' of ' + a[1]; }), exact: all('#surv [fill="transparent"]').map(x => { const s = x.getAttribute('aria-label'); return +(s.match(/وظهر (\d+) منها/)?.[1] ?? nums(s.split('، ')[1])[0]); }),
+      // the two lines as they are drawn, in the shares of their scale
+      drawn: (() => { const y = q => document.querySelector('#surv .' + q).getAttribute('d').match(/-?[\d.]+ -?[\d.]+/g).map(a => +a.split(' ')[1]), g = all('#surv line').map(l => +l.getAttribute('y1')), foot = Math.max(...g), head = Math.min(...g), [a, b] = ['counted', 'exact'].map(q => y(q).map(v => Math.round(100 * (foot - v) / (foot - head)))); return a.map((v, i) => [v, b[i]]); })(), marks: all('#surv text').map(txt).filter(s => /^\d+ من \d+$/.test(s)).sort((a, b) => nums(b)[0] - nums(a)[0]) }; }
   return { kpi, posts: Object.fromEntries(all('#lens > g').map(g => [...g.querySelectorAll('text')].map(txt)).filter(a => a.length === 2).map(([p, y]) => [y, +p])), card: all('#yc dd').map(x => +txt(x)) };
 };
 

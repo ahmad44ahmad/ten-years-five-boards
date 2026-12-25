@@ -14,7 +14,7 @@ import { chromium } from 'playwright';
 import { ROOT } from '../build.mjs';
 import * as copy from '../../src/data/copy.js';
 import { ARGS } from './compare.mjs';
-import { CARDS, CLIPBOARD, FAINT, FEW, FLOWS, KIT, MAPS, MEAN, ORDER, PINNED, PUBLISHED, READ, REF, SAID, STANDS, THICK, WINDOW, differ, expected, headline, load, misflow, mismap, misplaced, misread, misshown, selections, spots, topicOrder, uneven } from './figures.mjs';
+import { CARDS, CLIPBOARD, CROSSED, FAINT, FEW, FLOWS, KIT, MAPS, MEAN, OPENS, ORDER, PINNED, PUBLISHED, READ, REF, SAID, STANDS, THICK, WINDOW, differ, expected, headline, load, misflow, mismap, misopened, misplaced, misread, misshown, selections, spots, topicOrder, uneven } from './figures.mjs';
 
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : args[i + 1]; };
 const file = opt('new', join(ROOT, 'dist', 'index.html')), href = f => /^https?:/.test(f) ? f : pathToFileURL(resolve(f)).href;
@@ -84,6 +84,7 @@ async function suite(browser, url, { views = VIEWS, boards = [1, 2, 3, 4, 5], ac
     if (n === 3) { const off = misplaced(await p.evaluate(STANDS)); check(!off.length, `${who}: every place inside its own band`, off.join(' | ')); }
     if (n === 3 && !v[2]) { await p.evaluate(KIT); const g = [{ t: 'g' }], wrong = mismap(load(), copy, g, await p.evaluate(MAPS, [g, copy.LEAD])); check(!wrong.length, `${who}: the caravan joins its named stops, by date`, wrong.join(' | ')); await looks(p, `${who}, with the caravan`); await p.locator('#clear').click(); }
     if (n === 3) { await p.evaluate(KIT); for (const [r, name] of copy.READS.slice(1)) { const wrong = mismap(load(), copy, [{}], await p.evaluate(MAPS, [[{}], copy.LEAD, r]), r); check(!wrong.length, `${who}, read by «${name}»: the figures of the data, and every word of the map clear of the rest`, wrong.join(' | ')); await looks(p, `${who}, read by «${name}»`); } await p.evaluate(() => document.querySelector('#read button').click()); }
+    if (n === 4) { const on = await p.evaluate(CROSSED); check(!on.length, `${who}: no word of the curve on its lines`, on.join(' | ')); }
     if (n === 1 && !v[2]) { const wrong = misread(load(), [{}], await p.evaluate(CARDS, [[{}], copy.LEAD])); check(!wrong.length, `${who}: the reading card in five lines at most`, wrong.join(' | ')); }
     if (n === 1 && !v[2]) { await p.locator('#official').click(); const off = misshown(await p.evaluate(WINDOW)); check(!off.length, `${who}: every official figure with its period and source`, off.slice(0, 4).join(' | ')); await p.locator('#ctx header button').click(); check(!(await p.evaluate(WINDOW)).open, `${who}: and its button closes the window`); }
     const shot = () => p.screenshot({ path: join(shots && bad.length > was || log.length ? OUT : SHOTS, `desktop-${n}@${v.join('x')}.png`) });
@@ -210,6 +211,17 @@ const ACTS = ({ browser, open, check, looks, reads, kpi, dlg, calm }) => [
     await p.locator('.age button[data-v="0"]').click(); check(await start() === '2016' && new Set(await left()).size > 5, 'board 4 by year: each from its own'); await done('board 4');
   },
   async () => {
+    // the cells of the matrix and the points of the curve: every one opens its own events; the mouse leaves no tooltip hanging; a grey cell opens nothing
+    const { p, done } = await open(4, LAPTOP), says = () => p.evaluate(() => { const t = document.querySelector('#tip'); return t.style.display === 'block' ? t.textContent : ''; }), away = () => p.mouse.move(10, 10);
+    const wrong = misopened(load(), await p.evaluate(OPENS)); check(!wrong.length, 'board 4: the 45 cells and the 8 points open their own events, each event once', `${wrong.length}: ` + wrong.slice(0, 3).join(' | '));
+    for (const [q, i, tip, n] of [['#co>button:not(.lb)', 20, 'فوج 2019، سنة 2020ظهر 4 من 8، 5 أحداث', 5], ['#surv rect[fill="transparent"]', 7, '69% بعد 7 سنوات9 من 13 ظهرت في هذا العمر أو بعده، أو في 2025 أو 2026. وظهر 6 منها في هذا العمر بعينه.', 74], ['#surv rect[fill="transparent"]', 0, '100% عند البداية13 من 13 ظهرت في هذا العمر أو بعده، أو في 2025 أو 2026.', 84]]) {
+      const at = p.locator(q).nth(i); await away(); await at.hover(); check(await says() === tip, `board 4: a tooltip in full (${n} events)`, await says()); await at.click(); check(await dlg(p) === n && await says() === '', 'and a press opens them', `${await dlg(p)} ${await says()}`); await p.locator('#dx').click(); await away(); check(await says() === '', 'closed by the mouse, no tooltip is left', await says());
+    }
+    // the label of a point lies over its area, and does not take the press
+    const mark = await p.locator('#surv text', { hasText: '9 من 13' }).boundingBox(); await p.mouse.click(mark.x + mark.width - 4, mark.y + mark.height / 2); check(await dlg(p) === 74, 'board 4: a press on the words of a point opens it too', await dlg(p)); await p.locator('#dx').click();
+    const grey = p.locator('#co>div:not(.note)[style]'); check(await grey.count() === 18, 'board 4: the 18 years with no appearance are no buttons', await grey.count()); await grey.first().hover(); check(await says() === 'فوج 2017، سنة 2018ظهر 0 من 2', 'and say so', await says()); await grey.first().click(); check(await dlg(p) === 0, 'and open nothing', await dlg(p)); await done('board 4, the cells and the points');
+  },
+  async () => {
     const { p, done } = await open(1, LAPTOP), at = () => p.evaluate(() => location.hash + document.body.dataset.b);
     await p.keyboard.press('ArrowRight'); check(await at() === '#10', 'the right arrow stays on the first board', await at());
     for (const w of ['#21', '#32', '#43', '#54', '#54']) { await p.keyboard.press('ArrowLeft'); check(await at() === w, 'the left arrow goes on, as far as the last board', `${await at()}, not ${w}`); }
@@ -328,6 +340,10 @@ const FAULTS = [
   ['the words of the map grown into each other', 3, css('#map text{font-size:21px}'), 'words that meet'],
   ['a key that covers a place', 3, css('html.fit .rd{width:24rem}'), 'under the key'],
   ['two groups of one colour', 3, css('[data-w=c]{--k:var(--teal)}'), 'who «بلا اسم مكان، تخص مركز التأهيل»'],
+  ['a long absence drawn as a whole line', 4, h => swap(h, /(\w+)>2\?"far"/, '$1>3?"far"'), 'links «'],
+  ['the curve by its older definition alone', 4, h => swap(h, /\|\|\w+\.z>=2025/, ''), 'curve: the page reads'],
+  ['an event of two programmes counted twice', 4, h => swap(h, /=>\[\.\.\.new Set\((\w+)\)\]/, '=>[...$1]'), 'cells «2019 2019»'],
+  ['a word of the curve on its line', 4, h => swap(h, /-1\.15:1\.35/, '-1.15:0'), 'no word of the curve on its lines'],
   ['a picture asked from outside', 4, h => h.replace('</body>', '<img alt="" src="https://example.invalid/x.png"></body>'), 'no console errors or outside requests'],
 ];
 

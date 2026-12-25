@@ -6,10 +6,10 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT } from '../build.mjs';
-import { B, CARAVAN, FT, GROUPS, LENS, MAPS, NONE, NPO_LEAD, PL, READS, ROLE, SCARP, UNCOUNTED } from '../../src/data/copy.js';
+import { B, CARAVAN, COHORT, FT, GROUPS, LENS, MAPS, NONE, NPO_LEAD, PL, READS, ROLE, SCARP, UNCOUNTED } from '../../src/data/copy.js';
 import { CONTEXT, GOV, GOV_SOURCE, LINE } from '../../src/data/context.js';
 import { sum, pc, nf } from '../../src/scripts/core/format.js';
-import { drift, load } from './figures.mjs';
+import { cells, drift, load, points } from './figures.mjs';
 
 const D = load(), slips = drift(D);
 const HTML = readFileSync(join(ROOT, 'src', 'index.html'), 'utf8');
@@ -17,6 +17,7 @@ const ALL = D.ev, EV = ALL.filter(e => e.t), BY = new Map(ALL.map(e => [e.i, e])
 const years = (a, b) => EV.filter(e => e.y >= a && e.y <= b).length / (b - a + 1);
 const place = p => EV.filter(e => e.p === p).length;
 const TH = D.th.map(t => ({ ...t, ys: new Set(t.ids.map(i => BY.get(i).y)) }));
+const gaps = TH.flatMap(t => { const ys = [...t.ys].sort(); return ys.slice(1).map((y, i) => [ys[i], y]); });
 const cohort = Object.entries(TH.reduce((c, t) => (c[t.a] = (c[t.a] || 0) + 1, c), {})).sort((a, b) => b[1] - a[1]);
 const X = D.xl, span = (a, b, k) => X.slice(a, b).reduce((s, r) => s + r[k], 0);
 const mi = EV.filter(e => e.l === 'mi'), cross = EV.filter(e => e.x), rest = EV.filter(e => !e.x);
@@ -49,7 +50,9 @@ const checks = [
   [B[3].h, 'فوج 2019 هو الأكبر: 8 برامج وشراكات', cohort[0][0] + ':' + cohort[0][1] + (cohort[1][1] < cohort[0][1] ? '' : ' (tied)'), '2019:8'],
   [B[3].h, 'ظهرت 5 منها مجدداً في 2025 أو 2026', TH.filter(t => t.a === 2019 && (t.ys.has(2025) || t.ys.has(2026))).length, 5],
   [FT[3], '21 برنامجاً وشراكة متتبعة في أحداث القطاع', TH.length + ':' + TH.every(t => t.ids.every(i => BY.get(i).t)), '21:true'],
-  [HTML, '13 برنامجاً بدأت حتى 2019', TH.filter(t => t.a <= 2019).length, 13],
+  [HTML, '<h2>13 برنامجاً بدأت حتى 2019: كم منها ظهر في كل عمر أو بعده، أو في 2025 أو 2026</h2>', TH.filter(t => t.a <= 2019).length, 13],
+  [HTML, 'سنتان أو أقل بين ظهورين', Math.max(...gaps.filter(g => g[1] - g[0] < 3).map(g => g[1] - g[0])), 2],
+  [HTML, '3 سنوات فأكثر بين ظهورين', Math.min(...gaps.filter(g => g[1] - g[0] > 2).map(g => g[1] - g[0])), 3],
   [B[4].h, 'منذ 2023 صارت الوزارة حاضرة في ' + pc(span(7, 11, 'x'), span(7, 11, 'v')), X[7].y, 2023],
   [B[4].h, 'بعد ' + pc(span(0, 7, 'x'), span(0, 7, 'v')) + ' قبلها', X[0].y + ':' + X[6].y, '2016:2022'],
   [FT[4], 'ومجموع جدوله 3,398', nf(span(0, 11, 'p')), '3,398'],
@@ -137,6 +140,22 @@ const map = [
   ['the places of each band', ['السراة', 'تهامة', 'شرق السراة'].map(b => Object.keys(GOV).filter(p => GOV[p].band === b).sort().join()).join(' '), 'ba,bh,bj,md,qu gz,hj,mk,ql aq'],
 ];
 
+/* board 4: its links, the curve by its two definitions, and the events that the cells and the points open, held to figures typed by hand */
+const old = TH.filter(t => t.a <= 2019), ages = Array.from({ length: 8 }, (_, k) => k), counted = k => old.filter(t => t.z - t.a >= k || t.z >= 2025), exact = k => old.filter(t => t.ys.has(t.a + k)), grid = cells(D), lot = grid.reduce((t, c) => t + c.ev.length, 0);
+const waves = [
+  ['the links between appearances, and those of three years or more', gaps.length + ':' + gaps.filter(([a, b]) => b - a > 2).length, '61:11'],
+  ['those eleven', gaps.filter(([a, b]) => b - a > 2).map(g => g.join('-')).sort().join(), '2018-2021,2019-2023,2019-2023,2019-2025,2019-2026,2020-2023,2020-2023,2020-2024,2022-2025,2022-2025,2023-2026'],
+  ['the solid line: seen at that age or after it, or in 2025 or 2026', ages.map(k => counted(k).length).join(), '13,12,12,12,12,10,10,9'],
+  ['the dotted line: seen at that very age', ages.map(k => exact(k).length).join(), '13,6,8,4,6,4,8,6'],
+  ['«of them» is true: whoever is seen at an age is counted there', ages.every(k => exact(k).every(t => counted(k).includes(t))), true],
+  ['the second half of the definition changes the last point alone, by two programmes of 2019 last seen in 2025', ages.map(k => counted(k).length - old.filter(t => t.z - t.a >= k).length).join() + ' ' + counted(7).filter(t => t.z - t.a < 7).map(t => t.a + '-' + t.z).join(), '0,0,0,0,0,0,0,2 2019-2025,2019-2025'],
+  ['each of the thirteen could have come to the age of seven', Math.max(...old.map(t => t.a)) + 7, 2026],
+  ['the filled cells of the matrix, and the events they open', grid.length + ':' + lot, '45:133'],
+  ['an event of two programmes of one cohort is there once', grid.map(c => [c, D.th.filter(t => t.a === c.c).flatMap(t => t.ids).filter(i => BY.get(i).y === c.y).length]).filter(([c, all]) => all !== c.ev.length).map(([c, all]) => `${c.y} ${c.ev.length} of ${all}`).join(), '2019 9 of 10,2020 5 of 6,2021 4 of 5'],
+  ['the events that the points open', points(D).map(v => v.length).join(), '84,83,83,83,83,78,78,74'],
+  ['no fatha, no square and no middle dot in its words', [COHORT.name(2019, 8), COHORT.cell(2019, 2020), COHORT.seen(4, 8), ...ages.flatMap(k => [COHORT.share(9, 13, k), COHORT.says(9, 13, 6, k), COHORT.list(9, 13, 6, k)]), HTML.match(/<section class="board" id="b3">[\s\S]*?<\/section>/)[0]].filter(t => /[·²\u064E]/.test(t)).length, 0],
+];
+
 let bad = slips.length;
 console.log(slips.length ? 'FAIL  the data part from the approved register: ' + slips.join('; ') : 'ok    the data meet the totals of the approved register, group by group and year by year');
 for (const [copy, says, is, want] of checks) {
@@ -148,7 +167,8 @@ for (const [what, is, want] of rules) { const ok = is === want; if (!ok) bad++; 
 for (const [what, is, want] of card) { const ok = is === want; if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'}  reading card: ${what}${ok ? '' : `: ${is}, not ${want}`}`); }
 for (const [what, is, want] of lens) { const ok = is === want; if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'}  the emirate's role: ${what}${ok ? '' : `: ${is}, not ${want}`}`); }
 for (const [what, is, want] of map) { const ok = is === want; if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'}  the map: ${what}${ok ? '' : `: ${is}, not ${want}`}`); }
+for (const [what, is, want] of waves) { const ok = is === want; if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'}  the waves: ${what}${ok ? '' : `: ${is}, not ${want}`}`); }
 const wrong = checks.filter(([copy, says, is, want]) => !copy.includes(says) || is !== want).length;
-console.log(`\n${bad ? 'FAIL' : 'PASS'}: ${checks.length - wrong} of ${checks.length} quoted figures agree with the data, and ${rules.length} rules of the context figures, ${card.length} of the reading card, ${lens.length} of the emirate's role and ${map.length} of the map were read.`);
+console.log(`\n${bad ? 'FAIL' : 'PASS'}: ${checks.length - wrong} of ${checks.length} quoted figures agree with the data, and ${rules.length} rules of the context figures, ${card.length} of the reading card, ${lens.length} of the emirate's role, ${map.length} of the map and ${waves.length} of the waves were read.`);
 console.log('Not checkable from the data: the cover\'s 3,428 posts and the plans on board 5.');
 process.exit(bad ? 1 : 0);
