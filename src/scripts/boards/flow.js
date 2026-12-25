@@ -94,8 +94,9 @@ export function flow() {
   rates(L, ks, A, es);
 }
 
-/* the side card: each group's share of turning points, the shown events' average as a dashed line */
+/* the side card: each group's share of turning points, the shown events' average as a dashed line. A bar is as thick as its group is large,
+   by the square root, so that 11 events are not drawn like 119. Under ten events a share says nothing: the count stands alone */
 function rates(L, ks, A, es) {
-  $('#rt').textContent = L.r; const avg = sum(es, 'm') / es.length;
-  $('#rate').replaceChildren(...ks.map(k => [k, A[k].v, sum(A[k].v, 'm')]).sort((a, b) => b[2] / b[1].length - a[2] / a[1].length).map(([k, v, m]) => { const b = el('button', '', `<span class="n"><span>${L.o[k]}</span><b>${pc(m, v.length)}</b></span><span class="bar" style="display:block"><i style="width:${100 * m / v.length}%"></i><u style="inset-inline-start:${100 * avg}%"></u></span><span class="note">${m} من ${v.length}</span>`); act(b, L.o[k], () => open(L.o[k], v)); return b; }));
+  $('#rt').textContent = L.r; const avg = sum(es, 'm') / es.length, most = Math.max(...ks.map(k => A[k].v.length));
+  $('#rate').replaceChildren(...ks.map(k => [k, A[k].v, sum(A[k].v, 'm')]).sort((a, b) => b[2] / b[1].length - a[2] / a[1].length).map(([k, v, m]) => { const b = el('button', '', `<span class="n"><span>${L.o[k]}</span><b>${v.length < 10 ? '' : pc(m, v.length)}</b></span><span class="bar" style="display:block;height:${(.45 + .6 * Math.sqrt(v.length / most)).toFixed(3)}rem"><i style="width:${100 * m / v.length}%"></i><u style="inset-inline-start:${100 * avg}%"></u></span><span class="note">${m} من ${v.length}</span>`); act(b, L.o[k], () => open(L.o[k], v)); return b; }));
 }

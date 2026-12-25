@@ -13,7 +13,7 @@ import * as pw from 'playwright';
 import { ROOT } from '../build.mjs';
 import * as copy from '../../src/data/copy.js';
 import { ARGS } from './compare.mjs';
-import { CARDS, CLIPBOARD, FAINT, FLOWS, MEAN, ORDER, READ, SAID, WINDOW, differ, expected, load, misflow, misread, misshown, selections, topicOrder } from './figures.mjs';
+import { CARDS, CLIPBOARD, FAINT, FLOWS, MEAN, ORDER, READ, SAID, THICK, WINDOW, differ, expected, load, misflow, misread, misshown, selections, topicOrder } from './figures.mjs';
 
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : args[i + 1]; };
 const file = opt('new', join(ROOT, 'dist', 'index.html')), URL_ = /^https?:/.test(file) ? file : pathToFileURL(resolve(file)).href;
@@ -109,7 +109,7 @@ async function cards(browser, tag, size) {
 /* board 2 under its three lenses and the same selections, a page to each lens */
 async function flows(browser, tag, size) {
   const list = selections(load()), { ctx, at, log } = await phone(browser, size);
-  const wrong = (await Promise.all(['l', 'x', 'r'].map(async v => { const p = await at(2); await p.evaluate(`window.__read = ${READ}`); return misflow(load(), copy, v, list, await p.evaluate(FLOWS, [list, v, copy.LEAD])); }))).flat();
+  const wrong = (await Promise.all(['l', 'x', 'r'].map(async v => { const p = await at(2); await p.evaluate(`window.__read = ${READ}; window.__thick = ${THICK}`); return misflow(load(), copy, v, list, await p.evaluate(FLOWS, [list, v, copy.LEAD])); }))).flat();
   check(list.length > 150 && !wrong.length && !log.length, `${tag} ${size[0]} board 2: its three lenses under ${list.length} selections, the figures of the data, no label on another or out of the drawing`, `${wrong.length}: ` + [...wrong.slice(0, 4), ...log].join(' | ')); await ctx.close();
 }
 

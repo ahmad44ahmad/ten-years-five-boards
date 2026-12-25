@@ -85,15 +85,18 @@ export function misread(D, list, got, fixed) {
     if (g.lines > 5) bad.push(`${who} takes ${g.lines} lines`); if (g.out) bad.push(`${who} is cut off`); if (fixed && g.grown) bad.push(`${who} makes the row ${g.grown}px taller`); return bad; });
 }
 
-/* board 2 under a lens (l, x or r) and a selection: each group's share of turning points, and the events of every node. The events in which
+/* board 2 under a lens (l, x or r) and a selection: each group's share of turning points (under ten events the counts alone), and the events of every node. The events in which
    the register names no role of the emirate are told apart by who leads them */
 export function paths(D, copy, lens = 'l', { t, mo, l, k, y = [2016, 2026] } = {}) {
   const ev = D.ev.filter(e => e.t && (!t || e.t === t) && (!mo || e.mo === mo) && (!l || e.l === l) && (!k || e[k]) && e.y >= y[0] && e.y <= y[1]);
   const side = { l: e => copy.LEAD[e.l], x: e => copy.CROSS[e.x], r: e => copy.ROLE[e.r === 'r0' ? (e.l === 'em' ? 'r0e' : 'r0o') : e.r] }[lens], by = f => ev.reduce((o, e) => { (o[f(e)] ||= []).push(e); return o; }, {}), count = o => Object.fromEntries(Object.entries(o).map(([name, v]) => [name, n(v)]));
-  return { rates: Object.fromEntries(Object.entries(by(side)).map(([name, v]) => [name, [pct(m(v), n(v)), m(v), n(v)]])), nodes: { groups: count(by(side)), topics: count(by(e => D.names[e.t])) } };
+  return { rates: Object.fromEntries(Object.entries(by(side)).map(([name, v]) => [name, n(v) < 10 ? [m(v), n(v)] : [pct(m(v), n(v)), m(v), n(v)]])), nodes: { groups: count(by(side)), topics: count(by(e => D.names[e.t])) } };
 }
+/* the side card's bars, against the counts beside them: .45rem and up to .6 more, by the square root of the group's part of the largest. bars = what THICK gives */
+export const THICK = () => [...document.querySelectorAll('#rate button')].map(b => [+b.querySelector('.note').textContent.match(/\d+$/)[0], parseFloat(getComputedStyle(b.querySelector('.bar')).height) / parseFloat(getComputedStyle(document.documentElement).fontSize)]);
+export const uneven = bars => { const most = Math.max(...bars.map(b => b[0])); return bars.filter(([v, h]) => Math.abs(h - .45 - .6 * Math.sqrt(v / most)) > .01).map(([v, h]) => `the bar of ${v} events is ${h.toFixed(2)}rem thick`); };
 /* runs inside the page, on board 2: makes each selection by the page's own controls (a lead or a month is chosen on board 1), and gives back
-   what the board reads, the labels that lie on one another, and those that stand out of the drawing. window.__read is READ, below */
+   what the board reads, the labels that lie on one another, and those that stand out of the drawing. window.__read is READ, below, and window.__thick is THICK */
 export const FLOWS = ([list, lens, names]) => {
   const q = s => document.querySelector(s), press = (s, v) => [...document.querySelectorAll(s)].find(v).click(), K = window.__K || 1, board = i => document.querySelectorAll('nav button')[i].click();
   press('.lens button', b => b.dataset.v === lens);
@@ -102,11 +105,11 @@ export const FLOWS = ([list, lens, names]) => {
     if (t) { q('#topic').value = t; q('#topic').dispatchEvent(new Event('change')); } if (k) press('.kind button', b => b.dataset.v === k); if (y) { press('.yrs button', b => +b.dataset.v === y[0]); if (y[1] !== y[0]) press('.yrs button', b => +b.dataset.v === y[1]); }
     const box = q('#flow').getBoundingClientRect(), g = [...document.querySelectorAll('#flow text')].map(x => [x.textContent, x.getBoundingClientRect()]), hits = [], out = [];
     g.forEach(([a, r], i) => { const over = Math.max(box.left - r.left, r.right - box.right, box.top - r.top, r.bottom - box.bottom) / K; if (over > 4) out.push(`${a} (${over.toFixed(1)}px)`); g.slice(i + 1).forEach(([b, z]) => { if (Math.min(r.right, z.right) - Math.max(r.left, z.left) > 2 * K && Math.min(r.bottom, z.bottom) - Math.max(r.top, z.top) > .34 * Math.min(r.height, z.height)) hits.push(`«${a}» on «${b}»`); }); });
-    return { ...window.__read(), hits, out };
+    return { ...window.__read(), bars: window.__thick(), hits, out };
   });
 };
 /* what is wrong with them, a line each */
-export const misflow = (D, copy, lens, list, got) => list.flatMap((s, i) => { const who = `«${lens}» ${JSON.stringify(s)}`, g = got[i]; return [...differ(g, paths(D, copy, lens, s)), g.hits.length && 'labels on labels: ' + g.hits.slice(0, 2).join(', '), g.out.length && 'out of the drawing: ' + g.out.slice(0, 2).join(', ')].filter(Boolean).map(w => `${who} ${w}`); });
+export const misflow = (D, copy, lens, list, got) => list.flatMap((s, i) => { const who = `«${lens}» ${JSON.stringify(s)}`, g = got[i]; return [...differ(g, paths(D, copy, lens, s)), ...uneven(g.bars), g.hits.length && 'labels on labels: ' + g.hits.slice(0, 2).join(', '), g.out.length && 'out of the drawing: ' + g.out.slice(0, 2).join(', ')].filter(Boolean).map(w => `${who} ${w}`); });
 
 /* runs inside the page: board 2's pin as a reader sees it. What the bar offers; what is pressed, by name; the events of the lit ribbons that
    leave the groups and of those that reach the outcome; and whatever of the drawing lies under the bar's buttons */
