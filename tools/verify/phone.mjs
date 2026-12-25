@@ -11,6 +11,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import * as pw from 'playwright';
+import { PNG } from 'pngjs';
 import { ROOT } from '../build.mjs';
 import * as copy from '../../src/data/copy.js';
 import { ARGS } from './compare.mjs';
@@ -126,22 +127,32 @@ async function keys(browser, tag, size) {
   }));
   const p = await at(1), left = () => p.evaluate(() => document.querySelector('#clock').getBoundingClientRect().left); await p.locator('#heat button.c', { hasText: '4' }).first().focus(); const was = await left(); await p.keyboard.press('Enter'); await calm(p); const open = await left(); await p.keyboard.press('Escape'); await calm(p);
   check(await p.evaluate(() => !document.querySelector('#dlg').open && document.activeElement.matches('#heat button.c')) && open === was && await left() === was, `${who(1)}: a dialog moves nothing, and its cell has the focus again`, `${was}, ${open}, ${await left()}`);
-  if (own !== browser) check(await p.evaluate(() => innerWidth - document.documentElement.clientWidth) > 5, `${who(1)}: the page has a scrollbar`);
+  if (own !== browser) {
+    // the room kept for the scrollbar is dimmed with the page: the dialog's own backdrop does not reach it
+    check(await p.evaluate(() => innerWidth - document.documentElement.clientWidth) > 5, `${who(1)}: the page has a scrollbar`);
+    if (size[0] > 1000) for (const n of [1, 2, 3, 4, 5]) { await p.locator('nav button').nth(n - 1).click(); await p.evaluate(() => document.querySelector('#dlg').showModal()); await calm(p); const im = PNG.sync.read(await p.screenshot()), ink = x => [0, 1, 2].map(c => im.data[(300 * im.width + x) * 4 + c]), a = ink(im.width - 5), b = ink(im.width - 25); check(a.every((v, i) => Math.abs(v - b[i]) <= 8), `${who(n)}: under a dialog the room of the scrollbar is as dark as the page`, `${a} beside ${b}`); await p.evaluate(() => document.querySelector('#dlg').close()); await calm(p); }
+  }
   check(!log.length, `${tag} ${size.join('x')} by the keyboard: no console errors`, log.join(' | ')); await ctx.close(); if (own !== browser) await own.close();
 }
 
-/* a low window of a computer: the chart that plays stands whole between the tabs and the dock, and one whose window is made lower or higher is drawn anew
-   for its size: scaled instead, its text would be smaller than its own font says */
-async function low(browser, tag) {
-  const { ctx, at, log } = await phone(browser, [1023, 700, 'mouse']);
+/* a low window of a computer, or a tablet held sideways: the chart that plays stands whole between the tabs and the dock, and one whose window is made lower
+   or higher is drawn anew for its size: scaled instead, its text would be smaller than its own font says. And a board that comes up is drawn once: drawn
+   again at once, the dots of the map would not be seen to come in */
+async function low(browser, tag, size, windows) {
+  const { ctx, at, log } = await phone(browser, size); tag += size[2] ? ' by the mouse,' : ' by touch,';
   for (const [n, q] of [[1, '#clock'], [3, '#map']]) {
     const p = await at(n), see = () => p.evaluate(q => { const s = document.querySelector(q), r = s.getBoundingClientRect(), nav = document.querySelector('nav').getBoundingClientRect().bottom, dock = document.querySelector('.dock').getBoundingClientRect().top; return { wide: Math.round(r.width), drawn: Math.round(s.viewBox.baseVal.width), whole: r.top >= nav && r.bottom <= dock }; }, q), sizes = [];
-    for (const h of [500, 700, 440, 600]) { await p.setViewportSize({ width: 1023, height: h }); await p.waitForTimeout(150); const s = await see(); sizes.push(s.wide); check(Math.abs(s.wide - s.drawn) <= 1, `${tag} board ${n} in a window made ${h} px high: drawn for its size`, JSON.stringify(s)); }
+    for (const h of size[2] ? [500, 700, 440, 600] : [560, 700, 520, 600]) { await p.setViewportSize({ width: 1023, height: h }); await p.waitForTimeout(150); const s = await see(); sizes.push(s.wide); check(Math.abs(s.wide - s.drawn) <= 1, `${tag} board ${n} in a window made ${h} px high: drawn for its size`, JSON.stringify(s)); }
     check(sizes[2] < sizes[0] && sizes[0] < sizes[1], `${tag} board ${n}: a lower window has a smaller chart`, sizes.join());
-    for (const [w, h] of [[560, 500], [1023, 500], [800, 600]]) { await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(150); await p.evaluate(() => scrollTo(0, 0)); await p.locator('#play').click(); const s = await see(); check(s.whole, `${tag} board ${n} in a window of ${w}x${h}: played, the whole chart is between the tabs and the dock`, JSON.stringify(s)); await p.locator('#play').click(); }
+    for (const [w, h] of windows) { await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(150); await p.evaluate(() => scrollTo(0, 0)); await p.locator('#play').click(); const s = await see(); check(s.whole, `${tag} board ${n} in a window of ${w}x${h}: played, the whole chart is between the tabs and the dock`, JSON.stringify(s)); await p.locator('#play').click(); }
     await p.close();
   }
-  check(!log.length, `${tag} a low window: no console errors`, log.join(' | ')); await ctx.close();
+  const p = await at(1); await p.setViewportSize({ width: 900, height: 800 }); await calm(p); await p.waitForTimeout(150);
+  for (const n of [2, 3, 4, 5, 1]) {
+    const times = await p.evaluate(async n => { const s = document.querySelector(['#clock', '#flow', '#map', '#surv', '#lens'][n - 1]); let k = 0; const o = new MutationObserver(l => { k += l.length; }); o.observe(s, { attributes: true, attributeFilter: ['viewBox'] }); document.querySelectorAll('nav button')[n - 1].click(); await new Promise(r => setTimeout(r, 300)); k += o.takeRecords().length; o.disconnect(); return k; }, n);
+    check(times === 1, `${tag} board ${n} is drawn once when it comes up`, `${times} times`);
+  }
+  await p.close(); check(!log.length, `${tag} a low window: no console errors`, log.join(' | ')); await ctx.close();
 }
 
 /* board 1's reading card under every topic, lead, year, month and kind, and a topic with each of the others; shared out among a few
@@ -464,7 +475,7 @@ for (const e of ENGINES) {
   const browser = await launch(e);
   const only = opt('only', ''), part = k => !only || only === k;
   const run = (f, ...s) => () => f(browser, e, ...s), two = SIZES.slice(1, 3);
-  await few(2, [...(part('layout') ? SIZES.map(s => run(layout, s)) : []), ...(part('content') ? [run(content), ...two.flatMap(s => [cards, flows, maps].map(f => run(f, s)))] : []), ...(part('window') ? [...SIZES.filter(s => s[2]).map(s => run(keys, s)), run(low)] : []), ...(part('touch') ? [run(touch), run(thumbs), ...two.map(s => run(sheet, s))] : [])]);
+  await few(2, [...(part('layout') ? SIZES.map(s => run(layout, s)) : []), ...(part('content') ? [run(content), ...two.flatMap(s => [cards, flows, maps].map(f => run(f, s)))] : []), ...(part('window') ? [...SIZES.filter(s => s[2]).map(s => run(keys, s)), run(low, [1023, 700, 'mouse'], [[560, 500], [1023, 500], [800, 600]]), run(low, [962, 601], [[962, 601], [841, 560], [1000, 700]])] : []), ...(part('touch') ? [run(touch), run(thumbs), ...two.map(s => run(sheet, s))] : [])]);
   await few(6, !part('framing') ? [] : FRAMES.filter(s => [s.join('x'), ''].includes(opt('size', ''))).flatMap(s => framing(browser, e, s)));
   await browser.close();
 }

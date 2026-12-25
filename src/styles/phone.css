@@ -8,6 +8,9 @@
  html{scrollbar-gutter:stable}
  :is(.head,.ctl,.stage) :focus-visible,.next:focus-visible{scroll-margin-block:5.5rem 7.5rem}
  html:has(dialog[open]){overflow:hidden}
+ /* and that room is dimmed with the page, by the backdrop's own mixture (evidence.css), for the backdrop does not reach it */
+ @media (pointer:fine){html:has(dialog[open]){--under:#FFF;background:color-mix(in srgb,var(--navy) 55%,var(--under))}
+  html:has([data-b="0"] dialog[open]){--under:var(--navy)}html:has([data-b="2"] dialog[open]){--under:var(--t20)}html:has([data-b="3"] dialog[open]){--under:var(--soft)}}
  body{display:block;overflow:visible;min-height:100vh;min-height:100svh}
  button:active,.hit:active{opacity:.6}
 
@@ -73,8 +76,9 @@
 
  /* board 3: the map is 84 km by about 77 with its labels */
  #b2 .draw{flex:none;aspect-ratio:1/1;width:100%;max-width:34rem;margin-inline:auto}
- /* a computer's window may be lower than a phone: the charts that play fit between the tabs and the dock (10.5rem with their gaps) */
- @media (pointer:fine){#b0 .draw,#b2 .draw{max-width:min(34rem,max(20rem,100vh - 10.5rem))}}
+ /* a computer's window may be lower than a phone, and a tablet held sideways nearly so: the charts that play fit between the tabs and the dock (10.5rem with
+    their gaps). A phone on its side has no such room at all */
+ @media (pointer:fine),(min-height:501px){#b0 .draw,#b2 .draw{max-width:min(34rem,max(20rem,100vh - 10.5rem))}}
  .rd{position:static;order:1;flex-direction:column;width:auto;padding:0;background:none}
  #b2 .side{order:2}
  .rd .seg{flex-direction:row}

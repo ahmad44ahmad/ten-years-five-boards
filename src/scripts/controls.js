@@ -88,6 +88,9 @@ function marks() {
   $('.head p').innerHTML = !narrow() && !still && st.b < 3 && desc() !== ALL_EVENTS ? 'العنوان يصف العقد كله، والأرقام الآن لاختيارك: ' + desc() + '.' : !narrow() && st.b === 2 && st.read === 'npo' ? NPO_LEAD : B[st.b].p;
   $('#clear').hidden = still || !chosen(); $('#copy').hidden = st.run || !chosen(); if (dock) dock.querySelector('.sel').hidden = st.run || !chosen();
 }
+/* the size a board was drawn at. In the column only the width counts, for the height is the drawing's own; and the drawing's width, which a low window
+   cuts down */
+let size = ''; const column = () => 'w' + $('.stage').getBoundingClientRect().width + '/' + $(`#b${st.b} .draw`).getBoundingClientRect().width;
 function render() {
   phone();
   const b = B[st.b], es = F();
@@ -97,7 +100,7 @@ function render() {
   press('.lens', v => v === st.lens); press('#read', v => v === st.read); press('.age', v => (v === '1') === st.age); press('.kind', v => v === st.k); press('.yrs', v => +v >= st.y0 && +v <= st.y1); $('.yrs').classList.toggle('all', allYears()); $('#topic').value = st.t;
   $('#list').textContent = 'اعرض الأحداث (' + es.length + ')'; $('#list').disabled = !es.length;
   numbers(es); marks(); if (narrow()) phoneRender(es);
-  DRAW[st.b](); aim();
+  DRAW[st.b](); aim(); if (narrow()) size = column(); // or each board, with a drawing of its own width, would be drawn twice when it comes up
 }
 /* the five boards drawn in turn for the printer, each handed over as it stands on the stage, then the reader's own again. The address stays */
 const each = take => { stop(); const own = st.b, show = i => { st.b = i; document.body.dataset.b = i; render(); }; try { unpinned(() => B.forEach((_, i) => { show(i); take(i); })); } finally { show(own); } };
@@ -194,8 +197,7 @@ export function initControls() {
   let was = [0]; addEventListener('beforeprint', () => { was = [scrollY, document.activeElement]; });
   matchMedia('print').addEventListener('change', ev => { if (narrow() === !!dock) return; render(); if (!ev.matches) { was[1]?.focus({ preventScroll: true }); scrollTo(0, was[0]); } });
   // the stage's size changes with the frame (and with portrait/landscape): redraw the board on screen once a frame
-  // in the column only the width counts, for the height is the drawing's own; and the drawing's width, which a low window of a computer cuts down
-  let rs = 0, size = ''; const watch = new ResizeObserver(([{ contentRect: r }]) => { const now = narrow() ? 'w' + r.width + '/' + $(`#b${st.b} .draw`).getBoundingClientRect().width : r.width + 'x' + r.height; if (now === size) return; size = now; cancelAnimationFrame(rs); rs = requestAnimationFrame(() => narrow() === !!dock ? DRAW[st.b]() : render()); });
+  let rs = 0; const watch = new ResizeObserver(([{ contentRect: r }]) => { const now = narrow() ? column() : r.width + 'x' + r.height; if (now === size) return; size = now; cancelAnimationFrame(rs); rs = requestAnimationFrame(() => narrow() === !!dock ? DRAW[st.b]() : render()); });
   // the stage is watched only from the first draw on: a draw inside the observer's own frame is an error in the console
   // the first draw waits for the fonts, so every measured label has its final width; #2 .. #5 opens that board, and a link
   // may bring a selection with it (share.js): the opening, which starts the years from 2016, would wipe it out
