@@ -212,12 +212,16 @@ export const yearCard = (D, y) => { const r = D.xl.find(a => a.y === y), top = M
 /* the window of events. What an event says there, word for word, and the badge of its source: OFFICIAL is typed by hand here too */
 const OFFICIAL = ['Emara_Albaha', 'HRSD_SA', 'SPAregions', 'واس', 'hrsd.gov.sa', 'Ahmed_S_Alrajhi'], bare = s => s.replace(/<[^>]+>/g, '');
 const says = (D, e) => [bare(e.e), bare([e.w, D.names[e.t], e.m ? 'نقطة فارقة' : '', e.n].filter(Boolean).join(' · ')), `المصدر: ${e.s} ${OFFICIAL.includes(e.s) ? 'مصدر رسمي' : 'مصدر علني آخر'}`];
+/* the month's name is searched too, and shown nowhere on an event: typed by hand, as the names of the sources are */
+const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 /* one spelling for several, by a table of its own */
-const ALIKE = Object.fromEntries(['أا', 'إا', 'آا', 'ةه', 'ىي', ...[...'0123456789'].flatMap((d, i) => [String.fromCharCode(0x660 + i) + d, String.fromCharCode(0x6F0 + i) + d])].map(([a, b]) => [a, b])), alike = s => [...s.toLowerCase()].filter(c => !/[\u0640\u064B-\u0652]/.test(c)).map(c => ALIKE[c] ?? c).join('');
-export const SEARCHES = ['', 'أمير منطقة الباحة', 'امير منطقه الباحه', 'أَمِير', '2024', '٢٠٢٤', '12/2023', 'نقطة فارقة', 'مصدر رسمي', 'علني اخر', 'emara_albaha', 'ذوي  الإعاقة قلوة', 'الأسرة المنتجة', 'مبـــادرة', 'لا يوجد هذا'];
+const ALIKE = Object.fromEntries(['أا', 'إا', 'آا', 'ةه', 'ىي', 'ئي', 'ؤو', ...[...'0123456789'].flatMap((d, i) => [String.fromCharCode(0x660 + i) + d, String.fromCharCode(0x6F0 + i) + d])].map(([a, b]) => [a, b])), alike = s => [...s.toLowerCase()].filter(c => !/[\u0640\u064B-\u0652]/.test(c)).map(c => ALIKE[c] ?? c).join('');
+/* the events that three of the searches find, typed here so that the data and the rule above are held to them: a word typed without the hamza of its waw, one without the hamza of its ya, and a month */
+export const FOUND = { 'موسسة': 9, 'جايزة': 12, 'ديسمبر': 50 };
+export const SEARCHES = ['', 'أمير منطقة الباحة', 'امير منطقه الباحه', 'أَمِير', '2024', '٢٠٢٤', '12/2023', 'نقطة فارقة', 'مصدر رسمي', 'علني اخر', 'emara_albaha', 'ذوي  الإعاقة قلوة', 'الأسرة المنتجة', 'مبـــادرة', 'لا يوجد هذا', ...Object.keys(FOUND)];
 /* what the list must hold for these events, a search and the turning points alone: each year with its count and its events, and the line that counts them */
 export function listed(D, ev, find = '', only = false) {
-  const words = alike(find).split(/\s+/).filter(Boolean), on = ev.filter(e => (!only || e.m) && words.every(w => alike(says(D, e).join(' ')).includes(w))), years = [...new Set(ev.map(e => e.y))];
+  const words = alike(find).split(/\s+/).filter(Boolean), on = ev.filter(e => (!only || e.m) && words.every(w => alike([...says(D, e), MONTHS[e.mo - 1]].join(' ')).includes(w))), years = [...new Set(ev.map(e => e.y))];
   return { years: years.length > 1 ? Object.fromEntries(years.map(y => [y, n(on.filter(e => e.y === y))]).filter(a => a[1])) : {}, events: on.map(e => says(D, e).join(' | ')).sort(), line: !words.length && !only ? '' : n(on) ? `المعروض: ${n(on)} من ${n(ev)}` : 'لا حدث يطابق البحث', points: [0, n(ev)].includes(m(ev)) ? '' : `النقاط الفارقة (${m(ev)})` };
 }
 /* runs inside the page: the same as a reader sees it, and how it stands. __sift types a search and presses the turning points' button when it has to */
@@ -233,6 +237,7 @@ export const SIFT = ([find, only]) => { const q = s => document.querySelector(s)
 /* what is wrong with it, a line each */
 export function mislisted(D, ev, is, find = '', only = false) {
   const { title, open, field, on, held, wide, small, cut, ...rest } = is, who = `«${find}»${only ? ' with the turning points alone' : ''}`;
+  if (!only && ev.length === D.ev.length && FOUND[find] && is.events.length !== FOUND[find]) return [`${who} finds ${is.events.length} events, not ${FOUND[find]}`];
   return [...differ(rest, listed(D, ev, find, only)), !open && 'it is not open', !held && 'a year\'s heading and its events part, or the dates are out of order', wide > 0 && `it scrolls sideways, ${wide}px`, small && `${small} texts under 12px`, cut && `cut off: ${cut}`].filter(Boolean).map(w => `${who} ${w.slice(0, 260)}`);
 }
 

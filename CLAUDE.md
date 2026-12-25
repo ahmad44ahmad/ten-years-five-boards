@@ -67,7 +67,7 @@ How `diff:v1` compares:
   third readings (`GOV`: people and associations of the ten governorates).
 - Board 1's reading card (`ins()` in decade.js, its sentences in `SAYS`, copy.js) has five lines at most. A share always comes with its
   count, and under ten events the counts stand alone. `reading()` in figures.mjs computes the same lines apart from the page, and `verify`
-  and `verify:phone` compare them under 174 selections: a new sentence changes both.
+  and `verify:phone` compare them under 174 selections, with the words in the middle of the clock and the ring (`noun()`): a new sentence changes both.
 - The heat map orders its topics by the whole decade's totals, whatever is selected or playing; `TP` keeps its own order for the rest.
   The dotted ring round the clock is the average month: absent while the years play, so board 1 is drawn once more when they end.
 - Board 2: `group()` in flow.js alone says which group an event belongs to; the laptop, the phone and the side card read it. The 163 events with
@@ -115,7 +115,8 @@ How `diff:v1` compares:
   names, each line with the register's rows that say the same.
 - The window of events (`evidence.js`): `#dl` holds an `<h3>` and an `<ol>` for each year. Only events are `li`, and an event's text is its first `p`: the checks count on
   both. What sifts it (`#find`) stands after `#dx`, for `sheet()` takes the header's first button as the closing one. Search and button start afresh at each opening.
-- The search reads every word that stands on an event, badge included. `fold()` gives several spellings one; `alike()` in figures.mjs does it apart from the page, by a table
+- The search reads every word that stands on an event, badge included, and the name of its month, which does not (`MO`; `MONTHS` in figures.mjs). A short word also finds
+  the inside of others: «مئة» is spelled like the end of «التنمية» there. «مسئول» and «مسؤول» stay two words. `fold()` gives several spellings one; `alike()` in figures.mjs does it apart from the page, by a table
   of its own: a new spelling changes both. On a phone `--tall` holds the sheet's height while it is sifted, or the field would sink under the keyboard.
 - The badge «مصدر رسمي» belongs to six names (`OFFICIAL`, copy.js, and typed again in figures.mjs): 159 events; the other 83 say «مصدر علني آخر», which is no judgement:
   a few of those accounts are of public bodies. A source new to the register is «آخر» until the owner of the page says otherwise.
