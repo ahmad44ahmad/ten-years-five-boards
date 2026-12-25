@@ -47,8 +47,17 @@ function flowPhone(s, w, h, L, es, ks, ts) {
   };
   ks.forEach(k => node(xa, A[k], C.navy, L.o[k], [...words.a(k), cnt(A[k].v.length)], 'right', xa + nw + .5 * f, xa, w));
   ts.forEach(t => { const k = sum(M[t].v, 'm'); node(xb, M[t], C.teal, D.names[t], [...words.t(t), cnt(M[t].v.length) + (k ? '، منها ' + k : '')], 'left', xb - .5 * f, 0, xb + nw); });
-  return A;
+  s.onclick = near; return A;
 }
+/* half of the ribbons are thinner than 4 px: a touch that meets no target is given to the nearest one within 12 px. Wide clear edges would not do:
+   the ribbons lie side by side, and each would cover its neighbours */
+const near = ev => {
+  if (ev.target.closest('.hit')) return;
+  for (let r = 2; r <= 12; r += 2) for (let i = 0; i < 16; i++) {
+    const a = i * Math.PI / 8, n = document.elementFromPoint(ev.clientX + r * Math.cos(a), ev.clientY + r * Math.sin(a))?.closest('#flow .hit');
+    if (n) { n.dispatchEvent(new MouseEvent('click')); return; }
+  }
+};
 
 /* The laptop's pin: the first press on a node or a ribbon keeps its path lit, and the bar over the drawing offers its events; the same one
    again opens them. pin is the pressed one's name, so that it is found again when a filter, a lens or the window's size draws the board
@@ -65,7 +74,7 @@ addEventListener('keydown', ev => { if (ev.key === 'Escape' && pin && st.b === 1
 /* ribbons run from the lens's groups (right) through the topics to the outcome (left); thickness = events */
 export function flow() {
   const s = $('#flow'), [w, h] = box(s), L = LENS[st.lens], es = F(), f = R(), ks = (L.ord || Object.keys(L.o)).filter(k => es.some(e => group(e) === k));
-  s.classList.remove('on'); bar(); if (!es.length || narrow()) pin = '';
+  s.onclick = null; s.classList.remove('on'); bar(); if (!es.length || narrow()) pin = '';
   const ts = TP.filter(t => es.some(e => e.t === t)).sort((a, b) => { const q = t => { const v = es.filter(e => e.t === t); return sum(v, 'm') / v.length; }; return q(b) - q(a) || es.filter(e => e.t === b).length - es.filter(e => e.t === a).length; });
   if (!es.length) { T(s, w / 2, h / 2, 'لا أحداث بهذا الاختيار', { s: 1.4 * f }); rates(L, [], {}, es); return; }
   if (narrow()) { rates(L, ks, flowPhone(s, w, h, L, es, ks, ts), es); return; }

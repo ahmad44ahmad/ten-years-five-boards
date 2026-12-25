@@ -275,6 +275,18 @@ async function touch(browser, tag) {
     },
     async () => {
       const p = await at(2); await p.locator('#flow g[role=button]', { hasText: 'مركز التأهيل' }).last().tap(); ok(await dlg(p) === 47 && await p.locator('#pin').isHidden() && !await p.locator('#flow [aria-pressed]').count(), 'board 2: one tap on a topic\'s label opens its 47 events, and pins nothing', await dlg(p));
+      // a touch beside a ribbon thinner than 4 px opens its events. The points are found apart from the page, on a grid of what lies under each: bare ground, 3 to 6 px from the
+      // ribbon and 4 px more from anything else (further off, near()'s sixteen directions may step over a ribbon of 2 px); and ground with nothing within 16 px. The click is sent to the point itself: the engine may move a tap to a target of its own choice
+      await p.goBack(); await p.waitForTimeout(200); const beside = await p.evaluate(async () => {
+        const s = document.querySelector('#flow'); scrollTo(0, scrollY + s.getBoundingClientRect().top - 70); const box = s.getBoundingClientRect(), G = 2, W = Math.floor(box.width / G), H = Math.floor((innerHeight - 130 - box.top) / G), at = (i, j) => [box.left + i * G + .5, box.top + j * G + .5];
+        const under = Array.from({ length: H }, (_, j) => Array.from({ length: W }, (_, i) => { const n = document.elementFromPoint(...at(i, j)); return n?.closest('.hit') || (n?.closest('svg') === s ? null : n); })), num = (d, re) => +d.match(re)[1];
+        const thin = [...s.querySelectorAll('path.hit')].filter(q => { const d = q.getAttribute('d'); return num(d, /V([\d.]+)/) - num(d, / ([\d.]+)V/) < 4; }), near = [], bare = [];
+        for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { if (under[j][i]) continue; const by = new Map(); for (let y = Math.max(0, j - 8); y < Math.min(H, j + 9); y++) for (let x = Math.max(0, i - 8); x < Math.min(W, i + 9); x++) { const n = under[y][x], d = G * Math.hypot(x - i, y - j); if (n && d < (by.get(n) ?? 99)) by.set(n, d); }
+          const [[n, d], [, other]] = [...[...by].sort((a, b) => a[1] - b[1]), [null, 99], [null, 99]]; if (d > 16 && bare.length < 5 && i > 8 && i < W - 8) bare.push(at(i, j)); else if (thin.includes(n) && d >= 3 && d <= 6 && other >= d + 4 && near.filter(a => a.n === n).length < 2) near.push({ at: at(i, j), n }); }
+        const dlg = document.querySelector('#dlg'), wait = ms => new Promise(r => setTimeout(r, ms)), press = async (n, x, y) => { n.dispatchEvent(new MouseEvent('click', { bubbles: x != null, clientX: x, clientY: y })); await wait(20); const was = dlg.open ? document.querySelector('#dt').textContent : ''; if (dlg.open) { dlg.close(); do await wait(20); while (history.state?.sheet); } return was; };
+        const wrong = [], here = q => [document.elementFromPoint(...q), ...q]; for (const { at: q, n } of near) { const want = await press(n), is = await press(...here(q)); if (!want || is !== want) wrong.push(`«${is}», not «${want}»`); } for (const q of bare) { const is = await press(...here(q)); if (is) wrong.push(`far from all: «${is}»`); }
+        return { thin: thin.length, near: near.length, bare: bare.length, wrong };
+      }); ok(beside.thin > 10 && beside.near >= 5 && beside.bare > 2 && !beside.wrong.length, 'board 2: a touch beside a thin ribbon opens its events, and one far from all opens nothing', JSON.stringify(beside).slice(0, 400));
       await p.close(); const m = await at(3); await m.locator('#map g[role=button]', { hasText: 'المخواة' }).tap(); ok(await dlg(m) === 9, 'board 3: a place opens its 9 events', await dlg(m)); await m.close();
     },
     async () => {

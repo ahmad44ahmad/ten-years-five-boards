@@ -75,6 +75,8 @@ How `diff:v1` compares:
   lead 19 events with a role. Never call them independent: 7 are meetings of the emirate and the ministry.
 - Board 2's pin is the laptop's alone, and lives in flow.js (`tooltip.js` serves every board): the first press lights a path and shows `#pin`, the
   second opens its events, Escape lets go but only closes a dialog that is open. It is kept by name, so a redraw finds it again or drops it.
+- On the phone a touch beside board 2's ribbons opens the nearest target within 12 px (`near`, flow.js), which among packed ribbons is often a neighbour of the
+  thin one. A check of it sends the click to the point itself: Safari's engine moves a real tap to a target by itself, with or without `near`.
 - Board 2's side card: a bar's height goes by the square root of its group's events (.45 to 1.05rem); under ten events there is no percentage.
 - `paths()` in figures.mjs computes board 2 apart from the page, and `verify` and `verify:phone` read it under 174 selections in each of the three
   lenses: a new group or lens changes both. The group labels may be long; `spread()` keeps them off each other, and the checks look.
