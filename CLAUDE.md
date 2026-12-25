@@ -87,12 +87,23 @@ How `diff:v1` compares:
   both in the words beside the map. Its two bends a leg (`BEND`, one set for each view) come from a search over every period that holds 2023: a leg
   through the name of a place seems to stop there, so the checks ask for 3 px. Moving a label may need new bends.
 - Board 3's key comes before the map in the markup, for the keyboard; on the laptop its words stand over its buttons, so that a button stays under
-  the pointer that pressed it. Tooltips on board 3 go through `hint()` (map.js): a place holds dots with tooltips of their own.
+  the pointer that pressed it. Tooltips on board 3 go through `hint()` (tooltip.js): a place holds dots with tooltips of their own.
 - The dot chart's groups: `group()` in map.js alone decides, in this order: a place is named, the centre is concerned, who leads. Orange on board 3
   means a turning point and nothing else.
 - On the map every word is kept off the others, the discs and the key by measure, at 360, 390 and 1560 px: a longer label or a new line needs
   `verify` and `verify:phone`. Digits between brackets go in one left-to-right piece, or the halo of the digits covers a bracket.
 - `spots()` in figures.mjs computes board 3 apart from the page; a new group, reading or band changes both.
+- Whatever has a tooltip and opens a dialog takes `hint()`, not `hov()`: the focus that the closed dialog gives back would leave the tooltip hanging.
+- Board 4's links: one between each two appearances, dotted at three years or more (11 of 61). A dotted link is a silence of the register, not of the
+  programme: the footer says so, and no word on the board may say «stopped».
+- Board 4's curve has two definitions, both written in the card. Solid: seen at that age or after it, or in 2025 or 2026; dotted: seen at that very age. The
+  second half of the first moves the last point alone (9 of 13; by the first half it would be 7), for the cohort of 2019 comes to seven only in 2026.
+  It is another definition, not a correction: never call it one, and put nothing of it in `corrected()`.
+- Board 4's matrix: the number in a cell counts programmes, the list it opens holds events, each once (`once()`: some belong to two programmes). On a phone a
+  tap opens the list and shows no tooltip, so the title of the list says what the tooltip would (`COHORT`, copy.js).
+- At 360 px those cells are 24.2 px wide, with nothing to spare: no gap in the grid (it is drawn inside the cell) and the year alone before the row. Anything
+  added there needs `verify:phone`, which taps all 45 of them 9 px off their middle.
+- `cells()`, `points()` and `LISTS` in figures.mjs compute board 4 apart from the page; a new cell, point or definition changes both.
 - A dialog opens and closes through `core/sheet.js` (Back on the phone, the click beside it). The arrow keys rest while any is open.
 - HRSD Gov draws «·» on the baseline, where it reads as a decimal point: never put it between two numbers. Its «²» is an empty glyph
   in all three weights, which the build's guard (is the character in the font?) does not see: write «متر مربع».
