@@ -135,6 +135,8 @@ const ACTS = ({ browser, open, check, looks, reads, kpi, dlg, calm }) => [
     await click(T); await p.locator('.yrs button[data-v="2026"]').click(); const y = n(e => e.t === 'c' && e.y === 2026); await is('a year is chosen: the pin stays, with that year\'s events', { bar: bar(y), lit: `${y},${y}` });
     await p.locator('.lens button[data-v="r"]').click(); await is('and under another lens', { bar: bar(y), lit: `${y},${y}` }); await p.setViewportSize({ width: 1366, height: 768 }); await calm(p); await is('and when the window changes', { bar: bar(y), lit: `${y},${y}` });
     await p.emulateMedia({ media: 'print' }); await is('in print the path stays lit and the bar is away', { bar: '', lit: `${y},${y}` }); await p.emulateMedia({ media: null });
+    await p.locator('nav button').nth(2).click(); await p.keyboard.press('Escape'); await p.locator('nav button').nth(1).click(); await is('and when the reader comes back from another board', { bar: bar(y), lit: `${y},${y}` });
+    await p.locator('#clear').click(); await is('«clear» brings the decade back, and the pin counts it', { bar: bar(c), lit: `${c},${c}` });
     await p.selectOption('#topic', 'n'); await is('its element is no longer drawn: it is let go', free);
     await p.locator('#clear').click(); await click('أطلقته الإمارة 20'); await p.locator('.lens button[data-v="l"]').click(); await is('and so is a group of another lens', free);
     await click(E); await p.setViewportSize({ width: 390, height: 844 }); await p.waitForSelector('.dock'); await calm(p); check(!(await see()).bar, 'the pin: the phone view has none'); await done('the pin');

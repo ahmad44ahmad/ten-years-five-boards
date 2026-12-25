@@ -67,7 +67,7 @@ export function flow() {
   const ts = TP.filter(t => es.some(e => e.t === t)).sort((a, b) => { const q = t => { const v = es.filter(e => e.t === t); return sum(v, 'm') / v.length; }; return q(b) - q(a) || es.filter(e => e.t === b).length - es.filter(e => e.t === a).length; });
   if (!es.length) { T(s, w / 2, h / 2, 'لا أحداث بهذا الاختيار', { s: 1.4 * f }); rates(L, [], {}, es); return; }
   if (narrow()) { rates(L, ks, flowPhone(s, w, h, L, es, ks, ts), es); return; }
-  const nw = .9 * f, xa = w - 11.2 * f, xb = w * .42, xc = 8.5 * f, top = 2.2 * f, H = h - top - 4, gap = Math.min(1.1 * f, H * .25 / Math.max(1, ts.length - 1)), u = (H - gap * Math.max(0, ts.length - 1)) / es.length;
+  const nw = .9 * f, xa = w - 11.2 * f, xb = w * .42, xc = 8.5 * f, top = 2.2 * f, H = h - top - 4, gaps = Math.max(ts.length, ks.length) - 1 /* of the longer column: with one topic chosen the groups would touch, and their labels crowd */, gap = Math.min(1.1 * f, H * .25 / Math.max(1, gaps)), u = (H - gap * gaps) / es.length;
   const col = (keys, get) => { const g = keys.length > 1 ? (H - u * es.length) / (keys.length - 1) : 0, o = {}; let y = top; keys.forEach(k => { const v = es.filter(e => get(e) === k); o[k] = { y, v, in: y, o: y }; y += v.length * u + g; }); return o; };
   const A = col(ks, group), M = col(ts, e => e.t), O = col(['1', '0'].filter(k => es.some(e => String(e.m) === k)), e => String(e.m));
   const G = S(s, 'g', {}), paths = [], rib = (x0, y0, x1, y1, n, m, v, tags) => { const t = n * u, c = (x0 + x1) / 2, p = S(G, 'path', { d: `M${x0} ${y0}C${c} ${y0} ${c} ${y1} ${x1} ${y1}V${y1 + t}C${c} ${y1 + t} ${c} ${y0 + t} ${x0} ${y0 + t}Z`, fill: m ? C.or : C.b20, 'fill-opacity': m ? .88 : .62 }); p._v = v; p._t = tags; paths.push(p); return p; };
