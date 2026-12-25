@@ -5,7 +5,7 @@
 // numbers filter, a month filters, the years slide, the events open as a sheet that Back closes and a search sifts, playback runs.
 // Framing: the chart that plays comes between the tabs and the dock before its years go on, and the first visit's opening waits
 // until the clock has been scrolled into view (src/scripts/core/frame.js).
-//   node tools/verify/phone.mjs [--new FILE|URL] [--engines chromium,webkit] [--shots DIR] [--only layout|content|touch|framing [--size 390x664]]
+//   node tools/verify/phone.mjs [--new FILE|URL] [--engines chromium,webkit] [--shots DIR] [--only layout|keys|content|touch|framing [--size 390x664]]
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -28,6 +28,7 @@ const check = (ok, what, detail = '') => { if (ok) good++; else { bad++; console
 /* n at a time, and never more than six windows in all: two parts of three windows each, or six of the framing. With more, Safari's engine stops
    drawing in some of them; and of some sixty opened at once, the last did not load within ten seconds on GitHub's small machines */
 const few = (n, jobs) => { const left = [...jobs]; return Promise.all(Array.from({ length: n }, async () => { while (left.length) await left.shift()(); })); };
+const launch = (e, more = {}) => pw[e].launch({ ...(e === 'chromium' ? { channel: process.env.PW_CHANNEL || 'chromium', args: ARGS } : {}), ...more });
 const phone = async (browser, [w, h, mouse], motion = 'reduce') => {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, ...(mouse ? {} : { deviceScaleFactor: 2, isMobile: true, hasTouch: true }), reducedMotion: motion, locale: 'ar-SA', timezoneId: 'Asia/Riyadh' });
   ctx.setDefaultTimeout(10000);
@@ -109,6 +110,23 @@ async function content(browser, tag) {
     await p.close();
   }));
   await ctx.close();
+}
+
+/* a computer's narrow window, by the keyboard: what has the focus is never behind the tabs, the years under them or the dock, down the board and back up; Tab along the dock's own
+   buttons leaves the page where it is; and a dialog moves nothing and gives the focus back. Playwright hides Chromium's scrollbars: here they are shown */
+async function keys(browser, tag, size) {
+  const own = tag === 'chromium' ? await launch(tag, { ignoreDefaultArgs: ['--hide-scrollbars'] }) : browser, { ctx, at, log } = await phone(own, size), who = n => `${tag} ${size.join('x')} board ${n} by the keyboard`;
+  const stop = p => p.evaluate(() => { const a = document.activeElement, r = a.getBoundingClientRect(), top = a.closest('.top,.dock,.hd'), lid = (a.closest('.hm')?.querySelector('.yl') || a.closest('.ln')?.querySelector('.hd') || document.querySelector('nav')).getBoundingClientRect().bottom, foot = document.querySelector('.dock').getClientRects()[0]?.top ?? innerHeight, seen = Math.min(r.bottom, foot) - Math.max(r.top, lid);
+    return { name: (a.getAttribute('aria-label') || a.textContent).trim().slice(0, 30), body: a === document.body, dock: !!a.closest('.dock'), y: Math.round(scrollY), hidden: !top && a !== document.body && seen < Math.min(r.height, 24) - 1 }; });
+  await few(3, [1, 2, 3, 4, 5].map(n => async () => {
+    const p = await at(n), hidden = [], jumps = []; let last = null, seen = 0;
+    for (const key of ['Tab', 'Shift+Tab']) for (let i = 0; i < 140; i++) { await p.keyboard.press(key); let s = await stop(p); if (s.hidden) { /* Safari's engine scrolls a moment later */ await p.waitForTimeout(300); s = await stop(p); } if (s.body) break; seen++; if (s.hidden) hidden.push(s.name); if (last?.dock && s.dock && s.y !== last.y) jumps.push(`${s.name} ${last.y} -> ${s.y}`); last = s; }
+    check(seen > 20 && !hidden.length, `${who(n)}: ${seen} stops, none behind the tabs or the dock`, `${hidden.length} are: ${hidden.slice(0, 4).join(' | ')}`); check(!jumps.length, `${who(n)}: Tab along the dock leaves the page where it is`, jumps.slice(0, 3).join(' | ')); await p.close();
+  }));
+  const p = await at(1), left = () => p.evaluate(() => document.querySelector('#clock').getBoundingClientRect().left); await p.locator('#heat button.c', { hasText: '4' }).first().focus(); const was = await left(); await p.keyboard.press('Enter'); await calm(p); const open = await left(); await p.keyboard.press('Escape'); await calm(p);
+  check(await p.evaluate(() => !document.querySelector('#dlg').open && document.activeElement.matches('#heat button.c')) && open === was && await left() === was, `${who(1)}: a dialog moves nothing, and its cell has the focus again`, `${was}, ${open}, ${await left()}`);
+  if (own !== browser) check(await p.evaluate(() => innerWidth - document.documentElement.clientWidth) > 5, `${who(1)}: the page has a scrollbar`);
+  check(!log.length, `${tag} ${size.join('x')} by the keyboard: no console errors`, log.join(' | ')); await ctx.close(); if (own !== browser) await own.close();
 }
 
 /* board 1's reading card under every topic, lead, year, month and kind, and a topic with each of the others; shared out among a few
@@ -402,10 +420,10 @@ function framing(browser, tag, size) {
 }
 
 for (const e of ENGINES) {
-  const browser = await pw[e].launch(e === 'chromium' ? { channel: process.env.PW_CHANNEL || 'chromium', args: ARGS } : {});
+  const browser = await launch(e);
   const only = opt('only', ''), part = k => !only || only === k;
   const run = (f, ...s) => () => f(browser, e, ...s), two = SIZES.slice(1, 3);
-  await few(2, [...(part('layout') ? SIZES.map(s => run(layout, s)) : []), ...(part('content') ? [run(content), ...two.flatMap(s => [cards, flows, maps].map(f => run(f, s)))] : []), ...(part('touch') ? [run(touch), run(thumbs), ...two.map(s => run(sheet, s))] : [])]);
+  await few(2, [...(part('layout') ? SIZES.map(s => run(layout, s)) : []), ...(part('content') ? [run(content), ...two.flatMap(s => [cards, flows, maps].map(f => run(f, s)))] : []), ...(part('keys') ? SIZES.filter(s => s[2]).map(s => run(keys, s)) : []), ...(part('touch') ? [run(touch), run(thumbs), ...two.map(s => run(sheet, s))] : [])]);
   await few(6, !part('framing') ? [] : FRAMES.filter(s => [s.join('x'), ''].includes(opt('size', ''))).flatMap(s => framing(browser, e, s)));
   await browser.close();
 }

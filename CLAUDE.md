@@ -23,7 +23,7 @@ npm test                    # build + check:copy + verify + verify:keys + verify
 The checks run in Playwright's full Chromium in the new headless mode (channel `chromium`): its default headless
 shell renders v1 against itself with pixel noise, the full browser does not. `PW_CHANNEL=chrome` uses an installed Chrome.
 `verify` takes `--new`, `--shots DIR` and `--self-test` (one planted fault per rule, each caught by its own message).
-`verify:phone` takes `--only layout|content|touch|framing`. `diff:v1` takes `--only <scenario>`, `--base`, `--new`,
+`verify:phone` takes `--only layout|keys|content|touch|framing`. `diff:v1` takes `--only <scenario>`, `--base`, `--new`,
 `--allow-attrs a,b` and `--self-test`. A page that fails `verify`, and every difference of `diff:v1`, is a picture in `.verify/out/`.
 - `tools/verify/figures.mjs` holds what the checks share: the totals typed by hand (`TALLY`, `XL`, `REF`), the figures computed
   in Node from `events.json`, and the reader that takes them off the page by name. It imports nothing from `src/scripts`.
