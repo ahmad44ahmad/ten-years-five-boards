@@ -3,7 +3,8 @@
    two series of the same thing are two ways of counting it. tools/verify/check-copy.mjs recomputes every sum, share and
    density below from the figures here.
      value  the figure (null for a dated decision)      sa     the same figure for the whole Kingdom
-     parts  what the value is made of; they add up to it  show   false: kept on file, never shown */
+     parts  what the value is made of; they add up to it  show   false: kept on file, never shown
+     of     the two figures of one series a change is computed from; the change itself is in no series, so no line takes it in */
 const GASTAT = 'الهيئة العامة للإحصاء', OPEN = 'البيانات المفتوحة للوزارة', COUNCIL = 'مجلس الجمعيات الأهلية عبر واس', REG = 'سجل التحولات الموحد';
 const MOSA = 'تقرير وزارة الشؤون الاجتماعية 1436/1437هـ', NCNP = 'المركز الوطني لتنمية القطاع غير الربحي', EMARA = 'حساب إمارة الباحة على منصة X';
 
@@ -20,7 +21,7 @@ export const CONTEXT = [
   { id: 'res-18', topic: 'c', label: 'المقيمون في المركز', value: 274, unit: 'مستفيداً', period: '2018', source: 'كراسة الإسناد الوزارية 1439هـ', ref: '', series: 'CRC-RES', note: 'وطاقة المبنى في الكراسة 350.', show: true },
   { id: 'res-23', topic: 'c', label: 'المقيمون في المركز', value: 255, unit: 'مستفيداً', parts: { 'ذكراً': 133, 'أنثى': 122 }, period: '2023', source: 'رصد مركز التأهيل الشامل', ref: '', series: 'CRC-RES', note: '133 ذكراً و122 أنثى.', show: true },
   { id: 'res-25', topic: 'c', label: 'المقيمون في المركز', value: 247, unit: 'مستفيداً', sa: 6401, parts: { 'ذكراً': 131, 'أنثى': 116 }, period: '2025', source: OPEN, ref: 'bdf9d5f6', series: 'CRC-RES', note: '131 ذكراً و116 أنثى. وفي المملكة 6,401.', show: true },
-  { id: 'res-fall', topic: 'c', label: 'انخفاض عدد المقيمين', value: 11.5, unit: '%', sa: 14.1, period: 'من 2016 إلى 2025', source: 'محسوب من التقرير السنوي للوزارة 2016 والبيانات المفتوحة للوزارة', ref: 'bdf9d5f6', series: 'CRC-RES', note: 'من 279 إلى 247. ويقابله في المملكة 14.1%. ولا يذكر المصدر سبباً.', show: true },
+  { id: 'res-fall', topic: 'c', label: 'انخفاض عدد المقيمين', value: 11.5, unit: '%', sa: 14.1, period: 'من 2016 إلى 2025', source: 'محسوب من التقرير السنوي للوزارة 2016 والبيانات المفتوحة للوزارة', ref: 'bdf9d5f6', series: null, of: ['res-16', 'res-25'], note: 'من 279 إلى 247. ويقابله في المملكة 14.1%. ولا يذكر المصدر سبباً.', show: true },
   { id: 'home', topic: 'c', label: 'المناطق المسجلة للمستفيدين', value: 246, unit: 'مستفيداً مسجلاً', parts: { 'الباحة': 123, 'عسير': 64, 'مكة المكرمة': 39, 'مناطق أخرى أو غير مبيّنة': 20 }, period: '2025', source: OPEN, ref: 'c39b431a', series: 'CRC-ORIGIN', note: '123 من الباحة، و64 من عسير، و39 من مكة المكرمة، و20 من مناطق أخرى أو غير مبيّنة.', show: true },
   { id: 'award', topic: 'c', label: 'جائزة التميز: نسبة الأداء', value: 83, unit: '%', period: '2022', source: REG, ref: 'الحدث 594', series: null, note: 'نسبة أداء تجاوزت 83%.', show: true },
   { id: 'med', topic: 'c', label: 'أداء الأقسام الطبية', value: 90.96, unit: '%', period: 'النصف الأول 2025', source: 'إدارة سلامة المستفيدين بالوزارة', ref: '', series: null, note: '', show: true },
@@ -41,9 +42,9 @@ export const CONTEXT = [
   { id: 'npo-23', topic: 'n', label: 'الجمعيات الأهلية بعدّ مجلسها', value: 134, unit: 'جمعية', period: 'نوفمبر 2023', source: COUNCIL, ref: 'N2004192', series: 'NPO-COUNCIL', note: '', show: true },
   { id: 'npo-24-5', topic: 'n', label: 'الجمعيات الأهلية بعدّ مجلسها', value: 144, unit: 'جمعية', period: 'مايو 2024', source: COUNCIL, ref: 'N2108497', series: 'NPO-COUNCIL', note: '56% منها تحت إشراف الوزارة.', show: true },
   { id: 'npo-24-9', topic: 'n', label: 'الجمعيات الأهلية بعدّ مجلسها', value: 149, unit: 'جمعية', period: 'سبتمبر 2024', source: COUNCIL, ref: 'N2174118', series: 'NPO-COUNCIL', note: '', show: true },
-  { id: 'npo-26-1', topic: 'n', label: 'الجمعيات الأهلية بعدّ مجلسها', value: 188, unit: 'جمعية', period: 'يناير 2026', source: COUNCIL, ref: '', series: 'NPO-COUNCIL', note: '', show: true },
+  { id: 'npo-26-1', topic: 'n', label: 'الجمعيات الأهلية بعدّ مجلسها', value: 188, unit: 'جمعية', period: 'يناير 2026', source: COUNCIL, ref: 'fananews.com', series: 'NPO-COUNCIL', note: '', show: true },
   { id: 'npo-26-11', topic: 'n', label: 'الجمعيات الأهلية بعدّ مجلسها', value: 199, unit: 'جمعية', period: 'نوفمبر 2026', source: COUNCIL, ref: 'N2732502', series: 'NPO-COUNCIL', note: '5.87 لكل 10 آلاف نسمة.', show: true },
-  { id: 'npo-growth', topic: 'n', label: 'زيادة الجمعيات الأهلية في ثلاث سنوات', value: 48.5, unit: '%', period: 'من نوفمبر 2023 إلى نوفمبر 2026', source: COUNCIL, ref: 'N2004192 · N2732502', series: 'NPO-COUNCIL', note: 'من 134 إلى 199، بعدّ المجلس نفسه.', show: true },
+  { id: 'npo-growth', topic: 'n', label: 'زيادة الجمعيات الأهلية في ثلاث سنوات', value: 48.5, unit: '%', period: 'من نوفمبر 2023 إلى نوفمبر 2026', source: COUNCIL, ref: 'N2004192 · N2732502', series: null, of: ['npo-23', 'npo-26-11'], note: 'من 134 إلى 199، بعدّ المجلس نفسه.', show: true },
   { id: 'npo-ncnp', topic: 'n', label: 'الجمعيات بعدّ المركز الوطني', value: 151, unit: 'جمعية', period: 'سبتمبر 2024', source: NCNP, ref: '', series: 'NPO-NCNP', note: '4.45 لكل 10 آلاف نسمة، وفي المملكة 1.35. والباحة الأولى بين المناطق الثلاث عشرة.', show: true },
   /* right as arithmetic, wrong as a statement: it sets the council's count of associations against the ministry's count of charities */
   { id: 'npo-696', topic: 'n', label: 'من 25 إلى 199', value: 696, unit: '%', period: 'من 2015 إلى 2026', source: 'عدّان مختلفان', ref: '', series: null, note: 'يقيس عدّ مجلس الجمعيات على عدّ الوزارة للجمعيات الخيرية.', show: false },

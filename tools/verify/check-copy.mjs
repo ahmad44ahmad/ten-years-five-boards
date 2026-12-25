@@ -53,7 +53,7 @@ const change = (a, b) => (100 * Math.abs(b - a) / a).toFixed(1), per = (n, pop) 
 checks.push(
   [C.pop.note, '1.05% من سكان المملكة', (100 * pop / C.pop.sa).toFixed(2), '1.05'],
   [C['npo-all'].note, '199 جمعية أهلية، و22 صندوقاً عائلياً، و20 نادي هواة، و8 مؤسسات أهلية', Object.values(C['npo-all'].parts).join(), '199,22,20,8'],
-  [C['res-fall'].note, 'من 279 إلى 247', change(...of('res-16', 'res-25')) + ':' + C['res-fall'].value, '11.5:11.5'],
+  [C['res-fall'].note, 'من 279 إلى 247', change(...of(...C['res-fall'].of)) + ':' + C['res-fall'].value, '11.5:11.5'],
   [C['res-fall'].note, 'ويقابله في المملكة 14.1%', change(C['res-16'].sa, C['res-25'].sa) + ':' + C['res-fall'].sa, '14.1:14.1'],
   [C['res-23'].note, '133 ذكراً و122 أنثى', Object.values(C['res-23'].parts).join(), '133,122'],
   [C['res-25'].note, '131 ذكراً و116 أنثى', Object.values(C['res-25'].parts).join(), '131,116'],
@@ -62,7 +62,7 @@ checks.push(
   [C.pwd.note, 'وهم 1.32% من 1,123,010', (100 * C.pwd.value / C.pwd.sa).toFixed(2) + ' ' + nf(C.pwd.sa), '1.32 1,123,010'],
   [C['ss-rate'].note, 'قياساً إلى المستفيدين الأساسيين في 2022', (100 * C['ss-emp'].value / C['ss-22'].value).toFixed(1) + ':' + C['ss-rate'].value, '17.6:17.6'],
   [C['ss-rate'].note, 'وفي المملكة 18.0', (100 * C['ss-emp'].sa / C['ss-22'].sa).toFixed(1), '18.0'],
-  [C['npo-growth'].note, 'من 134 إلى 199، بعدّ المجلس نفسه', change(...of('npo-23', 'npo-26-11')) + ':' + C['npo-growth'].value, '48.5:48.5'],
+  [C['npo-growth'].note, 'من 134 إلى 199، بعدّ المجلس نفسه', change(...of(...C['npo-growth'].of)) + ':' + C['npo-growth'].value, '48.5:48.5'],
   [C['npo-26-11'].note, '5.87 لكل 10 آلاف نسمة', per(C['npo-26-11'].value, pop), '5.87'],
   [C['npo-ncnp'].note, '4.45 لكل 10 آلاف نسمة', per(C['npo-ncnp'].value, pop), '4.45'],
   [C['npo-696'].label, 'من 25 إلى 199', change(C['npo-15'].value, C['npo-26-11'].value) + ':' + C['npo-696'].show, '696.0:false'],
@@ -78,6 +78,7 @@ const rules = [
   ['no two share a name', String(new Set(CONTEXT.map(r => r.id)).size), String(CONTEXT.length)],
   ['each belongs to a topic', names(CONTEXT.filter(r => r.topic !== 'all' && !D.names[r.topic])), 'none'],
   ['parts add up to their value', names(CONTEXT.filter(r => r.parts && Object.values(r.parts).reduce((a, b) => a + b, 0) !== r.value)), 'none'],
+  ['one series, one unit: no computed share among counts', names(CONTEXT.filter(r => r.series && CONTEXT.some(q => q.series === r.series && q.unit !== r.unit))), 'none'],
   ['only one figure is kept unshown', names(CONTEXT.filter(r => !r.show)), 'npo-696'],
   ['figures the register also holds as events are there', [594, 1028, 644, 1113].map(i => BY.get(i)?.iso).join(), '2022-12-01,2026-08-22,2023-05-02,2026-12-09'],
 ];

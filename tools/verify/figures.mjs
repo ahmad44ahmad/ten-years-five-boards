@@ -27,9 +27,9 @@ export const REF = { 1: '242,54,64,47', 2: '242,54,64,47', 3: '242,54,64,47', 4:
 
 /* where events.json parts from the totals typed above; an empty list is the good answer */
 export function drift(D) {
-  const out = [], EV = D.ev.filter(e => e.t);
+  const out = [];
   for (const [k, want] of Object.entries(TALLY)) {
-    const is = {}; EV.forEach(e => { is[e[k]] = (is[e[k]] || 0) + 1; });
+    const is = {}; D.ev.forEach(e => { is[e[k]] = (is[e[k]] || 0) + 1; });
     for (const v of new Set([...Object.keys(is), ...Object.keys(want)])) if (is[v] !== want[v]) out.push(`${k}=${v} counts ${is[v]}, not ${want[v]}`);
   }
   for (const y of new Set([...Object.keys(XL), ...D.xl.map(r => String(r.y))])) { const r = D.xl.find(a => String(a.y) === y), is = r && [r.p, r.v, r.x].join(), want = XL[y]?.join(); if (is !== want) out.push(`board 5, ${y}: ${is}, not ${want}`); }
