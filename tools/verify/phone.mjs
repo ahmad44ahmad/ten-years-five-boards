@@ -19,16 +19,17 @@ const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--
 const file = opt('new', join(ROOT, 'dist', 'index.html')), URL_ = /^https?:/.test(file) ? file : pathToFileURL(resolve(file)).href;
 const ENGINES = opt('engines', process.env.PHONE_ENGINES || 'chromium').split(','), SHOTS = opt('shots', '');
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
-/* iPhone Pro Max, a common iPhone, a small Android, a phone on its side: the visible page, without the browser's bars */
-const SIZES = [[440, 780], [390, 664], [360, 600], [932, 380]];
+/* iPhone Pro Max, a common iPhone, a small Android, a phone on its side: the visible page, without the browser's bars. Then a computer's narrow
+   window, by the mouse: the widest that has the column, and a small one */
+const SIZES = [[440, 780], [390, 664], [360, 600], [932, 380], [1023, 700, 'mouse'], [560, 500, 'mouse']];
 let bad = 0, good = 0;
 const check = (ok, what, detail = '') => { if (ok) good++; else { bad++; console.log(`FAIL  ${what}${detail ? ': ' + detail : ''}`); } };
 
 /* n at a time, and never more than six windows in all: two parts of three windows each, or six of the framing. With more, Safari's engine stops
    drawing in some of them; and of some sixty opened at once, the last did not load within ten seconds on GitHub's small machines */
 const few = (n, jobs) => { const left = [...jobs]; return Promise.all(Array.from({ length: n }, async () => { while (left.length) await left.shift()(); })); };
-const phone = async (browser, [w, h], motion = 'reduce') => {
-  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: motion, locale: 'ar-SA', timezoneId: 'Asia/Riyadh' });
+const phone = async (browser, [w, h, mouse], motion = 'reduce') => {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, ...(mouse ? {} : { deviceScaleFactor: 2, isMobile: true, hasTouch: true }), reducedMotion: motion, locale: 'ar-SA', timezoneId: 'Asia/Riyadh' });
   ctx.setDefaultTimeout(10000);
   const log = []; ctx.on('page', p => { p.on('pageerror', e => log.push(e.message)); p.on('console', m => m.type() === 'error' && log.push(m.text())); });
   const origin = /^https?:/.test(URL_) ? new URL(URL_).origin : 'file:';
@@ -72,11 +73,11 @@ const LAYOUT = () => {
 };
 
 async function layout(browser, tag, size) {
-  const { ctx, at, log } = await phone(browser, size);
+  const { ctx, at, log } = await phone(browser, size), press = l => size[2] ? l.click() : l.tap();
   // each board as it opens, and boards 1 to 3 with a topic and a period chosen too: the dock then says so in a row of its own
   await few(3, [1, 2, 3, 4, 5, -1, -2, -3].map(k => async () => {
     const n = Math.abs(k), p = await at(n), who = `${tag} ${size.join('x')} board ${n}${k < 0 ? ' with a selection' : ''}`;
-    if (k < 0) { await p.selectOption('#topic', 'n'); await p.locator('.yrs button[data-v="2021"]').tap(); await p.locator('.yrs button[data-v="2024"]').tap(); await calm(p); check(await p.locator('.dock .sel').isVisible(), `${who}: the dock says what is selected`); }
+    if (k < 0) { await p.selectOption('#topic', 'n'); await press(p.locator('.yrs button[data-v="2021"]')); await press(p.locator('.yrs button[data-v="2024"]')); await calm(p); check(await p.locator('.dock .sel').isVisible(), `${who}: the dock says what is selected`); }
     const looks = async who => {
     const l = await p.evaluate(LAYOUT), faint = await p.evaluate(FAINT); check(!faint.length, `${who}: every pressed button can be read (4.5 or more)`, faint.join(' | '));
     check(l.page <= 0, `${who}: the page is no wider than the screen`, l.page + 'px over');
@@ -90,7 +91,7 @@ async function layout(browser, tag, size) {
     };
     await looks(who); if (n === 3) await p.evaluate(KIT);
     if (n === 3) { const off = misplaced(await p.evaluate(STANDS)); check(!off.length, `${who}: every place inside its own band`, off.join(' | ')); }
-    if (n === 3) { for (const [v, name] of copy.READS.slice(1)) { await p.locator(`#read button[data-v="${v}"]`).tap(); await looks(`${who}, read by «${name}»`); const c = await p.evaluate(() => window.__clear()); check(!c.hits.length && !c.out.length, `${who}, read by «${name}»: every word of the map clear of the rest and inside it`, [...c.hits, ...c.out].slice(0, 3).join(' | ')); } await p.locator('#read button').first().tap(); }
+    if (n === 3) { for (const [v, name] of copy.READS.slice(1)) { await press(p.locator(`#read button[data-v="${v}"]`)); await looks(`${who}, read by «${name}»`); const c = await p.evaluate(() => window.__clear()); check(!c.hits.length && !c.out.length, `${who}, read by «${name}»: every word of the map clear of the rest and inside it`, [...c.hits, ...c.out].slice(0, 3).join(' | ')); } await press(p.locator('#read button').first()); }
     if (n === 4) { const on = await p.evaluate(CROSSED); check(!on.length, `${who}: no word of the curve on its lines`, on.join(' | ')); }
     if (SHOTS) await p.screenshot({ path: join(SHOTS, `${tag}-${size[0]}-${n}${k < 0 ? '-selected' : ''}.png`) });
     await p.close();

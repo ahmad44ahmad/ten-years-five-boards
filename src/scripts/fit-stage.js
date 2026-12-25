@@ -1,6 +1,6 @@
 /* fit-stage */
 (function(){
- var W=1560,H=900,Q='screen and (max-width:559px), screen and (orientation:portrait), screen and (max-height:500px) and (pointer:coarse)';
+ var W=1560,H=900,Q='screen and (max-width:1023px), screen and (orientation:portrait), screen and (max-height:500px) and (pointer:coarse)';
  function fit(){
   var r=document.documentElement,b=document.body;if(!b)return;
   if(matchMedia(Q).matches||!innerWidth||!innerHeight){r.classList.remove('fit');b.style.transform='';window.__K=1;return}

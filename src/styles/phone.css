@@ -1,5 +1,5 @@
 /* the phone view: a scrolling column. The same query is in scripts/fit-stage.js, which decides it for the scripts */
-@media screen and (max-width:559px),screen and (orientation:portrait),screen and (max-height:500px) and (pointer:coarse){
+@media screen and (max-width:1023px),screen and (orientation:portrait),screen and (max-height:500px) and (pointer:coarse){
  :root{font-size:100%;--s:.875rem;--tabs:3.25rem;--pad:max(1rem,(100% - 40rem)/2)}
  html,body{height:auto}
  html{-webkit-text-size-adjust:100%;text-size-adjust:100%;-webkit-tap-highlight-color:transparent}

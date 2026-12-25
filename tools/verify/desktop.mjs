@@ -309,6 +309,12 @@ const ACTS = ({ browser, open, check, looks, reads, kpi, dlg, calm }) => [
     check(await order() === was, 'out of the phone view, the bar has its controls in their order', await order()); await looks(p, 'board 1 out of the phone view');
     await p.locator('#clear').click(); await reads(p, 1, 'board 1 out of the phone view'); await done('the window that grows');
   },
+  async () => {
+    // the width at which the stage gives way to the column: the scripts, the styles and all five boards agree on it, and neither side scrolls sideways
+    const { p, done } = await open(1, [1023, 700]), see = () => p.evaluate(() => { const d = document.documentElement; return [d.classList.contains('fit') ? 'stage' : 'column', getComputedStyle(document.querySelector('nav')).display === 'grid' ? 'column' : 'stage', document.querySelectorAll('.dock').length, d.scrollWidth > innerWidth ? 'sideways' : '', d.scrollHeight > innerHeight ? 'down' : ''].join(); });
+    for (const n of [1, 2, 3, 4, 5]) for (const [w, want] of [[1023, 'column,column,1,,down'], [1024, 'stage,stage,0,,']]) { await p.setViewportSize({ width: w, height: 700 }); await p.locator('nav button').nth(n - 1).click(); await p.waitForFunction(w => !!document.querySelector('.dock') === w < 1024, w); await calm(p); check(await see() === want, `board ${n} in a window ${w} px wide: the ${want.split(',')[0]}, by the scripts and the styles, and nothing to the side`, await see()); }
+    await done('the width of the two views');
+  },
   ...[1, 2, 3].map(n => async () => {
     // with a selection the bar holds more; nothing below it may be pushed out
     const { p, done } = await open(n, [1560, 900]); await p.selectOption('#topic', 'n'); await p.locator('.yrs button[data-v="2021"]').click(); await p.locator('.yrs button[data-v="2026"]').click(); await calm(p);

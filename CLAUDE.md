@@ -135,8 +135,8 @@ How `diff:v1` compares:
   inside a frame, where the older `execCommand` goes first and nothing is awaited before it (`core/copy.js`). It is read once, at the opening,
   by a list of allowed values; in use the address stays `#1` .. `#5`, and no filter changes it.
 - Two views. Laptop: a fixed 1560x900 stage scaled by `transform` (`window.__K`); print at 1560x900. Phone (below
-  560 px wide, portrait, or a phone on its side): a scrolling column. The query is written twice, in `fit-stage.js`
-  and `styles/phone.css`: change both. Scripts ask `narrow()` (core/dom.js); what only the phone has (the dock, the
+  1024 px wide, portrait, or a phone on its side): a scrolling column, so a computer in a narrow window has it too, with a mouse and
+  a keyboard. The query is written twice, in `fit-stage.js` and `styles/phone.css`: change both. Scripts ask `narrow()` (core/dom.js); what only the phone has (the dock, the
   next-board button) is created there and removed on the way back, and the filter bar
   gets its controls back in their order (`home` in controls.js).
 - The years play on boards 1 and 3. On the first visit board 1 plays them once, fast (`intro()` in controls.js): this
