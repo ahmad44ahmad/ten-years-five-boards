@@ -4,7 +4,7 @@ import { st, F, allYears } from '../core/state.js';
 import { $, $$, el, R, S, T, box, pt, narrow } from '../core/dom.js';
 import { C } from '../core/palette.js';
 import { sum, cnt, nf, npos, pc } from '../core/format.js';
-import { hov, act, keys, tip, tipHtml } from '../tooltip.js';
+import { hint, act, keys, tipHtml } from '../tooltip.js';
 import { open } from '../evidence.js';
 import { chosen } from '../share.js';
 import { PL, NONE, SCARP, CARAVAN, GROUPS, MAPS, UNCOUNTED } from '../../data/copy.js';
@@ -32,8 +32,6 @@ const BEND = [[[.39, -.18, .23, -.18], [.4, -.01, .47, -.08], [.55, .14, .89, .2
 /* for every 10,000 people of the governorate: its events over the decade, or its associations in 2026. The count always comes first; the rate
    sizes, orders and colours nothing, for one event more or less moves it by up to .8. Raghadan has none: its events are its own, the people all Baha's */
 const per = (v, p, d) => (v * 1e4 / GOV[p].pop).toFixed(d), PEOPLE = p => `لكل 10 آلاف نسمة (السكان ${nf(GOV[p].pop)}، تعداد 2022)`;
-/* a tooltip, as hov() gives it, but not left hanging: the focus that a dialog gives back when the mouse has closed it shows none */
-const hint = (n, html) => { const show = hov(n, html); n.addEventListener('focus', () => { if (!n.matches(':focus-visible,:hover')) tip.style.display = 'none'; }); return show; };
 /* the group of an event in the dot chart, in this order: a place is named, then the centre is concerned, then who leads */
 const group = e => e.p ? 'p' : e.c ? 'c' : e.l === 'em' ? 'em' : e.l === 'br' || e.l === 'mi' ? 'br' : 'ot';
 let seen = new Set();

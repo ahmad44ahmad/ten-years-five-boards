@@ -23,6 +23,8 @@ export const hov = (n, html, on, off) => {
   n.addEventListener('click', ev => { if (by === 'touch' && !n.closest('.hit')) show(ev); });
   return mouse(show); // for a target that holds others with tooltips of their own (map.js)
 };
+/* a tooltip, as hov() gives it, but not left hanging: the focus that a dialog gives back when the mouse has closed it shows none */
+export const hint = (n, html) => { const show = hov(n, html); n.addEventListener('focus', () => { if (!n.matches(':focus-visible,:hover')) tip.style.display = 'none'; }); return show; };
 /* a word from the page itself over n, for two seconds and a half; #tip is a status, so it is also read aloud */
 let quiet = 0;
 export const say = (n, words) => { const b = n.getBoundingClientRect(); clearTimeout(quiet); tip.style.display = 'block'; tip.textContent = words; place(b.left + b.width / 2, b.top); quiet = setTimeout(() => { if (tip.textContent === words) tip.style.display = 'none'; }, 2500); };
