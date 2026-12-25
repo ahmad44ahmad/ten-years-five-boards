@@ -77,6 +77,8 @@ export const NONE = 'لا حدث باسمها';
 export const SCARP = 'جرف السراة';
 /* the caravan whose named stops the map joins when its topic is chosen. all = the stops it made: the register calls the last one named the eighth */
 export const CARAVAN = { name: 'قافلة نماء الباحة', topic: 'g', all: 8 };
+/* the five groups of the dot chart, in the order they are drawn (group(), map.js): no event is in two of them */
+export const GROUPS = [['p', 'ذُكر فيها اسم المكان'], ['em', 'بلا اسم مكان، تتصدرها الإمارة'], ['c', 'بلا اسم مكان، تخص مركز التأهيل'], ['br', 'بلا اسم مكان، يتصدرها الفرع أو الوزارة'], ['ot', 'بلا اسم مكان، تتصدرها جمعيات وجهات أخرى']];
 /* the three readings of the map, and the words beside it under each */
 export const READS = [['n', 'الأحداث المسمّاة'], ['pop', 'لكل 10 آلاف نسمة'], ['npo', 'الجمعيات الأهلية 2026']];
 export const UNCOUNTED = 'لا يُحسب';

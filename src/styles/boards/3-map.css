@@ -15,7 +15,13 @@ body[data-b="2"] #b2{display:grid;grid-template-columns:minmax(0,57fr) minmax(0,
 .pm .c.f{background:var(--navy);color:#FFF;font-weight:600;font-size:var(--s)}
 .pm .c.f.m{background:var(--or);color:var(--navy)}
 .wf{display:flex;flex-wrap:wrap;gap:3px;margin-block:.6rem .5rem}
-.wf i{width:.62rem;height:.62rem;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--b40)}
-.wf i.f{background:var(--navy);box-shadow:none}
+.wf i{width:.62rem;height:.62rem;border-radius:50%;background:var(--k);cursor:pointer}
+/* the five groups; orange stays the turning point's alone */
+[data-w=p]{--k:var(--navy)}[data-w=em]{--k:var(--teal)}[data-w=c]{--k:var(--t40)}[data-w=br]{--k:var(--b80)}[data-w=ot]{--k:var(--b40)}
+.wk{display:grid;grid-template-columns:auto auto;justify-content:space-between;gap:.1rem 1.2rem;margin-block-end:.45rem;font-size:var(--s)}
+.wk button{display:flex;align-items:center;gap:.45rem;width:100%;min-height:24px}
+.wk button:hover span{text-decoration:underline}
+.wk button:disabled{cursor:default;opacity:.6}.wk button:disabled:hover span{text-decoration:none}
+.wk i{flex:none;width:.7rem;height:.7rem;border-radius:50%;background:var(--k)}
 .pop{animation:pop .5s}
 @keyframes pop{from{opacity:0}}

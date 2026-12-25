@@ -95,6 +95,11 @@ await page.locator('#read button:nth-child(3)').focus(); await page.keyboard.pre
 check(spot.id === 'map' && spot.role === 'img' && /^\S.+، \d+ (جمعية|جمعيات) في نوفمبر 2026\. [\d.]+ لكل 10 آلاف نسمة/.test(spot.label || '') && await tipShown(), `board 3: a place's associations are a named picture, its tooltip shown on focus («${spot.label}»)`);
 await page.keyboard.press('Enter'); check(!(await page.evaluate(() => document.querySelector('#dlg').open)), 'board 3: Enter opens no events there');
 
+const group = () => page.evaluate(() => { const b = document.activeElement; return { name: b.closest('#wk') ? b.getAttribute('aria-label') : '', open: document.querySelector('#dlg').open }; });
+await press('#wk li:nth-child(2) button', 'Enter'); const its = await page.evaluate(() => document.querySelector('#dlg').open && document.querySelectorAll('#dl li').length); await page.keyboard.press('Escape'); const g = await group();
+check(its === 94 && !g.open && g.name === 'بلا اسم مكان، تتصدرها الإمارة، 94 حدثاً (39%)', `board 3: a group of the dot chart opens its ${its} events by Enter, and has the focus back («${g.name}»)`);
+await page.evaluate(() => { const s = document.querySelector('#topic'); s.value = 'g'; s.dispatchEvent(new Event('change')); }); check(!!(await group()).name, 'board 3: and keeps it when the selection changes');
+
 await ready(4);
 check(await tabTo('surv', 'img'), 'board 4: Tab reaches the survival curve');
 const pt = await focused();

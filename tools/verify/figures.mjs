@@ -128,6 +128,8 @@ export const PINNED = () => {
    governorates it holds (GOV); the caravan's named stops with their dates, joined by one leg fewer, only when its topic is chosen. read = its
    three readings: 'n' the events; 'pop' the same with the rate for 10,000 people between brackets, over the whole decade alone, and none for
    Raghadan; 'npo' the associations of 2026 with theirs, which know no selection. note = the words that must stand beside the map */
+const HUE = { p: '15,49,68', em: '38,151,152', c: '145,193,194', br: '63,83,97', ot: '159,170,178' }; // the groups' colours: navy, teal, light teal, two greys
+const GROUPED = [['p', e => e.p], ['em', e => !e.p && !e.c && e.l === 'em'], ['c', e => !e.p && e.c], ['br', e => !e.p && !e.c && ['br', 'mi'].includes(e.l)], ['ot', e => !e.p && !e.c && ['ot', 'ce'].includes(e.l)]];
 const STOP = { 679: 'md', 1095: 'aq', 1096: 'ql', 701: 'hj' };
 export function spots(D, copy, sel = {}, read = 'n') {
   const ev = shown(D, sel), at = p => ev.filter(e => e.p === p), name = p => copy.PL[p][0], npo = read === 'npo', stops = sel.t === 'g' && !npo ? ev.filter(e => STOP[e.i]) : [], whole = !Object.keys(sel).length;
@@ -138,6 +140,9 @@ export function spots(D, copy, sel = {}, read = 'n') {
     bands: npo ? {} : Object.fromEntries([...new Set(Object.values(GOV).map(g => g.band))].map(b => [b, n(ev.filter(e => e.p && GOV[e.p].band === b))])),
     stops: Object.fromEntries(stops.map(e => [name(STOP[e.i]), `${+e.iso.slice(8)}/${+e.iso.slice(5, 7)}`])), legs: Math.max(0, n(stops) - 1),
     named: [n(ev.filter(e => e.p)), n(ev)],
+    // the dot chart: the groups one after another, each in its colour; its key: a count, and its share of what is shown when that is ten events or more
+    dots: GROUPED.map(([w, f]) => [HUE[w], n(ev.filter(f))]).filter(g => g[1]),
+    who: Object.fromEntries(GROUPED.map(([w, f], i) => [copy.GROUPS[i][1], [HUE[w], n(ev.filter(f)), ...(n(ev) < 10 ? [] : [pct(n(ev.filter(f)), n(ev))])]])),
   };
 }
 /* runs inside the page: the words of the map that lie on one another, on a disc, under the key or out of the drawing */
@@ -184,7 +189,7 @@ export function expected(D, copy) {
       says: reading(D),
     },
     2: { kpi, ...paths(D, copy) },
-    3: { kpi, places: map(place, v => [...byYear(v), n(v)]), dots: [n(EV.filter(e => e.p)), n(EV)], ...spots(D, copy) },
+    3: { kpi, places: map(place, v => [...byYear(v), n(v)]), ...spots(D, copy) },
     4: {
       kpi: [n(TH), n(TH.filter(t => t.z >= 2025)), n(TH.filter(t => t.z < 2025))],
       lanes: Object.fromEntries(TH.map(t => [t.n, t.c])),
@@ -202,6 +207,7 @@ export const READ = () => {
   const num = s => /حدث واحد/.test(s) ? 1 : /حدثان|حدثين/.test(s) ? 2 : nums(s)[0] ?? 0;
   /* a grid whose rows are a label, eleven cells and perhaps a total */
   const rows = (q, len) => { const k = [...document.querySelector(q).children], o = {}; k.forEach((x, i) => { if (x.matches('button.lb')) o[txt(x)] = k.slice(i + 1, i + 1 + len).map(c => +txt(c) || 0); }); return o; };
+  const hue = x => getComputedStyle(x).backgroundColor.match(/\d+/g).join();
   const kpi = all('.kpi b').map(x => nums(txt(x))[0]);
   if (b === 1) return { kpi, heat: rows('#heat', 12), years: all('#heat .yb span').map(x => +txt(x)),
     months: Object.fromEntries(all('#clock [fill="transparent"]').map(x => x.getAttribute('aria-label')).map(s => [s.split(' ')[0], num(s)])),
@@ -209,7 +215,8 @@ export const READ = () => {
   if (b === 2) return { kpi, rates: Object.fromEntries(all('#rate button').map(x => [txt(x.querySelector('.n span')), [...nums(txt(x.querySelector('b'))), ...nums(txt(x.querySelector('.note')))]])),
     // the nodes by their colour: groups navy, topics teal; on a phone the name is on the node and its label together
     nodes: Object.fromEntries([['groups', '#0F3144'], ['topics', '#269798']].map(([k, c]) => [k, Object.fromEntries(all(`#flow rect[fill="${c}"]`).map(x => (x.closest('[aria-label][role=button]')).getAttribute('aria-label').match(/^(.+?) (\d+ [^ ،]+|حدث واحد|حدثان)(،.*)?$/)).map(a => [a[1], num(a[2])]))])) };
-  if (b === 3) return { kpi, places: rows('#pm', 12), named: txt(document.querySelector('#wh')).split(' من ').map(num), dots: [all('#wf i.f').length, all('#wf i').length], bands: Object.fromEntries(all('#map [data-of]').map(x => [x.dataset.of, num(txt(x))])),
+  if (b === 3) return { kpi, places: rows('#pm', 12), named: txt(document.querySelector('#wh')).split(' من ').map(num), 
+    dots: all('#wf i').map(hue).reduce((a, c) => { if (a.at(-1)?.[0] === c) a.at(-1)[1]++; else a.push([c, 1]); return a; }, []), who: Object.fromEntries(all('#wk button').map(x => [txt(x.querySelector('span')), [hue(x.querySelector('i')), ...nums(txt(x.querySelector('b')))]])), bands: Object.fromEntries(all('#map [data-of]').map(x => [x.dataset.of, num(txt(x))])),
     // a place on the map: its name, its count, and the dots in its disc, the orange ones apart; then the caravan's dates and legs
     map: Object.fromEntries(all('#map g[data-p]').map(g => { const t = [...g.querySelectorAll('text')].map(txt), of = c => g.querySelectorAll(`circle[fill="${c}"]`).length; return [t[0], { n: num(t[1]), dots: [of('#0F3144') + of('#F7941D'), of('#F7941D')], per: t.join(' ').match(/\(([\d.]+)\)|لا يُحسب/)?.reduce((a, b) => b || a) || '' }]; })), note: txt(document.querySelector('#mn')),
     stops: Object.fromEntries(all('#map .day').map(x => [txt(x.parentNode.querySelector('text')), txt(x)])), legs: all('#map .way').length };

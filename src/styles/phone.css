@@ -71,6 +71,9 @@
  .rd{position:static;width:auto;padding:0;background:none}
  .rd .seg{flex-direction:row}
  .rd .seg button{flex:auto;min-height:2.75rem;padding:.3rem .25rem;text-align:center;font-size:var(--s);line-height:1.3}
+ .wk{grid-template-columns:minmax(0,1fr)}
+ .wk button{min-height:2.5rem}
+ .wk b{margin-inline-start:auto}
  .pm{grid-template-columns:4.5rem repeat(11,minmax(0,1fr)) 1.3rem;grid-template-rows:auto;grid-auto-rows:2.1rem}
  .pm .yl{font-size:.75rem;letter-spacing:-.02em}
  .pm .lb{align-self:stretch;font-size:.9375rem}

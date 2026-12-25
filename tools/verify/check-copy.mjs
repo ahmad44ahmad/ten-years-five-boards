@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT } from '../build.mjs';
-import { B, CARAVAN, FT, LENS, MAPS, NONE, PL, READS, ROLE, SCARP, UNCOUNTED } from '../../src/data/copy.js';
+import { B, CARAVAN, FT, GROUPS, LENS, MAPS, NONE, PL, READS, ROLE, SCARP, UNCOUNTED } from '../../src/data/copy.js';
 import { CONTEXT, GOV, GOV_SOURCE, LINE } from '../../src/data/context.js';
 import { sum, pc, nf } from '../../src/scripts/core/format.js';
 import { drift, load } from './figures.mjs';
@@ -119,15 +119,17 @@ const lens = [
 ];
 
 /* board 3: what the map counts and computes while the page runs, held to figures typed by hand */
-const named = EV.filter(e => e.p), rates = (ps, of, d) => ps.split(' ').map(p => `${p} ${(Math.round(of(p) / GOV[p].pop * 1e4 * 10 ** d) / 10 ** d).toFixed(d)}`).join(', '), stops = named.filter(e => e.e.includes(CARAVAN.name)).sort((a, b) => a.iso < b.iso ? -1 : 1), band = b => named.filter(e => GOV[e.p].band === b).length;
+const named = EV.filter(e => e.p), bare = EV.filter(e => !e.p), rates = (ps, of, d) => ps.split(' ').map(p => `${p} ${(Math.round(of(p) / GOV[p].pop * 1e4 * 10 ** d) / 10 ** d).toFixed(d)}`).join(', '), stops = named.filter(e => e.e.includes(CARAVAN.name)).sort((a, b) => a.iso < b.iso ? -1 : 1), band = b => named.filter(e => GOV[e.p].band === b).length;
 const map = [
   ['the events of the three bands, and their sum', ['السراة', 'تهامة', 'شرق السراة'].map(band).join('+') + '=' + named.length, '26+24+6=56'],
+  ['the five groups of the dot chart, and their sum', (g => g.join('+') + '=' + g.reduce((a, b) => a + b))([named, bare.filter(e => !e.c && e.l === 'em'), bare.filter(e => e.c), bare.filter(e => !e.c && /^(br|mi)$/.test(e.l)), bare.filter(e => !e.c && /^(ot|ce)$/.test(e.l))].map(v => v.length)), '56+94+39+34+19=242'],
+  ['the last of them holds none that the centre leads', String(bare.filter(e => !e.c && e.l === 'ce').length), '0'],
   ['the events for 10,000 people in nine governorates', rates('hj qu ql md mk bh aq bj gz', p => named.filter(e => e.p === p).length, 1), 'hj 5.8, qu 3.1, ql 2.2, md 2.0, mk 1.9, bh 1.9, aq 1.6, bj 1.2, gz 0.8'],
   ['the associations for 10,000 people in ten', rates('ba bj mk aq ql md qu bh gz hj', p => GOV[p].n26, 2), 'ba 5.30, bj 3.67, mk 3.52, aq 5.85, ql 4.49, md 12.49, qu 8.68, bh 7.74, gz 7.20, hj 13.18'],
   ['the places those figures are of', Object.entries(GOV).map(([p, g]) => `${p} ${g.pop} ${g.n26}`).join(', '), 'ba 90515 48, bj 51787 19, mk 48333 17, aq 37608 22, ql 31197 14, md 20010 25, qu 19586 17, bh 15496 12, gz 12506 9, hj 12136 16'],
   ['Raghadan has no rate: its events name Raghadan, its people are all of Baha', named.filter(e => e.p === 'ba').map(e => /رغدان/.test(e.e)).join() + ' ' + UNCOUNTED, 'true,true,true,true,true,true,true لا يُحسب'],
   ['the sources beside the map are those of the figures', [GOV_SOURCE.npo, 'الهيئة العامة للإحصاء'].every(s => MAPS.npo.includes(s)) && GOV_SOURCE.pop === 'الهيئة العامة للإحصاء، تعداد 2022' && MAPS.rate.includes('تعداد 2022، الهيئة العامة للإحصاء') && MAPS.npo.includes('تعداد 2022'), true],
-  ['no fatha, no square and no middle dot in its words', [NONE, SCARP, UNCOUNTED, ...READS.map(r => r[1]), ...Object.values(MAPS).map(t => typeof t === 'function' ? t(4) : t), FT[2], B[2].p].filter(t => /[·²َ]/.test(t)).join(' | '), ''],
+  ['no fatha, no square and no middle dot in its words', [NONE, SCARP, UNCOUNTED, ...READS.map(r => r[1]), ...GROUPS.map(g => g[1]), ...Object.values(MAPS).map(t => typeof t === 'function' ? t(4) : t), FT[2], B[2].p].filter(t => /[·²َ]/.test(t)).join(' | '), ''],
   ['the caravan\'s named stops, by date', stops.map(e => `${e.p} ${e.iso}`).join(', '), 'md 2023-12-01, aq 2023-12-09, ql 2023-12-21, hj 2023-12-30'],
   ['the stops it made: the register calls the last one named the eighth, and numbers two of the others', stops.map(e => e.e.match(/محطتها (\S+)/)?.[1] || '-').join() + ':' + CARAVAN.all, '-,الرابعة,السادسة,الثامنة:8'],
   ['its stops are shown together or not at all: one year, month, lead, topic, and none a turning point', String(new Set(stops.map(e => [e.y, e.mo, e.l, e.t, e.m, e.x, e.c].join())).size), '1'],

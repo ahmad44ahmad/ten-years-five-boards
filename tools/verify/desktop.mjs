@@ -142,11 +142,21 @@ const ACTS = ({ browser, open, check, looks, reads, kpi, dlg, calm }) => [
     await p.locator('#map g[data-p="ba"]').click(); check(await dlg(p) === 0, 'which opens no events', await dlg(p)); await done('board 3, the readings by hand');
   },
   async () => {
+    // the dot chart: a press on a group's name, or on one of its dots, opens its events, under a filter those that are left; an empty group opens nothing
+    const { p, done } = await open(3, LAPTOP), D = load(), title = () => p.locator('#dt').textContent();
+    for (const [i, [w, name]] of copy.GROUPS.entries()) {
+      const v = WANT[3].who[name][1]; await p.locator('#wk button').nth(i).click(); check(await dlg(p) === v && (await title()).startsWith(name + ':'), `the group «${name}» opens its ${v} events`, `${await dlg(p)} ${await title()}`); await p.locator('#dx').click();
+      await p.locator(`#wf [data-w="${w}"]`).last().click(); check(await dlg(p) === v, `and so does a dot of «${name}»`, await dlg(p)); await p.locator('#dx').click();
+    }
+    await p.locator('.yrs button[data-v="2016"]').click(); const few = spots(D, copy, { y: [2016, 2016] }), empty = copy.GROUPS.findIndex(g => !few.who[g[1]][1]), full = copy.GROUPS.findIndex(g => few.who[g[1]][1]);
+    check(empty >= 0 && await p.locator('#wk button').nth(empty).isDisabled(), 'an empty group cannot be pressed'); await p.locator('#wk button').nth(full).click(); check(await dlg(p) === few.who[copy.GROUPS[full][1]][1], 'in 2016 a group opens the events of that year', await dlg(p)); await done('the dot chart');
+  },
+  async () => {
     // the years are years of events: play brings the key back to them. The caravan is joined in its own year, and not before
     const { p, done } = await open(3, LAPTOP, { fake: true }), on = () => p.evaluate(() => document.querySelector('#read [aria-pressed=true]').dataset.v), legs = () => p.locator('#map .way').count(), read = v => p.locator(`#read button[data-v="${v}"]`);
     await p.selectOption('#topic', 'g'); await read('npo').click(); await p.locator('#play').click(); check(await on() === 'n' && await legs() === 0, 'play goes back to the named events', await on());
     await p.clock.runFor(1100 * 6 + 50); const before = await legs(); await p.clock.runFor(1100); check(before === 0 && await legs() === 3, 'the caravan is joined when the years reach 2023', `${before}, then ${await legs()}`);
-    await p.clock.runFor(1100 * 5); const is = await p.evaluate(READ), off = differ({ ...is, kpi: 0, places: 0, dots: 0 }, spots(load(), copy, { t: 'g' })); check(!off.length, 'played to their end, the map is that of its topic', off.join(' | '));
+    await p.clock.runFor(1100 * 5); const is = await p.evaluate(READ), off = differ({ ...is, kpi: 0, places: 0 }, spots(load(), copy, { t: 'g' })); check(!off.length, 'played to their end, the map is that of its topic', off.join(' | '));
     await p.locator('#play').click(); await p.clock.runFor(1150); await read('pop').click(); const held = await kpi(p); await p.clock.runFor(1100 * 3); check(await on() === 'pop' && await kpi(p) === held, 'a reading chosen while they play holds them', await kpi(p)); await done('board 3, the readings and the years');
   },
   async () => {
@@ -303,6 +313,7 @@ const FAULTS = [
   ['an association too few', 3, h => once(h, 'n26:48', 'n26:47'), 'read by «الجمعيات الأهلية 2026»'],
   ['the words of the map grown into each other', 3, css('#map text{font-size:21px}'), 'words that meet'],
   ['a key that covers a place', 3, css('html.fit .rd{width:24rem}'), 'under the key'],
+  ['two groups of one colour', 3, css('[data-w=c]{--k:var(--teal)}'), 'who «بلا اسم مكان، تخص مركز التأهيل»'],
   ['a picture asked from outside', 4, h => h.replace('</body>', '<img alt="" src="https://example.invalid/x.png"></body>'), 'no console errors or outside requests'],
 ];
 

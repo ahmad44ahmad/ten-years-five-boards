@@ -1,13 +1,13 @@
 /* board 3, the governorates map */
 import { EV, YS } from '../core/data.js';
 import { st, F, allYears } from '../core/state.js';
-import { $, el, R, S, T, box, pt, narrow } from '../core/dom.js';
+import { $, $$, el, R, S, T, box, pt, narrow } from '../core/dom.js';
 import { C } from '../core/palette.js';
-import { sum, cnt, nf, npos } from '../core/format.js';
+import { sum, cnt, nf, npos, pc } from '../core/format.js';
 import { hov, act, keys, tipHtml } from '../tooltip.js';
 import { open } from '../evidence.js';
 import { chosen } from '../share.js';
-import { PL, NONE, SCARP, CARAVAN, MAPS, UNCOUNTED } from '../../data/copy.js';
+import { PL, NONE, SCARP, CARAVAN, GROUPS, MAPS, UNCOUNTED } from '../../data/copy.js';
 import { GOV } from '../../data/context.js';
 
 /* a place's offset from Baha city in km: [east, north] */
@@ -31,6 +31,8 @@ const BEND = [-.3, -.37, .38];
 /* for every 10,000 people of the governorate: its events over the decade, or its associations in 2026. The count always comes first; the rate
    sizes, orders and colours nothing, for one event more or less moves it by up to .8. Raghadan has none: its events are its own, the people all Baha's */
 const per = (v, p, d) => (v * 1e4 / GOV[p].pop).toFixed(d), PEOPLE = p => `لكل 10 آلاف نسمة (السكان ${nf(GOV[p].pop)}، تعداد 2022)`;
+/* the group of an event in the dot chart, in this order: a place is named, then the centre is concerned, then who leads */
+const group = e => e.p ? 'p' : e.c ? 'c' : e.l === 'em' ? 'em' : e.l === 'br' || e.l === 'mi' ? 'br' : 'ot';
 let seen = new Set();
 /* the play button starts the map from an empty set, so every dot pops in again */
 export const resetSeen = () => { seen = new Set(); };
@@ -87,5 +89,17 @@ export function map() {
   ks.forEach(p => { const v = es.filter(e => e.p === p), l = el('button', 'lb', p === 'ba' ? 'رغدان' : PL[p][0]); act(l, PL[p][0], () => v.length && open(PL[p][0], v)); o.push(l); YS.forEach(y => { const c = v.filter(e => e.y === y), b = el(c.length ? 'button' : 'div', 'c' + (c.length ? ' f' : '') + (sum(c, 'm') ? ' m' : ''), c.length || ''); if (c.length) { act(b, PL[p][0] + ' ' + y, () => open(PL[p][0] + ' ' + y, c)); hov(b, tipHtml(`${PL[p][0]}، ${y}`, cnt(c.length))); } o.push(b); }); o.push(el('div', '', String(v.length))); });
   $('#pm').replaceChildren(...o);
   const nm = es.filter(e => e.p).length; $('#wh').textContent = `${nm} من ${cnt(es.length).replace('لا أحداث', '0').replace('حدثان', 'حدثين')} ذُكر فيها المكان`;
-  $('#wf').replaceChildren(...[...es].sort((a, b) => !!b.p - !!a.p).map(e => el('i', e.p ? 'f' : '')));
+  dots(es);
+}
+/* the dot chart and its key. The key's buttons are made once, so that the one in focus keeps it while the years play; a press on a dot does what
+   its button does */
+function dots(es) {
+  const by = Object.fromEntries(GROUPS.map(([w]) => [w, es.filter(e => group(e) === w)])), key = $('#wk'), dot = w => { const i = el('i'); i.dataset.w = w; return i; };
+  $('#wf').replaceChildren(...GROUPS.flatMap(([w]) => by[w].map(() => dot(w))));
+  if (!key.childElementCount) {
+    key.append(...GROUPS.map(([w, name]) => { const li = el('li'), b = el('button', '', `<span>${name}</span><b></b>`); b.prepend(dot(w)); b.onclick = () => open(name, b._v); li.append(b); return li; }));
+    $('#wf').onclick = ev => { const w = ev.target.dataset.w; if (w) $$('#wk button')[GROUPS.findIndex(g => g[0] === w)].click(); };
+  }
+  // the share of what is shown: under ten events there is none
+  $$('#wk button').forEach((b, i) => { const [w, name] = GROUPS[i], v = b._v = by[w], part = es.length < 10 ? '' : ` (${pc(v.length, es.length)})`; b.disabled = !v.length; b.lastChild.innerHTML = v.length + part; b.setAttribute('aria-label', `${name}، ${cnt(v.length)}${part.replace(/<[^>]+>/g, '')}`); });
 }
