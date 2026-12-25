@@ -3,9 +3,10 @@
 // each other, no text under 12px, targets a finger can hit. Content: the figures of the approved list, computed in Node from
 // src/data/events.json (figures.mjs), and every sentence of src/data/copy.js and src/index.html in full. Behaviour, by touch: the
 // numbers filter, a month filters, the years slide, the events open as a sheet that Back closes and a search sifts, playback runs.
+// Window: a computer's narrow window has the same column, by the mouse and the keyboard, with its scrollbar and its height.
 // Framing: the chart that plays comes between the tabs and the dock before its years go on, and the first visit's opening waits
 // until the clock has been scrolled into view (src/scripts/core/frame.js).
-//   node tools/verify/phone.mjs [--new FILE|URL] [--engines chromium,webkit] [--shots DIR] [--only layout|keys|content|touch|framing [--size 390x664]]
+//   node tools/verify/phone.mjs [--new FILE|URL] [--engines chromium,webkit] [--shots DIR] [--only layout|window|content|touch|framing [--size 390x664]]
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -127,6 +128,20 @@ async function keys(browser, tag, size) {
   check(await p.evaluate(() => !document.querySelector('#dlg').open && document.activeElement.matches('#heat button.c')) && open === was && await left() === was, `${who(1)}: a dialog moves nothing, and its cell has the focus again`, `${was}, ${open}, ${await left()}`);
   if (own !== browser) check(await p.evaluate(() => innerWidth - document.documentElement.clientWidth) > 5, `${who(1)}: the page has a scrollbar`);
   check(!log.length, `${tag} ${size.join('x')} by the keyboard: no console errors`, log.join(' | ')); await ctx.close(); if (own !== browser) await own.close();
+}
+
+/* a low window of a computer: the chart that plays stands whole between the tabs and the dock, and one whose window is made lower or higher is drawn anew
+   for its size: scaled instead, its text would be smaller than its own font says */
+async function low(browser, tag) {
+  const { ctx, at, log } = await phone(browser, [1023, 700, 'mouse']);
+  for (const [n, q] of [[1, '#clock'], [3, '#map']]) {
+    const p = await at(n), see = () => p.evaluate(q => { const s = document.querySelector(q), r = s.getBoundingClientRect(), nav = document.querySelector('nav').getBoundingClientRect().bottom, dock = document.querySelector('.dock').getBoundingClientRect().top; return { wide: Math.round(r.width), drawn: Math.round(s.viewBox.baseVal.width), whole: r.top >= nav && r.bottom <= dock }; }, q), sizes = [];
+    for (const h of [500, 700, 440, 600]) { await p.setViewportSize({ width: 1023, height: h }); await p.waitForTimeout(150); const s = await see(); sizes.push(s.wide); check(Math.abs(s.wide - s.drawn) <= 1, `${tag} board ${n} in a window made ${h} px high: drawn for its size`, JSON.stringify(s)); }
+    check(sizes[2] < sizes[0] && sizes[0] < sizes[1], `${tag} board ${n}: a lower window has a smaller chart`, sizes.join());
+    for (const [w, h] of [[560, 500], [1023, 500], [800, 600]]) { await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(150); await p.evaluate(() => scrollTo(0, 0)); await p.locator('#play').click(); const s = await see(); check(s.whole, `${tag} board ${n} in a window of ${w}x${h}: played, the whole chart is between the tabs and the dock`, JSON.stringify(s)); await p.locator('#play').click(); }
+    await p.close();
+  }
+  check(!log.length, `${tag} a low window: no console errors`, log.join(' | ')); await ctx.close();
 }
 
 /* board 1's reading card under every topic, lead, year, month and kind, and a topic with each of the others; shared out among a few
@@ -423,7 +438,7 @@ for (const e of ENGINES) {
   const browser = await launch(e);
   const only = opt('only', ''), part = k => !only || only === k;
   const run = (f, ...s) => () => f(browser, e, ...s), two = SIZES.slice(1, 3);
-  await few(2, [...(part('layout') ? SIZES.map(s => run(layout, s)) : []), ...(part('content') ? [run(content), ...two.flatMap(s => [cards, flows, maps].map(f => run(f, s)))] : []), ...(part('keys') ? SIZES.filter(s => s[2]).map(s => run(keys, s)) : []), ...(part('touch') ? [run(touch), run(thumbs), ...two.map(s => run(sheet, s))] : [])]);
+  await few(2, [...(part('layout') ? SIZES.map(s => run(layout, s)) : []), ...(part('content') ? [run(content), ...two.flatMap(s => [cards, flows, maps].map(f => run(f, s)))] : []), ...(part('window') ? [...SIZES.filter(s => s[2]).map(s => run(keys, s)), run(low)] : []), ...(part('touch') ? [run(touch), run(thumbs), ...two.map(s => run(sheet, s))] : [])]);
   await few(6, !part('framing') ? [] : FRAMES.filter(s => [s.join('x'), ''].includes(opt('size', ''))).flatMap(s => framing(browser, e, s)));
   await browser.close();
 }

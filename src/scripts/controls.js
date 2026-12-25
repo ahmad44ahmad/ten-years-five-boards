@@ -186,8 +186,8 @@ export function initControls() {
   let was = [0]; addEventListener('beforeprint', () => { was = [scrollY, document.activeElement]; });
   matchMedia('print').addEventListener('change', ev => { if (narrow() === !!dock) return; render(); if (!ev.matches) { was[1]?.focus({ preventScroll: true }); scrollTo(0, was[0]); } });
   // the stage's size changes with the frame (and with portrait/landscape): redraw the board on screen once a frame
-  // on a phone only the width counts: the height is the drawing's own
-  let rs = 0, size = ''; const watch = new ResizeObserver(([{ contentRect: r }]) => { const now = narrow() ? 'w' + r.width : r.width + 'x' + r.height; if (now === size) return; size = now; cancelAnimationFrame(rs); rs = requestAnimationFrame(() => narrow() === !!dock ? DRAW[st.b]() : render()); });
+  // in the column only the width counts, for the height is the drawing's own; and the drawing's width, which a low window of a computer cuts down
+  let rs = 0, size = ''; const watch = new ResizeObserver(([{ contentRect: r }]) => { const now = narrow() ? 'w' + r.width + '/' + $(`#b${st.b} .draw`).getBoundingClientRect().width : r.width + 'x' + r.height; if (now === size) return; size = now; cancelAnimationFrame(rs); rs = requestAnimationFrame(() => narrow() === !!dock ? DRAW[st.b]() : render()); });
   // the stage is watched only from the first draw on: a draw inside the observer's own frame is an error in the console
   // the first draw waits for the fonts, so every measured label has its final width; #2 .. #5 opens that board, and a link
   // may bring a selection with it (share.js): the opening, which starts the years from 2016, would wipe it out

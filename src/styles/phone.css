@@ -73,6 +73,8 @@
 
  /* board 3: the map is 84 km by about 77 with its labels */
  #b2 .draw{flex:none;aspect-ratio:1/1;width:100%;max-width:34rem;margin-inline:auto}
+ /* a computer's window may be lower than a phone: the charts that play fit between the tabs and the dock (10.5rem with their gaps) */
+ @media (pointer:fine){#b0 .draw,#b2 .draw{max-width:min(34rem,max(20rem,100vh - 10.5rem))}}
  .rd{position:static;order:1;flex-direction:column;width:auto;padding:0;background:none}
  #b2 .side{order:2}
  .rd .seg{flex-direction:row}
