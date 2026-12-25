@@ -4,7 +4,7 @@ import { st, F } from '../core/state.js';
 import { $, el, R, S, T, box, narrow } from '../core/dom.js';
 import { C } from '../core/palette.js';
 import { sum, pc, cnt, pts, cntPts } from '../core/format.js';
-import { hov, act, keys, tipHtml } from '../tooltip.js';
+import { hov, act, keys, tip, tipHtml } from '../tooltip.js';
 import { open } from '../evidence.js';
 import { LENS } from '../../data/copy.js';
 
@@ -50,10 +50,20 @@ function flowPhone(s, w, h, L, es, ks, ts) {
   return A;
 }
 
+/* The laptop's pin: the first press on a node or a ribbon keeps its path lit, and the bar over the drawing offers its events; the same one
+   again opens them. pin is the pressed one's name, so that it is found again when a filter, a lens or the window's size draws the board
+   anew. let go: Escape or the bar's second button; hold is the drawing's own, made with it */
+let pin = '', hold = () => {};
+const bar = (is, back) => {
+  const n = $('#pin'), [see, off] = n.children; n.hidden = !is; if (!is) return;
+  see.textContent = 'اعرض الأحداث (' + is.v.length + ')'; see.setAttribute('aria-label', see.textContent + ': ' + is.title); see.onclick = () => open(is.title, is.v); off.onclick = back;
+};
+addEventListener('keydown', ev => { if (ev.key === 'Escape' && pin && st.b === 1 && !$('dialog[open]')) hold('', true); });
+
 /* ribbons run from the lens's groups (right) through the topics to the outcome (left); thickness = events */
 export function flow() {
   const s = $('#flow'), [w, h] = box(s), L = LENS[st.lens], es = F(), f = R(), ks = (L.ord || Object.keys(L.o)).filter(k => es.some(e => group(e) === k));
-  s.classList.remove('on');
+  s.classList.remove('on'); bar(); if (!es.length || narrow()) pin = '';
   const ts = TP.filter(t => es.some(e => e.t === t)).sort((a, b) => { const q = t => { const v = es.filter(e => e.t === t); return sum(v, 'm') / v.length; }; return q(b) - q(a) || es.filter(e => e.t === b).length - es.filter(e => e.t === a).length; });
   if (!es.length) { T(s, w / 2, h / 2, 'لا أحداث بهذا الاختيار', { s: 1.4 * f }); rates(L, [], {}, es); return; }
   if (narrow()) { rates(L, ks, flowPhone(s, w, h, L, es, ks, ts), es); return; }
@@ -61,20 +71,26 @@ export function flow() {
   const col = (keys, get) => { const g = keys.length > 1 ? (H - u * es.length) / (keys.length - 1) : 0, o = {}; let y = top; keys.forEach(k => { const v = es.filter(e => get(e) === k); o[k] = { y, v, in: y, o: y }; y += v.length * u + g; }); return o; };
   const A = col(ks, group), M = col(ts, e => e.t), O = col(['1', '0'].filter(k => es.some(e => String(e.m) === k)), e => String(e.m));
   const G = S(s, 'g', {}), paths = [], rib = (x0, y0, x1, y1, n, m, v, tags) => { const t = n * u, c = (x0 + x1) / 2, p = S(G, 'path', { d: `M${x0} ${y0}C${c} ${y0} ${c} ${y1} ${x1} ${y1}V${y1 + t}C${c} ${y1 + t} ${c} ${y0 + t} ${x0} ${y0 + t}Z`, fill: m ? C.or : C.b20, 'fill-opacity': m ? .88 : .62 }); p._v = v; p._t = tags; paths.push(p); return p; };
-  const focus = q => { s.classList.add('on'); paths.forEach(p => p.classList.toggle('hi', q(p))); }, blur = () => s.classList.remove('on');
+  const lit = q => { s.classList.toggle('on', !!q); if (q) paths.forEach(p => p.classList.toggle('hi', q(p))); }, focus = q => { if (!pin) lit(q); }, blur = () => { if (!pin) lit(); };
+  // everything that can be pinned, by name: its element, its events and their title, and the ribbons it lights
+  const all = new Map(), press = id => pin === id ? open(all.get(id).title, all.get(id).v) : hold(id), pinned = (id, n, title, v, q) => { all.set(id, { n, title, v, q }); n.setAttribute('aria-pressed', false); };
+  // key: let go by the keyboard. The focus goes back from the bar, which is about to leave, to what was pinned, and lights nothing there
+  hold = (id, key) => { const was = all.get(pin), is = all.get(id); if (key && $('#pin').contains(document.activeElement)) { was?.n.focus({ preventScroll: true }); tip.style.display = 'none'; } was?.n.setAttribute('aria-pressed', false); is?.n.setAttribute('aria-pressed', true); pin = is ? id : ''; lit(is?.q); bar(is, ev => hold('', !ev.detail)); };
   [1, 0].forEach(m => ks.forEach(k => ts.forEach(t => { const v = A[k].v.filter(e => e.t === t && e.m === m); if (v.length) (A[k].q ||= {})[m + t] = v; })));
   [1, 0].forEach(m => { ks.forEach(k => ts.forEach(t => { const v = A[k].q[m + t]; if (v) { v.y0 = A[k].o; A[k].o += v.length * u; } })); });
   [1, 0].forEach(m => ts.forEach(t => ks.forEach(k => { const v = A[k].q[m + t]; if (v) { v.y1 = M[t].in; M[t].in += v.length * u; } })));
-  [0, 1].forEach(m => ks.forEach(k => ts.forEach(t => { const v = A[k].q[m + t]; if (!v) return; const p = rib(xa, v.y0, xb + nw, v.y1, v.length, m, v, [k, t]); hov(p, tipHtml(`${L.o[k]} ← ${D.names[t]}`, m ? pts(v.length) : cnt(v.length) + ' بلا نقطة فارقة'), () => focus(q => q === p || (q._t[1] === t && q._t[0] === 'o' + m)), blur); p.classList.add('hit'); p.addEventListener('click', () => open(L.o[k] + '، ' + D.names[t], v)); keys(p, `${L.o[k]} ← ${D.names[t]}، ${m ? pts(v.length) : cnt(v.length) + ' بلا نقطة فارقة'}`, () => open(L.o[k] + '، ' + D.names[t], v)); })));
-  [1, 0].forEach(m => ts.forEach(t => { const v = M[t].v.filter(e => e.m === m); if (!v.length) return; const p = rib(xb, M[t].o, xc + nw, O[m].in, v.length, m, v, ['o' + m, t]); M[t].o += v.length * u; O[m].in += v.length * u; hov(p, tipHtml(D.names[t], m ? pts(v.length) : cnt(v.length) + ' بلا نقطة فارقة'), () => focus(q => q._t[1] === t), blur); p.classList.add('hit'); p.addEventListener('click', () => open(D.names[t], v)); keys(p, `${D.names[t]}، ${m ? pts(v.length) : cnt(v.length) + ' بلا نقطة فارقة'}`, () => open(D.names[t], v)); }));
-  const node = (x, n, c, label, q) => { const r = S(s, 'rect', { x, y: n.y, width: nw, height: Math.max(2, n.v.length * u), rx: 3, fill: c }); act(r, label + ' ' + cnt(n.v.length), () => open(label, n.v)); hov(r, tipHtml(label, `${cnt(n.v.length)}، منها ${pts(sum(n.v, 'm'))}`), () => focus(q), blur); };
+  const ribbon = (p, id, name, title, v, m, q) => { const says = m ? pts(v.length) : cnt(v.length) + ' بلا نقطة فارقة'; pinned(id, p, title, v, q); hov(p, tipHtml(name, says), () => focus(q), blur); p.classList.add('hit'); p.addEventListener('click', () => press(id)); keys(p, `${name}، ${says}`, () => press(id)); };
+  [0, 1].forEach(m => ks.forEach(k => ts.forEach(t => { const v = A[k].q[m + t]; if (!v) return; const p = rib(xa, v.y0, xb + nw, v.y1, v.length, m, v, [k, t]); ribbon(p, `a:${k}:${t}:${m}`, `${L.o[k]} ← ${D.names[t]}`, L.o[k] + '، ' + D.names[t], v, m, q => q === p || (q._t[1] === t && q._t[0] === 'o' + m)); })));
+  [1, 0].forEach(m => ts.forEach(t => { const v = M[t].v.filter(e => e.m === m); if (!v.length) return; const p = rib(xb, M[t].o, xc + nw, O[m].in, v.length, m, v, ['o' + m, t]); M[t].o += v.length * u; O[m].in += v.length * u; ribbon(p, `o:${t}:${m}`, D.names[t], D.names[t], v, m, q => q._t[1] === t); }));
+  const node = (id, x, n, c, label, q) => { const r = S(s, 'rect', { x, y: n.y, width: nw, height: Math.max(2, n.v.length * u), rx: 3, fill: c }); pinned(id, r, label, n.v, q); act(r, label + ' ' + cnt(n.v.length), () => press(id)); hov(r, tipHtml(label, `${cnt(n.v.length)}، منها ${pts(sum(n.v, 'm'))}`), () => focus(q), blur); };
   const two = (x, n, label, sub, at, halo) => { const y = n.y + n.v.length * u / 2; T(s, x, y - .62 * f, label, { s: f, w: 600, at, halo }); T(s, x, y + .62 * f, sub, { at, halo, c: 'var(--mut)' }); };
   const on = L.n; T(s, xa, .7 * f, on, { at: 'right', w: 600, c: 'var(--mut)' }); T(s, xb + nw, .7 * f, 'الموضوع', { at: 'left', w: 600, c: 'var(--mut)' }); T(s, xc + nw, .7 * f, 'النتيجة', { at: 'left', w: 600, c: 'var(--mut)' });
   const names = ks.map(k => { const lines = [...wrap(L.o[k], 17), cnt(A[k].v.length)]; return { lines, half: lines.length * .65 * f, y: A[k].y + A[k].v.length * u / 2 }; }), mids = spread(names, 1.4 * f, h);
-  ks.forEach((k, j) => { node(xa, A[k], C.navy, L.o[k], p => p._t[0] === k); names[j].lines.forEach((x, i, a) => T(s, xa + nw + .6 * f, mids[j] + (i - (a.length - 1) / 2) * 1.3 * f, x, { at: 'right', s: i === a.length - 1 ? 0 : f, w: i === a.length - 1 ? 400 : 600, c: i === a.length - 1 ? 'var(--mut)' : 'var(--ink)' })); });
-  ts.forEach(t => { node(xb, M[t], C.teal, D.names[t], p => p._t[1] === t); const n = M[t].v.length, k = sum(M[t].v, 'm'), y = M[t].y + n * u / 2; if (n * u + gap > 2.75 * f) two(xb - .6 * f, M[t], D.names[t], `${cnt(n)}، ${k ? 'منها ' + pts(k) : 'بلا نقطة فارقة'}`, 'left', C.white); else T(s, xb - .6 * f, y, `${D.names[t]}: ${cnt(n)}${k ? '، منها ' + k : ''}`, { s: f, w: 600, at: 'left', halo: C.white }); });
-  if (O[1]) { node(xc, O[1], C.or, 'نقاط فارقة', p => p._v.every(e => e.m)); two(xc - .6 * f, O[1], 'نقاط فارقة', cnt(O[1].v.length), 'left'); }
-  if (O[0]) { node(xc, O[0], C.b40, 'بقية الأحداث', p => p._v.every(e => !e.m)); two(xc - .6 * f, O[0], 'بقية الأحداث', cnt(O[0].v.length), 'left'); }
+  ks.forEach((k, j) => { node('a:' + k, xa, A[k], C.navy, L.o[k], p => p._t[0] === k); names[j].lines.forEach((x, i, a) => T(s, xa + nw + .6 * f, mids[j] + (i - (a.length - 1) / 2) * 1.3 * f, x, { at: 'right', s: i === a.length - 1 ? 0 : f, w: i === a.length - 1 ? 400 : 600, c: i === a.length - 1 ? 'var(--mut)' : 'var(--ink)' })); });
+  ts.forEach(t => { node('t:' + t, xb, M[t], C.teal, D.names[t], p => p._t[1] === t); const n = M[t].v.length, k = sum(M[t].v, 'm'), y = M[t].y + n * u / 2; if (n * u + gap > 2.75 * f) two(xb - .6 * f, M[t], D.names[t], `${cnt(n)}، ${k ? 'منها ' + pts(k) : 'بلا نقطة فارقة'}`, 'left', C.white); else T(s, xb - .6 * f, y, `${D.names[t]}: ${cnt(n)}${k ? '، منها ' + k : ''}`, { s: f, w: 600, at: 'left', halo: C.white }); });
+  if (O[1]) { node('o:1', xc, O[1], C.or, 'نقاط فارقة', p => p._v.every(e => e.m)); two(xc - .6 * f, O[1], 'نقاط فارقة', cnt(O[1].v.length), 'left'); }
+  if (O[0]) { node('o:0', xc, O[0], C.b40, 'بقية الأحداث', p => p._v.every(e => !e.m)); two(xc - .6 * f, O[0], 'بقية الأحداث', cnt(O[0].v.length), 'left'); }
+  if (pin) hold(pin);
   rates(L, ks, A, es);
 }
 

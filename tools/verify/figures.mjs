@@ -108,6 +108,15 @@ export const FLOWS = ([list, lens, names]) => {
 /* what is wrong with them, a line each */
 export const misflow = (D, copy, lens, list, got) => list.flatMap((s, i) => { const who = `«${lens}» ${JSON.stringify(s)}`, g = got[i]; return [...differ(g, paths(D, copy, lens, s)), g.hits.length && 'labels on labels: ' + g.hits.slice(0, 2).join(', '), g.out.length && 'out of the drawing: ' + g.out.slice(0, 2).join(', ')].filter(Boolean).map(w => `${who} ${w}`); });
 
+/* runs inside the page: board 2's pin as a reader sees it. What the bar offers; what is pressed, by name; the events of the lit ribbons that
+   leave the groups and of those that reach the outcome; and whatever of the drawing lies under the bar's buttons */
+export const PINNED = () => {
+  const bar = document.querySelector('#pin'), r = bar.getBoundingClientRect(), all = q => [...document.querySelectorAll('#flow ' + q)], label = n => n.getAttribute('aria-label'), K = window.__K || 1;
+  const lit = all('path').filter(p => +getComputedStyle(p).opacity === 1), sum = a => a.reduce((s, p) => s + p._v.length, 0), first = p => !/^o[01]$/.test(p._t[0]);
+  return { bar: r.width > 0 && getComputedStyle(bar).visibility !== 'hidden' ? [...bar.children].map(n => n.textContent.trim()).join(' | ') : '', name: r.width ? label(bar.children[0]) : '', on: all('[aria-pressed=true]').map(label).join(' | '), lit: lit.length === all('path').length ? 'all' : [sum(lit.filter(first)), sum(lit.filter(p => !first(p)))].join(),
+    under: r.width ? all('text,rect,path').filter(n => { const q = n.getBoundingClientRect(); return [...bar.children].map(b => b.getBoundingClientRect()).some(r => Math.min(r.right, q.right) - Math.max(r.left, q.left) > K && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > K); }).map(n => label(n) || n.textContent) : [], dlg: document.querySelector('#dlg').open ? document.querySelectorAll('#dl li').length : 0 };
+};
+
 /* names the page gives the groups; copy = src/data/copy.js, which is data, not drawing */
 export function expected(D, copy) {
   const EV = D.ev.filter(e => e.t), BY = new Map(D.ev.map(e => [e.i, e])), { LEAD, PL, MO } = copy;

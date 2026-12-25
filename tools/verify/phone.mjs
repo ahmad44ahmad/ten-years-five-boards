@@ -184,7 +184,7 @@ async function touch(browser, tag) {
       await p.close();
     })(),
     (async () => {
-      const p = await at(2); await p.locator('#flow g[role=button]', { hasText: 'مركز التأهيل' }).last().tap(); ok(await dlg(p) === 47, 'board 2: a topic\'s label opens its 47 events', await dlg(p));
+      const p = await at(2); await p.locator('#flow g[role=button]', { hasText: 'مركز التأهيل' }).last().tap(); ok(await dlg(p) === 47 && await p.locator('#pin').isHidden() && !await p.locator('#flow [aria-pressed]').count(), 'board 2: one tap on a topic\'s label opens its 47 events, and pins nothing', await dlg(p));
       await p.close(); const m = await at(3); await m.locator('#map g[role=button]', { hasText: 'المخواة' }).tap(); ok(await dlg(m) === 9, 'board 3: a place opens its 9 events', await dlg(m)); await m.close();
     })(),
     (async () => {

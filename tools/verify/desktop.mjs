@@ -14,7 +14,7 @@ import { chromium } from 'playwright';
 import { ROOT } from '../build.mjs';
 import * as copy from '../../src/data/copy.js';
 import { ARGS } from './compare.mjs';
-import { CARDS, CLIPBOARD, FAINT, FLOWS, MEAN, ORDER, PUBLISHED, READ, REF, SAID, WINDOW, differ, expected, headline, load, misflow, misread, misshown, selections, topicOrder } from './figures.mjs';
+import { CARDS, CLIPBOARD, FAINT, FLOWS, MEAN, ORDER, PINNED, PUBLISHED, READ, REF, SAID, WINDOW, differ, expected, headline, load, misflow, misread, misshown, selections, topicOrder } from './figures.mjs';
 
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : args[i + 1]; };
 const file = opt('new', join(ROOT, 'dist', 'index.html')), href = f => /^https?:/.test(f) ? f : pathToFileURL(resolve(f)).href;
@@ -114,6 +114,30 @@ const ACTS = ({ browser, open, check, looks, reads, kpi, dlg, calm }) => [
     const { p, done } = await open(2, [1560, 900]), list = selections(load()); await p.evaluate(`window.__read = ${READ}`); const wrong = misflow(load(), copy, v, list, await p.evaluate(FLOWS, [list, v, copy.LEAD]));
     check(list.length > 150 && !wrong.length, `board 2 by «${copy.LENS[v].n}» under ${list.length} selections: the figures of the data, no label on another or out of the drawing`, `${wrong.length}: ` + wrong.slice(0, 4).join(' | ')); await done(`board 2 by «${copy.LENS[v].n}» swept`);
   }),
+  async () => {
+    // the pin: the first press keeps a path lit and offers its events, the second opens them; it moves, follows the filters, and is let go
+    const { p, done } = await open(2, [1560, 900]), ev = load().ev.filter(e => e.t), n = f => ev.filter(f).length, at = name => p.locator(`#flow [aria-label^="${name}"]`).first(), see = () => p.waitForTimeout(260).then(() => p.evaluate(PINNED)), click = name => at(name).dispatchEvent('click');
+    const is = async (who, want) => { const s = await see(), got = Object.fromEntries(Object.keys(want).map(k => [k, s[k]])); check(JSON.stringify(got) === JSON.stringify(want) && !s.under.length, `the pin: ${who}`, `${JSON.stringify(got)}, not ${JSON.stringify(want)}; under the bar: ${s.under.slice(0, 3).join(', ')}`); };
+    const bar = v => `اعرض الأحداث (${v}) | إلغاء التثبيت`, free = { bar: '', on: '', lit: 'all', dlg: 0 }, em = n(e => e.l === 'em'), c = n(e => e.t === 'c'), T = 'مركز التأهيل الشامل 47', E = 'الإمارة 119';
+    await is('nothing is pinned at the opening', free);
+    await at(E).click(); await is('a click on a group keeps its ribbons lit, and opens nothing', { bar: bar(em), name: `اعرض الأحداث (${em}): الإمارة`, on: 'الإمارة 119 حدثاً', lit: em + ',0', dlg: 0 }); await looks(p, 'board 2 with a pin');
+    await at(T).hover(); check(await p.locator('#tip').isVisible(), 'the pin: another element still shows its tooltip'); await is('and does not change what is lit', { bar: bar(em), lit: em + ',0' });
+    await p.mouse.move(700, 880); await is('nor does leaving it', { bar: bar(em), lit: em + ',0' });
+    await at(E).click(); await is('a second click on the same one opens its events', { bar: bar(em), dlg: em });
+    await p.keyboard.press('Escape'); await is('Escape closes them, and the pin stays', { bar: bar(em), lit: em + ',0', dlg: 0 });
+    await p.locator('#pin .act').click(); await is('the bar opens the same events', { bar: bar(em), dlg: em }); await p.locator('#dx').click();
+    await at(T).click(); await is('a click on another takes the pin', { bar: bar(c), on: 'مركز التأهيل الشامل 47 حدثاً', lit: `${c},${c}`, dlg: 0 });
+    await p.keyboard.press('Escape'); await is('Escape lets it go', free);
+    const rib = 'مركز التأهيل الشامل ← مركز التأهيل الشامل، 6', k = n(e => e.t === 'c' && e.l === 'ce' && e.m), out = n(e => e.t === 'c' && e.m);
+    await click(rib); await is('a ribbon is lit as far as its outcome, and counts its own events', { bar: bar(k), lit: `${k},${out}` }); await click(rib); await is('and opens them', { dlg: k }); await p.locator('#dx').click();
+    await p.locator('#pin .clr').click(); await is('the bar lets it go', free);
+    await click(T); await p.locator('.yrs button[data-v="2026"]').click(); const y = n(e => e.t === 'c' && e.y === 2026); await is('a year is chosen: the pin stays, with that year\'s events', { bar: bar(y), lit: `${y},${y}` });
+    await p.locator('.lens button[data-v="r"]').click(); await is('and under another lens', { bar: bar(y), lit: `${y},${y}` }); await p.setViewportSize({ width: 1366, height: 768 }); await calm(p); await is('and when the window changes', { bar: bar(y), lit: `${y},${y}` });
+    await p.emulateMedia({ media: 'print' }); await is('in print the path stays lit and the bar is away', { bar: '', lit: `${y},${y}` }); await p.emulateMedia({ media: null });
+    await p.selectOption('#topic', 'n'); await is('its element is no longer drawn: it is let go', free);
+    await p.locator('#clear').click(); await click('أطلقته الإمارة 20'); await p.locator('.lens button[data-v="l"]').click(); await is('and so is a group of another lens', free);
+    await click(E); await p.setViewportSize({ width: 390, height: 844 }); await p.waitForSelector('.dock'); await calm(p); check(!(await see()).bar, 'the pin: the phone view has none'); await done('the pin');
+  },
   async () => {
     // an empty selection leaves no figure of the one before it
     const { p, done } = await open(2, LAPTOP), D = load(), [t, y] = Object.keys(D.names).flatMap(t => Object.keys(WANT[1].months).length ? Array.from({ length: 11 }, (_, i) => [t, 2016 + i]) : []).find(([t, y]) => !D.ev.some(e => e.t === t && e.y === y));

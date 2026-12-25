@@ -98,7 +98,7 @@ add('b1-dialog', {}, async (p, snap) => {
 });
 add('b1-cell-dialog', {}, async (p, snap) => { await p.locator('#clock > g:nth-of-type(12) > path').nth(8).click(); await snap('open'); await click(p, '#dx'); await snap('closed'); });
 add('b2-lens', { hash: '#2' }, async (p, snap) => { await click(p, '.lens button[data-v="x"]'); await snap('x'); await click(p, '.lens button[data-v="r"]'); await snap('r'); });
-add('b2-ribbon', { hash: '#2' }, async (p, snap) => { await p.locator('#flow > g > path').nth(4).hover({ force: true }); await snap('hover'); await p.locator('#flow > g > path').nth(4).click({ force: true }); await snap('dialog'); });
+add('b2-ribbon', { hash: '#2' }, async (p, snap) => { await p.locator('#flow > g > path').nth(4).hover({ force: true }); await snap('hover'); const rib = p.locator('#flow > g > path').nth(4); await rib.click({ force: true }); /* since version 3 the first click pins the ribbon and the second opens its events */ if (!await p.evaluate(() => document.querySelector('#dlg').open)) await rib.click({ force: true }); await snap('dialog'); });
 add('b3-play', { hash: '#3', clock: true }, async (p, snap) => { await click(p, '#play'); await p.clock.runFor(1100 * 3 + 50); await snap('2016-2019'); await p.clock.runFor(1100 * 8); await snap('ended'); });
 add('b4-age', { hash: '#4' }, async (p, snap) => { await click(p, '.age button[data-v="1"]'); await snap('by-age'); await click(p, '.age button[data-v="0"]'); await snap('by-year'); });
 add('b4-survival-tip', { hash: '#4' }, async (p, snap) => { await p.locator('#surv rect[fill="transparent"]').nth(5).hover(); await snap('hover'); });
@@ -124,8 +124,8 @@ const DOM = () => {
     if (n.nodeType !== 1 || n.tagName === 'SCRIPT') return null;
     // a board that is not on screen is not compared: v1 itself sometimes draws board 1 there before the first go()
     if (n.matches('section.board') && n.id !== 'b' + document.body.dataset.b) return { t: 'SECTION', a: { id: n.id }, c: [] };
-    // since version 3: "copy the link" and the window of official figures, each with the space before it, are new
-    if (n.id === 'copy' || n.id === 'ctx') return null;
+    // since version 3: "copy the link" and the window of official figures, each with the space before it, and board 2's pin are new
+    if (['copy', 'ctx', 'pin'].includes(n.id)) return null;
     const o = { t: n.tagName, a: {} }, cs = getComputedStyle(n);
     for (const at of n.attributes) if (!(n.id === 'play' && (at.name === 'data-on' || (at.name === 'style' && document.body.dataset.b === '0')))) o.a[at.name] = at.value;
     // the drawn colours, opacity and type of every element, exact: what pixels compared with a tolerance cannot prove
@@ -133,6 +133,7 @@ const DOM = () => {
     // since version 3: a pressed button of the filter bar has colours that can be read, and the headline numbers are buttons
     if (n.matches('.seg button[aria-pressed=true]') && !n.closest('.yrs.all')) o.s = 'pressed';
     if (n.parentElement?.matches('.kpi')) { o.t = 'DIV'; delete o.a['aria-pressed']; delete o.a['aria-atomic']; }
+    if (n.closest('#flow')) delete o.a['aria-pressed'];
     if (n.tagName === 'SELECT') o.v = n.value;
     if (n.tagName === 'DIALOG') o.open = n.open;
     o.c = [...n.childNodes].map(ser).filter(x => x !== null);
