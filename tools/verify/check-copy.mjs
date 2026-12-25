@@ -1,14 +1,16 @@
 // The numbers written in the boards' prose (src/data/copy.js, src/index.html) are typed by hand. This check
 // recomputes each one from src/data/events.json and fails when they part, or when a quoted phrase is no
-// longer in the copy (so a check cannot go stale silently). It never edits the copy.
+// longer in the copy (so a check cannot go stale silently). It never edits the copy. First of all the data themselves are
+// held to the totals typed by hand from the approved register (TALLY and XL in figures.mjs).
 //   node tools/verify/check-copy.mjs
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT } from '../build.mjs';
 import { B, FT, LENS } from '../../src/data/copy.js';
 import { sum, pc, nf } from '../../src/scripts/core/format.js';
+import { drift, load } from './figures.mjs';
 
-const D = JSON.parse(readFileSync(join(ROOT, 'src', 'data', 'events.json'), 'utf8'));
+const D = load(), slips = drift(D);
 const HTML = readFileSync(join(ROOT, 'src', 'index.html'), 'utf8');
 const ALL = D.ev, EV = ALL.filter(e => e.t), BY = new Map(ALL.map(e => [e.i, e]));
 const years = (a, b) => EV.filter(e => e.y >= a && e.y <= b).length / (b - a + 1);
@@ -44,12 +46,13 @@ const checks = [
   [FT[4], 'ومجموع جدوله 3,398', nf(span(0, 11, 'p')), '3,398'],
 ];
 
-let bad = 0;
+let bad = slips.length;
+console.log(slips.length ? 'FAIL  the data part from the approved register: ' + slips.join('; ') : 'ok    the data meet the totals of the approved register, group by group and year by year');
 for (const [copy, says, is, want] of checks) {
   const quoted = copy.includes(says), ok = quoted && is === want;
   if (!ok) bad++;
   console.log(`${ok ? 'ok  ' : 'FAIL'}  «${says.replace(/<[^>]+>/g, '')}»` + (ok ? '' : quoted ? `: the data gives ${is}, the copy says ${want}` : ': this phrase is no longer in the copy; update the check'));
 }
-console.log(`\n${bad ? 'FAIL' : 'PASS'}: ${checks.length - bad} of ${checks.length} quoted figures agree with the data.`);
+console.log(`\n${bad ? 'FAIL' : 'PASS'}: ${checks.length - (bad - slips.length)} of ${checks.length} quoted figures agree with the data.`);
 console.log('Not checkable from the data: the caravan\'s eighth stop (board 3 note), the cover\'s 3,428 posts and the plans on board 5.');
 process.exit(bad ? 1 : 0);

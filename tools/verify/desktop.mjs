@@ -1,0 +1,174 @@
+// The laptop stage (1560x900, scaled to the window) and print, judged by rules of their own and not by v1's picture.
+// At the opening, all five boards at three window sizes and in print: no console error, no outside request, nothing scrolls, no
+// chart label on another, no text under 12px on the stage, nothing cut off by its card or the stage, every pressed button
+// readable, and the figures of the approved list. Then what a reader does there: the events' dialog, the lenses, board 3's
+// years, the order by age, the arrows between boards, the tooltip, a window that grows out of the phone view.
+//   node tools/verify/desktop.mjs [--new FILE|URL] [--self-test] [--shots DIR]
+// --self-test plants one fault per rule in a copy of the built page; each must be caught by its own message.
+// A page that fails is saved as a picture in .verify/out/.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { chromium } from 'playwright';
+import { ROOT } from '../build.mjs';
+import * as copy from '../../src/data/copy.js';
+import { ARGS } from './compare.mjs';
+import { READ, REF, differ, expected, load } from './figures.mjs';
+
+const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : args[i + 1]; };
+const file = opt('new', join(ROOT, 'dist', 'index.html')), href = f => /^https?:/.test(f) ? f : pathToFileURL(resolve(f)).href;
+const OUT = join(ROOT, '.verify', 'out'), SHOTS = opt('shots', '');
+[OUT, SHOTS].filter(Boolean).forEach(d => mkdirSync(d, { recursive: true }));
+const WANT = expected(load(), copy);
+const VIEWS = [[1920, 1080], [1560, 900], [1366, 768], [1560, 900, 'print']];
+
+/* what the page looks like, measured in stage pixels: the scale __K is divided out */
+const LAYOUT = () => {
+  const K = window.__K || 1, seen = n => { const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(n).visibility !== 'hidden'; }, svg = n => n.namespaceURI.endsWith('svg');
+  const name = n => (n.getAttribute('aria-label') || n.textContent || n.className?.baseVal || n.className || n.tagName).trim().slice(0, 34), size = n => parseFloat(getComputedStyle(n).fontSize);
+  const all = [...document.body.querySelectorAll('*')].filter(n => !n.closest('.logo,dialog,script') && seen(n)), words = all.filter(n => [...n.childNodes].some(c => c.nodeType === 3 && c.data.trim()) && size(n));
+  const hits = []; for (const s of [...document.querySelectorAll('.board svg')].filter(seen)) { const g = [...s.querySelectorAll('text')].filter(seen).map(n => [name(n), n.getBoundingClientRect()]);
+    g.forEach(([a, r], i) => g.slice(i + 1).forEach(([b, q]) => { const x = Math.min(r.right, q.right) - Math.max(r.left, q.left), y = Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top); /* a line box is taller than its letters */ if (x > 2 * K && y > .34 * Math.min(r.height, q.height)) hits.push(`«${a}» on «${b}»`); })); }
+  // words whose box has been squeezed to nothing are the worst cut of all, and `seen` passes them by
+  const flat = [...document.body.querySelectorAll('.board *,.head *,.ctl *,.foot')].filter(n => !svg(n) && n.getClientRects().length && !seen(n) && getComputedStyle(n).visibility !== 'hidden' && [...n.childNodes].some(c => c.nodeType === 3 && c.data.trim()));
+  /* how far a word stands out of a box, in stage pixels */
+  const over = (n, box) => { const r = n.getBoundingClientRect(), q = box.getBoundingClientRect(); return Math.max(q.left - r.left, r.right - q.right, q.top - r.top, r.bottom - q.bottom) / K; }, cut = flat.map(n => `${name(n)} (no height left)`);
+  for (const n of words) {
+    const card = n.closest('.card') || n.closest('.stage') || document.body, out = Math.max(over(n, card), over(n, n.closest('.stage') || document.body));
+    if (out > 1) cut.push(`${name(n)} (${out.toFixed(1)}px out of ${card.id || card.className || 'the page'})`);
+    // or of its own box: a row squeezed by a card that grew beside it cuts its text from above
+    else if (!svg(n) && getComputedStyle(n).display !== 'inline' && (n.scrollWidth > n.clientWidth + 1 || n.scrollHeight > n.clientHeight + 1)) cut.push(`${name(n)} (${n.scrollWidth}x${n.scrollHeight} in ${n.clientWidth}x${n.clientHeight}px)`);
+  }
+  const d = document.documentElement, b = document.body;
+  return { fit: d.classList.contains('fit'), scroll: [d.scrollWidth - innerWidth, d.scrollHeight - innerHeight, b.scrollWidth - b.clientWidth, b.scrollHeight - b.clientHeight].map(v => Math.max(0, v)),
+    moves: all.filter(n => /auto|scroll/.test(getComputedStyle(n).overflow) && (n.scrollHeight > n.clientHeight + 1 || n.scrollWidth > n.clientWidth + 1)).map(name),
+    hits, small: words.filter(n => size(n) < 12).map(n => `${name(n)} ${size(n)}px`), cut };
+};
+
+/* one run over one built file: every failure is a line, and the caller decides what a failure means */
+async function suite(browser, url, { views = VIEWS, boards = [1, 2, 3, 4, 5], acts = true, shots = true } = {}) {
+  const bad = []; let good = 0;
+  const check = (ok, what, detail = '') => { if (ok) good++; else bad.push(what + (detail === '' ? '' : ': ' + detail)); return !!ok; };
+  const origin = /^https?:/.test(url) ? new URL(url).origin : 'file:';
+  const open = async (n, [w, h, media], { hash = '#' + n, motion = 'reduce', fake, before } = {}) => {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, reducedMotion: motion, locale: 'ar-SA', timezoneId: 'Asia/Riyadh' }), log = []; ctx.setDefaultTimeout(15000);
+    await ctx.route('**/*', r => { const u = r.request().url(); if (/^(file|data):/.test(u) || u.startsWith(origin)) return r.continue(); log.push('outside request ' + u); return r.abort(); });
+    const p = await ctx.newPage(); p.on('pageerror', e => log.push(e.message)); p.on('console', m => m.type() === 'error' && log.push(m.text()));
+    if (before) await p.addInitScript(before);
+    if (fake) await p.clock.install({ time: new Date('2026-12-01T09:00:00+03:00') });
+    if (media) await p.emulateMedia({ media });
+    await p.goto(url + hash); await p.waitForFunction(() => document.querySelector('.kpi')?.childElementCount > 0);
+    if (fake) await p.clock.pauseAt(new Date('2026-12-01T09:10:00+03:00')); else await calm(p);
+    return { p, log, done: async who => { check(!log.length, `${who}: no console errors or outside requests`, log.join(' | ')); await ctx.close(); } };
+  };
+  const calm = p => p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r)))));
+  const looks = async (p, who) => {
+    const l = await p.evaluate(LAYOUT), was = bad.length;
+    check(l.fit, `${who}: the stage is on, not the phone view`);
+    check(!l.scroll.some(v => v > 0) && !l.moves.length, `${who}: nothing scrolls`, `${l.scroll.join(', ')}px over ${l.moves.join(' | ')}`);
+    check(!l.hits.length, `${who}: no chart label sits on another`, l.hits.slice(0, 4).join(' | '));
+    check(!l.small.length, `${who}: no text under 12px on the stage`, l.small.slice(0, 4).join(' | '));
+    check(!l.cut.length, `${who}: nothing is cut off by its card`, l.cut.slice(0, 4).join(' | '));
+    return bad.length === was;
+  };
+  const kpi = p => p.locator('.kpi b').allTextContents().then(a => a.join()), dlg = p => p.evaluate(() => document.querySelector('#dlg').open ? document.querySelectorAll('#dl li').length : 0);
+  const reads = async (p, n, who, want = WANT[n]) => { const d = differ(await p.evaluate(READ), want); return check(!d.length, `${who}: the figures of the approved list`, d.join(' | ')); };
+
+  const jobs = views.flatMap(v => boards.map(n => async () => {
+    const who = `board ${n} at ${v[0]}x${v[1]}${v[2] ? ' in print' : ''}`, { p, log, done } = await open(n, v), was = bad.length;
+    check(await kpi(p) === REF[n], `${who}: the headline numbers read ${REF[n]}`, await kpi(p));
+    await reads(p, n, who); await looks(p, who);
+    const shot = () => p.screenshot({ path: join(shots && bad.length > was || log.length ? OUT : SHOTS, `desktop-${n}@${v.join('x')}.png`) });
+    if (shots && (bad.length > was || log.length || SHOTS)) await shot();
+    await done(who);
+  }));
+  if (acts) jobs.push(...ACTS({ open, check, looks, reads, kpi, dlg, calm }));
+  // a few pages at a time: all at once would starve a small machine
+  await Promise.all(Array.from({ length: 6 }, async () => { while (jobs.length) await jobs.shift()(); }));
+  return { bad, good };
+}
+
+/* what a reader does on the laptop stage; compare.mjs watched these against v1 before it left npm test */
+const LAPTOP = [1366, 768];
+const ACTS = ({ open, check, looks, reads, kpi, dlg, calm }) => [
+  async () => {
+    const { p, done } = await open(1, LAPTOP), list = () => p.locator('#list').click();
+    await list(); check(await dlg(p) === 242, 'the dialog opens with the 242 events', await dlg(p));
+    await p.locator('#dx').click(); check(await dlg(p) === 0, 'its button closes it');
+    await list(); await p.keyboard.press('ArrowLeft'); check(/#1$/.test(p.url()), 'the arrows do not change the board behind it', p.url());
+    await p.keyboard.press('Escape'); check(await dlg(p) === 0, 'Escape closes it');
+    await list(); await p.mouse.click(1340, 400); check(await dlg(p) === 0, 'and so does a click beside it'); await done('the dialog');
+  },
+  async () => {
+    const { p, done } = await open(2, LAPTOP);
+    for (const v of ['x', 'r']) { await p.locator(`.lens button[data-v="${v}"]`).click(); await reads(p, 2, `board 2 by «${copy.LENS[v].n}»`, { rates: WANT.lens[v] }); check((await p.locator('h1').innerHTML()) === copy.LENS[v].h, `board 2 by «${copy.LENS[v].n}»: its own headline`); await looks(p, `board 2 by «${copy.LENS[v].n}»`); }
+    await done('the lenses');
+  },
+  async () => {
+    const { p, done } = await open(3, LAPTOP, { fake: true }); await p.locator('#play').click(); check((await kpi(p)).startsWith('8,'), 'board 3 plays from 2016', await kpi(p));
+    await p.clock.runFor(1100 * 3 + 50); check((await kpi(p)).startsWith('55,'), 'board 3: a year with every step', await kpi(p));
+    await p.clock.runFor(1100 * 9); await reads(p, 3, 'board 3 played to its end'); check(await p.locator('#play').textContent() === 'تشغيل السنوات', 'board 3: the button is itself again'); await done('board 3 played');
+  },
+  async () => {
+    const { p, done } = await open(4, LAPTOP), start = () => p.locator('#ln .hd .tk span').first().textContent(), left = () => p.evaluate(() => [...document.querySelectorAll('#ln .tk')].slice(1).map(k => Math.round(k.getBoundingClientRect().right - k.querySelector('b').getBoundingClientRect().right)));
+    await p.locator('.age button[data-v="1"]').click(); check(await start() === 'البداية' && new Set(await left()).size === 1, 'board 4 by age: every programme starts on one line', [...new Set(await left())].join());
+    await reads(p, 4, 'board 4 by age'); await looks(p, 'board 4 by age');
+    await p.locator('.age button[data-v="0"]').click(); check(await start() === '2016' && new Set(await left()).size > 5, 'board 4 by year: each from its own'); await done('board 4');
+  },
+  async () => {
+    const { p, done } = await open(1, LAPTOP), at = () => p.evaluate(() => location.hash + document.body.dataset.b);
+    await p.keyboard.press('ArrowRight'); check(await at() === '#10', 'the right arrow stays on the first board', await at());
+    for (const w of ['#21', '#32', '#43', '#54', '#54']) { await p.keyboard.press('ArrowLeft'); check(await at() === w, 'the left arrow goes on, as far as the last board', `${await at()}, not ${w}`); }
+    await p.keyboard.press('ArrowRight'); check(await at() === '#43', 'and the right arrow comes back', await at()); await done('the arrows');
+  },
+  async () => {
+    const { p, done } = await open(1, [1920, 1080]), cell = p.locator('#heat button.c').nth(70); await cell.hover();
+    const t = await p.evaluate(() => { const r = document.querySelector('#tip').getBoundingClientRect(); return { on: r.width > 0, in: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, x: r.left + r.width / 2, top: r.top, foot: r.bottom, says: document.querySelector('#tip').textContent }; }), c = await cell.boundingBox(), mid = [c.x + c.width / 2, c.y + c.height / 2];
+    check(t.on && t.in && Math.abs(t.x - mid[0]) < 40 && Math.min(Math.abs(t.foot - mid[1]), Math.abs(t.top - mid[1])) < 30 && /20\d\d/.test(t.says), 'the tooltip stands beside the pointer, inside the window', JSON.stringify(t)); await done('the tooltip');
+  },
+  async () => {
+    // a window that grows out of the phone view: the dock's controls go back to their bar, in their order
+    const { p, done } = await open(1, LAPTOP), order = () => p.evaluate(() => [...document.querySelector('.ctl').children].map(n => n.id || n.className.split(' ')[1]).join()), was = await order();
+    await p.setViewportSize({ width: 390, height: 844 }); await p.waitForSelector('.dock'); await p.selectOption('#topic', 'n'); await p.setViewportSize({ width: 1366, height: 768 }); await p.waitForSelector('.dock', { state: 'detached' }); await calm(p);
+    check(await order() === was, 'out of the phone view, the bar has its controls in their order', await order()); await looks(p, 'board 1 out of the phone view');
+    await p.locator('#clear').click(); await reads(p, 1, 'board 1 out of the phone view'); await done('the window that grows');
+  },
+  ...[1, 2, 3].map(n => async () => {
+    // with a selection the bar holds more; nothing below it may be pushed out
+    const { p, done } = await open(n, [1560, 900]); await p.selectOption('#topic', 'n'); await p.locator('.yrs button[data-v="2021"]').click(); await p.locator('.yrs button[data-v="2026"]').click(); await calm(p);
+    const ev = load().ev.filter(e => e.t === 'n' && e.y >= 2021), want = [ev.length, ...['m', 'x', 'c'].map(k => ev.filter(e => e[k]).length)].join();
+    check(await kpi(p) === want, `board ${n} with a topic and a period: its numbers`, `${await kpi(p)}, not ${want}`); await looks(p, `board ${n} with a topic and a period`); await done(`board ${n} with a selection`);
+  }),
+];
+
+/* one fault per rule, planted in the built page: [name, board, what is planted, the message that must name it] */
+const css = s => h => h.replace('</body>', () => `<style>${s}</style></body>`), once = (h, a, b) => { if (!h.includes(a)) throw new Error('self-test: nothing to change at ' + a); return h.replace(a, () => b); };
+const FAULTS = [
+  ['a turning point lost from the data', 1, h => once(h, '"m":1', '"m":0'), 'the figures of the approved list'],
+  ['the small text made smaller', 3, css('html.fit{--s:11px}'), 'no text under 12px on the stage'],
+  ['a card that grows and squeezes its neighbour', 1, css('#ins li{padding-block:2.6rem}'), 'nothing is cut off by its card'],
+  ['chart labels grown into each other', 5, css('#lens text{font-size:72px}'), 'no chart label sits on another'],
+  ['a stage wider than itself', 2, css('html.fit .foot{width:1700px}'), 'nothing scrolls'],
+  ['a picture asked from outside', 4, h => h.replace('</body>', '<img alt="" src="https://example.invalid/x.png"></body>'), 'no console errors or outside requests'],
+];
+
+const browser = await chromium.launch({ channel: process.env.PW_CHANNEL || 'chromium', args: ARGS });
+let failed = false;
+if (args.includes('--self-test')) {
+  const src = readFileSync(file, 'utf8'), one = { views: [[1560, 900]], acts: false, shots: false };
+  const clean = await suite(browser, href(file), one); failed = clean.bad.length > 0;
+  console.log(`${failed ? 'FAIL' : 'ok  '}  the page as built passes${failed ? ': ' + clean.bad.join(' | ') : ''}`);
+  await Promise.all(FAULTS.map(async ([name, board, plant, says], i) => {
+    const f = join(ROOT, '.verify', `fault-${i + 1}.html`); writeFileSync(f, plant(src));
+    const { bad } = await suite(browser, href(f), { ...one, boards: [board] }), hit = bad.find(b => b.includes(says)); if (!hit) failed = true;
+    console.log(`${hit ? 'ok  ' : 'FAIL'}  ${name}: ${hit ? 'caught by «' + hit.slice(0, 150) + '»' : `not caught by «${says}»; it said ${bad.join(' | ') || 'nothing'}`}`);
+  }));
+  console.log(`\n${failed ? 'FAIL' : 'PASS'}: ${FAULTS.length} planted faults.`);
+} else {
+  if (!/^https?:/.test(file) && !existsSync(file)) { console.error(`no ${file}: run npm run build first`); process.exit(2); }
+  const { bad, good } = await suite(browser, href(file)); failed = bad.length > 0;
+  bad.forEach(b => console.log('FAIL  ' + b));
+  console.log(`\n${failed ? 'FAIL' : 'PASS'}: the laptop stage and print, ${good} checks passed, ${bad.length} failed.`);
+}
+await browser.close();
+process.exit(failed ? 1 : 0);

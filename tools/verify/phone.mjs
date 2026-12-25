@@ -1,16 +1,19 @@
-// The phone view (scrolling column, see src/styles/phone.css), which v1 cannot be compared with picture for picture.
+// The phone view (scrolling column, see src/styles/phone.css), judged by rules of its own.
 // Layout: nothing wider than the screen, nothing scrolls sideways, the five tabs in view, no two chart labels on top of
-// each other, no text under 12px, targets a finger can hit. Content: the same figures as v1. Behaviour, by touch: the
+// each other, no text under 12px, targets a finger can hit. Content: the figures of the approved list, computed in Node from
+// src/data/events.json (figures.mjs), and every sentence of src/data/copy.js and src/index.html in full. Behaviour, by touch: the
 // numbers filter, a month filters, the years slide, the events open as a sheet that Back closes, playback runs.
 // Framing: the chart that plays comes between the tabs and the dock before its years go on, and the first visit's opening waits
 // until the clock has been scrolled into view (src/scripts/core/frame.js).
-//   node tools/verify/phone.mjs [--new FILE|URL] [--engines chromium,webkit] [--shots DIR] [--only framing [--size 390x664]]
-import { mkdirSync } from 'node:fs';
+//   node tools/verify/phone.mjs [--new FILE|URL] [--engines chromium,webkit] [--shots DIR] [--only layout|content|touch|framing [--size 390x664]]
+import { mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import * as pw from 'playwright';
 import { ROOT } from '../build.mjs';
-import { ARGS, baseline } from './compare.mjs';
+import * as copy from '../../src/data/copy.js';
+import { ARGS } from './compare.mjs';
+import { READ, differ, expected, load } from './figures.mjs';
 
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : args[i + 1]; };
 const file = opt('new', join(ROOT, 'dist', 'index.html')), URL_ = /^https?:/.test(file) ? file : pathToFileURL(resolve(file)).href;
@@ -32,10 +35,19 @@ const phone = async (browser, [w, h], motion = 'reduce') => {
 };
 const calm = p => p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r)))));
 
-/* every figure and sentence a board shows, by the element that holds it: read the same way from v1 and from the build */
-const FIGURES = () => {
+/* the sentences a board shows, by the element that holds them */
+const WORDS = () => {
   const t = q => [...document.querySelectorAll(`#b${document.body.dataset.b} ${q}`)].map(n => n.textContent.trim()).filter(Boolean), top = q => [...document.querySelectorAll(q)].map(n => n.textContent.trim());
-  return { h1: top('h1'), lead: top('.head p'), foot: top('.foot'), kpi: top('.kpi b'), kpiNames: top('.kpi span'), h2: t('h2'), notes: t('p.note'), cells: t('.hm .c'), totals: t('.hm .tt'), years: t('.hm .yb'), lead2: t('#dleg li'), says: t('#ins li'), rate: t('#rate button'), places: t('.pm .c.f'), names: t('.pm .lb'), dots: [t('#wf i').length], programmes: t('.ln .nm'), lanes: t('.ln .tk b'), matrix: t('#co>div:not(.note)'), year: t('#yc dd'), plans: t('#st li,#st .us b') };
+  return { h1: top('h1'), lead: top('.head p'), foot: top('.foot'), kpiNames: top('.kpi span'), h2: t('h2'), notes: t('p.note'), plans: t('#st li,#st .us>div') };
+};
+/* and what they must be, from the copy itself: this proves that the phone leaves nothing out, not that a sentence is true */
+const plain = s => s.replace(/<[^>]+>/g, '').trim(), HTML = readFileSync(join(ROOT, 'src', 'index.html'), 'utf8');
+const words = n => {
+  const { B, FT, KPI, LENS, PLANS } = copy, part = HTML.match(new RegExp(`<section class="board" id="b${n - 1}">([\\s\\S]*?)</section>`))[1], own = re => [...part.matchAll(re)].map(m => plain(m[1])).filter(Boolean), five = n === 5, xl = load().xl.find(r => r.y === 2024);
+  return { h1: [plain(n === 2 ? LENS.l.h : B[n - 1].h)], lead: [plain(B[n - 1].p)], foot: [plain(FT[n - 1])], kpiNames: (n === 4 ? KPI.cohorts : five ? KPI.emirate : KPI.events).map(k => k[0]),
+    h2: [...own(/<h2[^>]*>([\s\S]*?)<\/h2>/g), ...(n === 2 ? [LENS.l.r] : []), ...(five ? [...PLANS.units, ...PLANS.figures].map(p => p[0]) : [])],
+    notes: [...own(/<p class="note">([\s\S]*?)<\/p>/g), ...(five ? [...PLANS.units, ...PLANS.figures].map(p => p[1]).concat('أبرز التصنيفات: ' + plain(xl.k)) : [])],
+    plans: five ? [...PLANS.units.flatMap(p => p[2].map(([k, l]) => `${k} ${l}`)), ...PLANS.figures.flatMap(p => p[2].map(([k, l]) => k + l))] : [] };
 };
 const LAYOUT = () => {
   const W = document.documentElement.clientWidth, seen = n => { const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(n).visibility !== 'hidden'; }, name = n => (n.getAttribute('aria-label') || n.textContent || n.className?.baseVal || n.className).trim().slice(0, 30);
@@ -74,11 +86,11 @@ async function layout(browser, tag, size) {
 }
 
 async function content(browser, tag) {
-  const { ctx, at } = await phone(browser, [390, 664]), v1 = pathToFileURL(baseline()).href;
+  const { ctx, at } = await phone(browser, [390, 664]), want = expected(load(), copy);
   await Promise.all([1, 2, 3, 4, 5].map(async n => {
-    const [a, b] = await Promise.all([at(n, v1), at(n)]), [x, y] = [await a.evaluate(FIGURES), await b.evaluate(FIGURES)];
-    if (n === 4) x.matrix = x.matrix.filter(t => t !== 'البداية');
-    for (const k in x) check(JSON.stringify(x[k]) === JSON.stringify(y[k]), `${tag} board ${n}: «${k}» reads as in v1`, `${JSON.stringify(x[k]).slice(0, 160)} vs ${JSON.stringify(y[k]).slice(0, 160)}`);
+    const p = await at(n), off = differ(await p.evaluate(READ), want[n]), is = await p.evaluate(WORDS), must = words(n);
+    check(!off.length, `${tag} board ${n}: the figures of the approved list`, off.join(' | '));
+    for (const k in must) { const lost = must[k].filter(s => !is[k].includes(s)); check(!lost.length, `${tag} board ${n}: «${k}» in full, as the copy has it`, lost.map(s => s.slice(0, 90)).join(' | ')); }
   }));
   await ctx.close();
 }
@@ -263,9 +275,10 @@ function framing(browser, tag, size) {
 
 for (const e of ENGINES) {
   const browser = await pw[e].launch(e === 'chromium' ? { channel: process.env.PW_CHANNEL || 'chromium', args: ARGS } : {});
-  if (opt('only', '') !== 'framing') await Promise.all([...SIZES.map(s => layout(browser, e, s)), content(browser, e), touch(browser, e)]);
+  const only = opt('only', ''), part = k => !only || only === k;
+  await Promise.all([...(part('layout') ? SIZES.map(s => layout(browser, e, s)) : []), part('content') && content(browser, e), part('touch') && touch(browser, e)]);
   // six windows at a time: with more, Safari's engine stops drawing in some of them
-  const left = FRAMES.filter(s => [s.join('x'), ''].includes(opt('size', ''))).flatMap(s => framing(browser, e, s)); await Promise.all(Array.from({ length: 6 }, async () => { while (left.length) await left.shift()(); }));
+  const left = !part('framing') ? [] : FRAMES.filter(s => [s.join('x'), ''].includes(opt('size', ''))).flatMap(s => framing(browser, e, s)); await Promise.all(Array.from({ length: 6 }, async () => { while (left.length) await left.shift()(); }));
   await browser.close();
 }
 console.log(`\n${bad ? 'FAIL' : 'PASS'}: the phone view in ${ENGINES.join(' and ')}, ${good} checks passed, ${bad} failed.`);

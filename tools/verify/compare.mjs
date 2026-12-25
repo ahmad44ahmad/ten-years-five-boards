@@ -13,6 +13,7 @@ import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
 import { PNG } from 'pngjs';
 import { ROOT } from '../build.mjs';
+import { drift, load } from './figures.mjs';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : args[i + 1]; };
@@ -37,16 +38,9 @@ export const ARGS = ['--disable-gpu', '--disable-partial-raster', '--disable-ski
    so everything else is still compared exactly, and a build without them fails. Each must find its place exactly once.
    2026-12-22: the approved list of the sector's events replaces the first one (242 events for 206; the rule of choice was
    reviewed, 19 left and 55 came in). The events are too many to write out here, so they come from src/data; what is
-   written out, by hand, is TALLY, which they must meet, so that a slip in the data still shows. The sentences the new
+   written out, by hand, is TALLY (figures.mjs), which they must meet, so that a slip in the data still shows. The sentences the new
    list made untrue follow, each beside its new wording. December 2026 now holds an event, so v1 no longer draws it as
    lying after the register's last day. */
-const TALLY = {
-  y: { 2016: 8, 2017: 11, 2018: 12, 2019: 24, 2020: 25, 2021: 16, 2022: 26, 2023: 27, 2024: 26, 2025: 33, 2026: 34 },
-  t: { n: 51, c: 47, d: 28, g: 26, b: 24, o: 19, e: 16, s: 16, f: 15 },
-  l: { em: 119, br: 49, ot: 38, ce: 25, mi: 11 },
-  p: { mk: 9, hj: 7, ba: 7, ql: 7, bj: 6, qu: 6, aq: 6, md: 4, bh: 3, gz: 1, '': 186 },
-  m: { 1: 54, 0: 188 }, x: { 1: 64, 0: 178 }, c: { 1: 47, 0: 195 },
-};
 const PROSE = [
   ['ظهرت 6 منها مجدداً', 'ظهرت 5 منها مجدداً'],
   // v1 typed these two board 4 KPIs by hand; the build computes them
@@ -69,11 +63,8 @@ const PROSE = [
 ];
 function corrected(html) {
   const once = (s, a, b) => { if (s.split(a).length !== 2) throw new Error(`v1 correction: «${a.slice(0, 60)}» found ${s.split(a).length - 1} times`); return s.replace(a, () => b); };
-  const [, open, json] = html.match(/(<script id="data"[^>]*>)([\s\S]*?)<\/script>/), D = JSON.parse(json), N = JSON.parse(readFileSync(join(ROOT, 'src', 'data', 'events.json'), 'utf8'));
-  for (const [k, want] of Object.entries(TALLY)) {
-    const is = {}; N.ev.forEach(e => is[e[k]] = (is[e[k]] || 0) + 1);
-    for (const v of new Set([...Object.keys(is), ...Object.keys(want)])) if (is[v] !== want[v]) throw new Error(`the data: ${k}=${v} counts ${is[v]}, not ${want[v]}`);
-  }
+  const [, open, json] = html.match(/(<script id="data"[^>]*>)([\s\S]*?)<\/script>/), D = JSON.parse(json), N = load(), slips = drift(N);
+  if (slips.length) throw new Error('the data: ' + slips.join('; '));
   if (JSON.stringify(N.xl) !== JSON.stringify(D.xl)) throw new Error('the data: board 5 is a count of its own and does not change');
   html = once(html, open + json, open + JSON.stringify(N).replace(/<\//g, '<\\/'));
   return PROSE.reduce((h, [a, b]) => once(h, a, b), html);

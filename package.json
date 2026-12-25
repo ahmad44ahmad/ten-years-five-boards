@@ -10,7 +10,8 @@
   "scripts": {
     "build": "node tools/build.mjs",
     "dev": "node tools/dev.mjs",
-    "verify": "node tools/verify/compare.mjs --allow-attrs tabindex,role,aria-label,aria-controls,aria-busy",
+    "verify": "node tools/verify/desktop.mjs",
+    "diff:v1": "node tools/verify/compare.mjs --allow-attrs tabindex,role,aria-label,aria-controls,aria-busy",
     "verify:keys": "node tools/verify/keyboard.mjs",
     "verify:phone": "node tools/verify/phone.mjs",
     "verify:play": "node tools/verify/play.mjs",
