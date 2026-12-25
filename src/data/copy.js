@@ -75,16 +75,18 @@ export const PL = { ba: ['رغدان بالباحة', 20.0125, 41.4653], mk: ['�
 export const NONE = 'لا حدث باسمها';
 /* the line between the Sarat and Tihama; the bands' own names are in GOV (context.js) */
 export const SCARP = 'جرف السراة';
-/* the caravan whose named stops the map joins when its topic is chosen. all = the stops it made: the register calls the last one named the eighth */
+/* the caravan whose named stops the map joins when its topic is chosen. all = the stops it is known to have made: the register calls the last one named the eighth, and names none after it */
 export const CARAVAN = { name: 'قافلة نماء الباحة', topic: 'g', all: 8 };
 /* the five groups of the dot chart, in the order they are drawn (group(), map.js): no event is in two of them */
 export const GROUPS = [['p', 'ذُكر فيها اسم المكان'], ['em', 'بلا اسم مكان، تتصدرها الإمارة'], ['c', 'بلا اسم مكان، تخص مركز التأهيل'], ['br', 'بلا اسم مكان، يتصدرها الفرع أو الوزارة'], ['ot', 'بلا اسم مكان، تتصدرها جمعيات وجهات أخرى']];
 /* the three readings of the map, and the words beside it under each */
 export const READS = [['n', 'الأحداث المسمّاة'], ['pop', 'لكل 10 آلاف نسمة'], ['npo', 'الجمعيات الأهلية 2026']];
+/* Raghadan's rate; and the lead paragraph over the associations, for the headline and «every dot is an event» speak of the events */
 export const UNCOUNTED = 'لا يُحسب';
+export const NPO_LEAD = 'العنوان عن الأحداث المسمّاة، والخارطة الآن للجمعيات الأهلية: مساحة كل دائرة بعدد جمعيات المحافظة.';
 export const MAPS = {
   events: 'كل نقطة حدث، والبرتقالية نقطة فارقة.',
-  rate: 'بين القوسين: أحداث العقد لكل 10 آلاف نسمة (تعداد 2022، الهيئة العامة للإحصاء). الأعداد من 1 إلى 9، فحدث واحد يغيّر المعدل. رغدان لا يُحسب: المسمّى رغدان وحدها، والسكان للباحة كلها.',
+  rate: 'بين القوسين: أحداث العقد لكل 10 آلاف نسمة (تعداد 2022، الهيئة العامة للإحصاء). الأعداد من 1 إلى 9، فحدث واحد يغيّر المعدل. ومعدل رغدان لا يُحسب: المسمّى رغدان وحدها، والسكان للباحة كلها.',
   some: 'المعدل للعقد كله. المعروض الآن أعداد اختيارك وحدها.',
   npo: '199 جمعية في نوفمبر 2026، وبين القوسين لكل 10 آلاف نسمة (تعداد 2022). المصدر: مجلس الجمعيات الأهلية عبر واس، والهيئة العامة للإحصاء. أرقام رسمية مستقلة، لا تُجمع مع أعداد الأحداث ولا تتبع الاختيار.',
   caravan: n => `القوس: ${CARAVAN.name}، ${n} محطات مذكورة بأسمائها من ${CARAVAN.all}، بترتيب تواريخها في ديسمبر 2023 لا بطريق سيرها.`,

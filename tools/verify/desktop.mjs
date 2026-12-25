@@ -132,13 +132,21 @@ const ACTS = ({ browser, open, check, looks, reads, kpi, dlg, calm }) => [
     // a reading is no filter: «clear» leaves it, the link leaves it out; a place opens its events in the first two and nothing in the third
     const { p, done } = await open(3, LAPTOP, { before: [CLIPBOARD, 'api'] }), read = v => p.locator(`#read button[data-v="${v}"]`), on = () => p.evaluate(() => [...document.querySelectorAll('#read [aria-pressed=true]')].map(n => n.dataset.v).join()), name = q => p.locator(`#map g[data-p="${q}"]`).getAttribute('aria-label');
     check(await on() === 'n' && await name('hj') === 'الحجرة 7 أحداث', 'board 3 opens on the named events', await on() + ' ' + await name('hj'));
-    await read('pop').click(); check(await on() === 'pop' && await name('hj') === 'الحجرة 7 أحداث، 5.8 لكل 10 آلاف نسمة' && await name('ba') === 'رغدان بالباحة 7 أحداث، لا يُحسب', 'the rate is in a place\'s name after its count, and Raghadan has none', await name('hj') + ' | ' + await name('ba'));
+    await read('pop').click(); check(await on() === 'pop' && await name('hj') === 'الحجرة 7 أحداث، 5.8 لكل 10 آلاف نسمة' && await name('ba') === 'رغدان بالباحة 7 أحداث، والمعدل لا يُحسب', 'the rate is in a place\'s name after its count, and Raghadan has none', await name('hj') + ' | ' + await name('ba'));
     check(await p.locator('#clear').isHidden() && await p.locator('#copy').isHidden() && await kpi(p) === REF[3], 'a reading selects nothing', await kpi(p));
     await p.locator('#map g[data-p="hj"]').focus(); check(await p.locator('#tip').textContent() === 'الحجرة7 أحداث، 5.8 لكل 10 آلاف نسمة (السكان 12,136، تعداد 2022).', 'its tooltip gives the count, the rate and the people', await p.locator('#tip').textContent());
-    await p.locator('#map g[data-p="hj"] text').first().click(); check(await dlg(p) === 7, 'and a press opens its events', await dlg(p)); await p.locator('#dx').click();
-    await p.selectOption('#topic', 'g'); check(await name('hj') === 'الحجرة حدثان', 'under a filter the counts stand alone', await name('hj')); await p.locator('#copy').click(); const link = await p.evaluate(() => __copied.join()); check(link.endsWith('#3:t=g'), 'the link leaves the reading out', link);
+    // the mouse over the disc, over one of its dots and back; then the events opened and closed by the mouse: nothing may be left hanging
+    const spot = async q => { const r = await p.locator(q).first().boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; }, says = () => p.evaluate(() => { const t = document.querySelector('#tip'); return t.style.display === 'block' ? t.textContent : ''; }), rate = await p.locator('#tip').textContent(), word = await spot('#map g[data-p="hj"] text'), dot = await spot('#map g[data-p="hj"] circle:nth-of-type(3)');
+    await p.mouse.move(10, 10); await p.mouse.move(...word); const first = await says(); await p.mouse.move(...dot); const event = await says(); await p.mouse.move(...word); check(first === rate && event && event !== rate && await says() === rate, 'the mouse back from a dot, the place says its rate again', [first, event, await says()].join(' | '));
+    await p.mouse.click(...word); check(await dlg(p) === 7, 'and a press opens its events', await dlg(p)); await p.locator('#dx').click(); await p.mouse.move(10, 10); check(await says() === '', 'closed by the mouse, no tooltip is left', await says());
+    for (const [q, what] of [[dot, 'a dot'], [await spot('#pm .c.f'), 'a year of a place']]) { await p.mouse.click(...q); await p.locator('#dx').click(); await p.mouse.move(10, 10); check(await says() === '', `nor after ${what}`, await says()); }
+    await p.selectOption('#topic', 'g'); check(await name('hj') === 'الحجرة حدثان، محطة القافلة في 30/12' && await name('mk') === 'المخواة حدثان', 'under a filter the counts stand alone, a stop with its day', await name('hj')); await p.locator('#copy').click(); const link = await p.evaluate(() => __copied.join()); check(link.endsWith('#3:t=g'), 'the link leaves the reading out', link);
     await p.locator('#clear').click(); check(await on() === 'pop', '«clear» leaves the reading', await on());
-    await read('npo').click(); check(await name('ba') === 'الباحة، 48 جمعية في نوفمبر 2026. 5.30 لكل 10 آلاف نسمة (السكان 90,515، تعداد 2022).' && await p.locator('#map g[data-p="ba"]').getAttribute('role') === 'img', 'a place\'s associations are a named picture', await name('ba'));
+    // the key's buttons stay under the pointer whatever their words
+    const tops = []; for (const v of ['n', 'pop', 'npo', 'n']) { await read(v).click(); tops.push((await read('n').boundingBox()).y); } check(Math.max(...tops) - Math.min(...tops) < 1, 'the buttons of the key do not move when one is pressed', tops.join());
+    const lead = () => p.locator('.head p').textContent(); check(await lead() === copy.B[2].p.replace(/<[^>]+>/g, ''), 'the lead speaks of the events', await lead());
+    await read('npo').click(); check(await lead() === copy.NPO_LEAD, 'over the associations the lead says what the discs are', await lead());
+    check(await name('ba') === 'الباحة، 48 جمعية في نوفمبر 2026. 5.30 لكل 10 آلاف نسمة (السكان 90,515، تعداد 2022).' && await p.locator('#map g[data-p="ba"]').getAttribute('role') === 'img', 'a place\'s associations are a named picture', await name('ba'));
     await p.locator('#map g[data-p="ba"]').click(); check(await dlg(p) === 0, 'which opens no events', await dlg(p)); await done('board 3, the readings by hand');
   },
   async () => {
@@ -296,6 +304,8 @@ const ACTS = ({ browser, open, check, looks, reads, kpi, dlg, calm }) => [
 
 /* one fault per rule, planted in the built page: [name, board, what is planted, the message that must name it] */
 const css = s => h => h.replace('</body>', () => `<style>${s}</style></body>`), once = (h, a, b) => { if (!h.includes(a)) throw new Error('self-test: nothing to change at ' + a); return h.replace(a, () => b); };
+/* the same by a pattern, where the built page has short names of its own */
+const swap = (h, re, to) => { if (!re.test(h)) throw new Error('self-test: nothing to change at ' + re); return h.replace(re, to); };
 const FAULTS = [
   ['a turning point lost from the data', 1, h => once(h, '"m":1', '"m":0'), 'the figures of the approved list'],
   ['the small text made smaller', 3, css('html.fit{--s:11px}'), 'no text under 12px on the stage'],
@@ -309,6 +319,10 @@ const FAULTS = [
   ['a lead moved to another body', 2, h => once(h, '"l":"em"', '"l":"ot"'), 'the figures of the approved list'],
   ['a place moved over the lip of the Sarat', 3, h => once(h, '19.7833', '19.9033'), 'every place inside its own band'],
   ['a stop of the caravan that no longer names its place', 3, h => once(h, 'قافلة نماء الباحة تصل محطتها الرابعة', 'القافلة تصل محطتها الرابعة'), 'the caravan joins its named stops'],
+  ['a leg of the caravan through a name', 3, h => once(h, '[.4,-.01,.47,-.08]', '[.33,-.25,.67,-.25]'), 'leg 2 of the caravan through'],
+  ['a leg that starts at another stop', 3, h => swap(h, /(\w+)\((\w+)\((\w+)\[\w+\]\.p\)\)/, '$1($2($3[0].p))'), 'legs: the page reads'],
+  ['the names of two bands exchanged', 3, h => once(once(h, '[[-30,-26],', '[[28.5,10],'), '[[28,10],', '[[-30,-26],'), 'every place inside its own band: the name'],
+  ['discs of one size for all the associations', 3, h => swap(h, /\*\.33\*Math\.sqrt\(\w+\[\w+\]\.n26\)/, '*.33*4'), 'area: the page reads'],
   ['a governorate with other people than the census gives', 3, h => once(h, 'pop:12136', 'pop:21136'), 'read by «لكل 10 آلاف نسمة»'],
   ['an association too few', 3, h => once(h, 'n26:48', 'n26:47'), 'read by «الجمعيات الأهلية 2026»'],
   ['the words of the map grown into each other', 3, css('#map text{font-size:21px}'), 'words that meet'],

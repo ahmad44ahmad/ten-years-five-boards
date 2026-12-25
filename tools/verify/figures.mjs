@@ -125,35 +125,40 @@ export const PINNED = () => {
 };
 
 /* board 3 under a selection: at each place its events and their turning points, as many dots of each colour; the events of each band, by the
-   governorates it holds (GOV); the caravan's named stops with their dates, joined by one leg fewer, only when its topic is chosen. read = its
+   governorates it holds (GOV); the caravan's named stops with their dates, joined two by two, only when its topic is chosen. read = its
    three readings: 'n' the events; 'pop' the same with the rate for 10,000 people between brackets, over the whole decade alone, and none for
    Raghadan; 'npo' the associations of 2026 with theirs, which know no selection. note = the words that must stand beside the map */
-const HUE = { p: '15,49,68', em: '38,151,152', c: '145,193,194', br: '63,83,97', ot: '159,170,178' }; // the groups' colours: navy, teal, light teal, two greys
+const HUE = { p: '15,49,68', em: '38,151,152', c: '145,193,194', br: '63,83,97', ot: 'ring 159,170,178' }; // the groups' colours: navy, teal, light teal, a grey, and a ring of a lighter one
 const GROUPED = [['p', e => e.p], ['em', e => !e.p && !e.c && e.l === 'em'], ['c', e => !e.p && e.c], ['br', e => !e.p && !e.c && ['br', 'mi'].includes(e.l)], ['ot', e => !e.p && !e.c && ['ot', 'ce'].includes(e.l)]];
 const STOP = { 679: 'md', 1095: 'aq', 1096: 'ql', 701: 'hj' };
 export function spots(D, copy, sel = {}, read = 'n') {
   const ev = shown(D, sel), at = p => ev.filter(e => e.p === p), name = p => copy.PL[p][0], npo = read === 'npo', stops = sel.t === 'g' && !npo ? ev.filter(e => STOP[e.i]) : [], whole = !Object.keys(sel).length;
-  const rate = (v, p, d) => (Math.round(v / GOV[p].pop * 1e4 * 10 ** d) / 10 ** d).toFixed(d), per = p => read !== 'pop' || !whole ? '' : p === 'ba' ? copy.UNCOUNTED : rate(n(at(p)), p, 1);
+  const rate = (v, p, d) => (Math.round(v / GOV[p].pop * 1e4 * 10 ** d) / 10 ** d).toFixed(d), per = p => read !== 'pop' || !whole ? '' : p === 'ba' ? `(${copy.UNCOUNTED})` : rate(n(at(p)), p, 1);
   return {
     map: Object.fromEntries(Object.entries(GOV).map(([p, g]) => npo ? [g.name.split(' (')[0], { n: g.n26, dots: [0, 0], per: rate(g.n26, p, 2) }] : [name(p), { n: n(at(p)), dots: [n(at(p)), m(at(p))], per: per(p) }])),
     note: copy.MAPS[npo ? 'npo' : read === 'n' ? 'events' : whole ? 'rate' : 'some'] + (n(stops) ? copy.MAPS.caravan(n(stops)) : ''),
-    bands: npo ? {} : Object.fromEntries([...new Set(Object.values(GOV).map(g => g.band))].map(b => [b, n(ev.filter(e => e.p && GOV[e.p].band === b))])),
-    stops: Object.fromEntries(stops.map(e => [name(STOP[e.i]), `${+e.iso.slice(8)}/${+e.iso.slice(5, 7)}`])), legs: Math.max(0, n(stops) - 1),
-    named: [n(ev.filter(e => e.p)), n(ev)],
+    bands: npo ? {} : Object.fromEntries([...new Set(Object.values(GOV).map(g => g.band))].map(b => [b, n(ev.filter(e => e.p && GOV[e.p].band === b))]).filter(b => b[1])),
+    stops: Object.fromEntries(stops.map(e => [name(STOP[e.i]), `${+e.iso.slice(8)}/${+e.iso.slice(5, 7)}`])), legs: n(stops) ? ['md to aq', 'aq to ql', 'ql to hj'] : [],
+    named: [n(ev.filter(e => e.p)), n(ev)], head: { 1: 'فيه', 2: 'فيهما' }[n(ev)] || 'فيها', lip: 1, area: npo ? [1] : [],
     // the dot chart: the groups one after another, each in its colour; its key: a count, and its share of what is shown when that is ten events or more
     dots: GROUPED.map(([w, f]) => [HUE[w], n(ev.filter(f))]).filter(g => g[1]),
     who: Object.fromEntries(GROUPED.map(([w, f], i) => [copy.GROUPS[i][1], [HUE[w], n(ev.filter(f)), ...(n(ev) < 10 ? [] : [pct(n(ev.filter(f)), n(ev))])]])),
   };
 }
-/* runs inside the page: the words of the map that lie on one another, on a disc, under the key or out of the drawing */
+/* runs inside the page: the words of the map that lie on one another or run together, on a disc, under the key or out of the drawing; and a leg of
+   the caravan nearer than 3 px to a word or to a place it does not join */
 const CLEAR = () => {
   const K = window.__K || 1, box = document.querySelector('#map').getBoundingClientRect(), key = document.querySelector('.rd').getBoundingClientRect(), all = q => [...document.querySelectorAll('#map ' + q)], out = [], hits = [];
-  const words = all('text').map(x => [x.textContent, x.getBoundingClientRect()]), discs = all('g[data-p]').map(g => [g.dataset.p, g.querySelector('circle').getBoundingClientRect()]), meet = (r, z) => [Math.min(r.right, z.right) - Math.max(r.left, z.left), Math.min(r.bottom, z.bottom) - Math.max(r.top, z.top)].map(v => v / K);
-  words.forEach(([a, r], i) => {
+  const words = all('text').map(x => [x.textContent, x.getBoundingClientRect(), x.parentNode]), discs = all('g[data-p]').map(g => [g.dataset.p, g.querySelector('circle').getBoundingClientRect()]), meet = (r, z) => [Math.min(r.right, z.right) - Math.max(r.left, z.left), Math.min(r.bottom, z.bottom) - Math.max(r.top, z.top)].map(v => v / K);
+  words.forEach(([a, r, of], i) => {
     const over = Math.max(box.left - r.left, r.right - box.right, box.top - r.top, r.bottom - box.bottom) / K; if (over > 4) out.push(`${a} (${over.toFixed(1)}px)`);
-    words.slice(i + 1).forEach(([b, z]) => { const [x, y] = meet(r, z); if (x > 2 && y * K > .34 * Math.min(r.height, z.height)) hits.push(`«${a}» on «${b}»`); });
+    words.slice(i + 1).forEach(([b, z]) => { const [x, y] = meet(r, z), line = y * K > .5 * Math.min(r.height, z.height); if (x > 2 && y * K > .34 * Math.min(r.height, z.height)) hits.push(`«${a}» on «${b}»`); else if (line && x > -3) hits.push(`«${a}» runs into «${b}»`); });
     discs.forEach(([p, z]) => { const x = (z.left + z.right) / 2, y = (z.top + z.bottom) / 2, gap = (Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom)) - z.width / 2) / K; if (gap < -2) hits.push(`«${a}» on the disc of ${p}`); });
   });
+  all('.way').forEach((w, i) => { const L = w.getTotalLength(), m = w.getScreenCTM(), near = new Set(), end = [0, L].map(d => w.getPointAtLength(d).matrixTransform(m)), own = discs.filter(([, z]) => end.some(q => Math.hypot(q.x - (z.left + z.right) / 2, q.y - (z.top + z.bottom) / 2) < 3)), away = (q, z) => Math.hypot(q.x - (z.left + z.right) / 2, q.y - (z.top + z.bottom) / 2) - z.width / 2;
+    for (let d = 0; d <= L; d += 2) { const q = w.getPointAtLength(d).matrixTransform(m); if (own.some(([, z]) => away(q, z) < 0)) continue;
+      words.forEach(([a, r]) => { if (Math.hypot(Math.max(r.left - q.x, 0, q.x - r.right), Math.max(r.top - q.y, 0, q.y - r.bottom)) / K < 3) near.add(`«${a}»`); }); discs.forEach(([p, z]) => { if (!own.some(o => o[0] === p) && away(q, z) / K < 3) near.add('the disc of ' + p); }); }
+    if (near.size) hits.push(`leg ${i + 1} of the caravan through ${[...near].join(', ')}`); });
   [...words, ...discs].forEach(([a, r]) => { if (Math.min(...meet(r, key)) > 1) hits.push(`«${a}» under the key`); });
   return { hits, out };
 };
@@ -164,9 +169,9 @@ export const FEW = [{}, { t: 'g' }, { t: 'n' }, { k: 'm' }, { l: 'br' }, { mo: 1
 /* what is wrong with them, a line each */
 export const mismap = (D, copy, list, got, read) => list.flatMap((s, i) => { const g = got[i]; return [...differ(g, spots(D, copy, s, read)), g.hits.length && 'words that meet: ' + g.hits.slice(0, 3).join(', '), g.out.length && 'out of the drawing: ' + g.out.slice(0, 2).join(', ')].filter(Boolean).map(w => `${JSON.stringify(s)} ${w}`); });
 /* runs inside the page: the band whose drawn shape holds each place's own point */
-export const STANDS = () => Object.fromEntries([...document.querySelectorAll('#map g[data-p]')].map(g => { const c = g.querySelector('circle'), q = c.ownerSVGElement.createSVGPoint(); q.x = +c.getAttribute('cx'); q.y = +c.getAttribute('cy'); return [g.dataset.p, [...document.querySelectorAll('#map [data-band]')].filter(b => b.isPointInFill(q)).map(b => b.dataset.band).join(' and ')]; }));
+export const STANDS = () => Object.fromEntries([...document.querySelectorAll('#map g[data-p]')].map(g => { const c = g.querySelector('circle'), q = c.ownerSVGElement.createSVGPoint(); q.x = +c.getAttribute('cx'); q.y = +c.getAttribute('cy'); return [g.dataset.p, [...document.querySelectorAll('#map [data-band]')].filter(b => b.isPointInFill(q)).map(b => b.dataset.band).join(' and ')]; }).concat([...document.querySelectorAll('#map [data-band]')].map(b => { const x = [...document.querySelectorAll('#map text')].find(t => t.textContent === b.dataset.band), r = x?.getBBox(), q = b.ownerSVGElement.createSVGPoint(); if (!r) return [b.dataset.band, '']; q.x = r.x + r.width / 2; q.y = r.y + r.height / 2; return [b.dataset.band, [...document.querySelectorAll('#map [data-band]')].filter(o => o.isPointInFill(q)).map(o => o.dataset.band).join(' and ')]; })));
 /* the places that stand elsewhere than GOV puts them, a line each */
-export const misplaced = is => Object.entries(GOV).filter(([p, g]) => is[p] !== g.band).map(([p, g]) => `${g.name} is drawn in «${is[p] || 'no band'}», not in ${g.band}`);
+export const misplaced = is => [...Object.entries(GOV), ...[...new Set(Object.values(GOV).map(g => g.band))].map(b => [b, { name: 'the name ' + b, band: b }])].filter(([p, g]) => is[p] !== g.band).map(([p, g]) => `${g.name} is drawn in «${is[p] || 'no band'}», not in ${g.band}`);
 
 /* names the page gives the groups; copy = src/data/copy.js, which is data, not drawing */
 export function expected(D, copy) {
@@ -207,7 +212,7 @@ export const READ = () => {
   const num = s => /حدث واحد/.test(s) ? 1 : /حدثان|حدثين/.test(s) ? 2 : nums(s)[0] ?? 0;
   /* a grid whose rows are a label, eleven cells and perhaps a total */
   const rows = (q, len) => { const k = [...document.querySelector(q).children], o = {}; k.forEach((x, i) => { if (x.matches('button.lb')) o[txt(x)] = k.slice(i + 1, i + 1 + len).map(c => +txt(c) || 0); }); return o; };
-  const hue = x => getComputedStyle(x).backgroundColor.match(/\d+/g).join();
+  const hue = x => { const c = getComputedStyle(x), rgb = s => s.match(/\d+/g).join(); return /, 0\)/.test(c.backgroundColor) ? 'ring ' + rgb(c.boxShadow.match(/rgb\([^)]+\)/)[0]) : rgb(c.backgroundColor); };
   const kpi = all('.kpi b').map(x => nums(txt(x))[0]);
   if (b === 1) return { kpi, heat: rows('#heat', 12), years: all('#heat .yb span').map(x => +txt(x)),
     months: Object.fromEntries(all('#clock [fill="transparent"]').map(x => x.getAttribute('aria-label')).map(s => [s.split(' ')[0], num(s)])),
@@ -218,8 +223,11 @@ export const READ = () => {
   if (b === 3) return { kpi, places: rows('#pm', 12), named: txt(document.querySelector('#wh')).split(' من ').map(num), 
     dots: all('#wf i').map(hue).reduce((a, c) => { if (a.at(-1)?.[0] === c) a.at(-1)[1]++; else a.push([c, 1]); return a; }, []), who: Object.fromEntries(all('#wk button').map(x => [txt(x.querySelector('span')), [hue(x.querySelector('i')), ...nums(txt(x.querySelector('b')))]])), bands: Object.fromEntries(all('#map [data-of]').map(x => [x.dataset.of, num(txt(x))])),
     // a place on the map: its name, its count, and the dots in its disc, the orange ones apart; then the caravan's dates and legs
-    map: Object.fromEntries(all('#map g[data-p]').map(g => { const t = [...g.querySelectorAll('text')].map(txt), of = c => g.querySelectorAll(`circle[fill="${c}"]`).length; return [t[0], { n: num(t[1]), dots: [of('#0F3144') + of('#F7941D'), of('#F7941D')], per: t.join(' ').match(/\(([\d.]+)\)|لا يُحسب/)?.reduce((a, b) => b || a) || '' }]; })), note: txt(document.querySelector('#mn')),
-    stops: Object.fromEntries(all('#map .day').map(x => [txt(x.parentNode.querySelector('text')), txt(x)])), legs: all('#map .way').length };
+    map: Object.fromEntries(all('#map g[data-p]').map(g => { const t = [...g.querySelectorAll('text')].map(txt), of = c => g.querySelectorAll(`circle[fill="${c}"]`).length; return [t[0], { n: num(t[1]), dots: [of('#0F3144') + of('#F7941D'), of('#F7941D')], per: t.join(' ').match(/\(([\d.]+)\)|\(لا يُحسب\)/)?.reduce((a, b) => b || a) || '' }]; })), note: txt(document.querySelector('#mn')),
+    stops: Object.fromEntries(all('#map .day').map(x => [txt(x.parentNode.querySelector('text')), txt(x)])), legs: all('#map .way').map(w => [0, w.getTotalLength()].map(d => { const q = w.getPointAtLength(d); return all('#map g[data-p]').find(g => { const c = g.querySelector('circle'); return Math.hypot(q.x - c.getAttribute('cx'), q.y - c.getAttribute('cy')) < 2; })?.dataset.p || 'nowhere'; }).join(' to ')),
+    lip: all('#map text').filter(x => txt(x) === 'جرف السراة').length, head: txt(document.querySelector('#wh')).split(' ').at(-2),
+    // the area of each disc of associations for one of them, against the largest place's: 1 for all when the area follows the number
+    area: (() => { if (document.querySelector('#read [aria-pressed=true]')?.dataset.v !== 'npo') return []; const v = all('#map g[data-p]').map(g => g.querySelector('circle').getAttribute('r') ** 2 / num(txt(g.querySelectorAll('text')[1]))); return [...new Set(v.map(x => +(x / v[0]).toFixed(2)))]; })() };
   if (b === 4) { const lanes = {}; all('#ln .r:not(.hd)').forEach(r => { const o = lanes[txt(r.querySelector('.nm'))] = {}; r.querySelectorAll('.tk b').forEach(c => { o[c.getAttribute('aria-label').slice(-4)] = +txt(c); }); });
     return { kpi, lanes, matrix: Object.fromEntries(Object.entries(rows('#co', 11)).map(([k, v]) => [k.slice(0, 4), v])), curve: all('#surv [fill="transparent"]').map(x => nums(x.getAttribute('aria-label').split('، ')[1]).slice(0, 2)) }; }
   return { kpi, posts: Object.fromEntries(all('#lens > g').map(g => [...g.querySelectorAll('text')].map(txt)).filter(a => a.length === 2).map(([p, y]) => [y, +p])), card: all('#yc dd').map(x => +txt(x)) };

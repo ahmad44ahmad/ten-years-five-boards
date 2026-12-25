@@ -91,8 +91,8 @@ check(!s.bar && s.lit === 'all' && await here(), 'board 2: and so does Escape fr
 await ready(3);
 const reading = () => page.evaluate(() => ({ on: document.querySelector('#read [aria-pressed=true]').textContent, here: document.activeElement === document.querySelector('#read [aria-pressed=true]'), group: document.querySelector('#read').getAttribute('aria-label'), kpi: [...document.querySelectorAll('.kpi b')].map(n => n.textContent).join() }));
 for (const [i, key, name] of [[2, 'Enter', 'لكل 10 آلاف نسمة'], [3, ' ', 'الجمعيات الأهلية 2026']]) { await press(`#read button:nth-child(${i})`, key); const r = await reading(); check(r.on === name && r.here && !!r.group && r.kpi === REF[3], `board 3: «${name}» is read by ${key === ' ' ? 'Space' : key}, keeps the focus, and selects nothing`); }
-await page.locator('#read button:nth-child(3)').focus(); await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Shift+Tab'); const spot = await focused();
-check(spot.id === 'map' && spot.role === 'img' && /^\S.+، \d+ (جمعية|جمعيات) في نوفمبر 2026\. [\d.]+ لكل 10 آلاف نسمة/.test(spot.label || '') && await tipShown(), `board 3: a place's associations are a named picture, its tooltip shown on focus («${spot.label}»)`);
+await page.locator('#read button:nth-child(3)').focus(); await page.keyboard.press('Tab'); const spot = await focused();
+check(spot.id === 'map' && spot.role === 'img' && /^\S.+، \d+ (جمعية|جمعيات) في نوفمبر 2026\. [\d.]+ لكل 10 آلاف نسمة/.test(spot.label || '') && await tipShown(), `board 3: the map comes after its key, and a place's associations are a named picture, its tooltip shown on focus («${spot.label}»)`);
 await page.keyboard.press('Enter'); check(!(await page.evaluate(() => document.querySelector('#dlg').open)), 'board 3: Enter opens no events there');
 
 const group = () => page.evaluate(() => { const b = document.activeElement; return { name: b.closest('#wk') ? b.getAttribute('aria-label') : '', open: document.querySelector('#dlg').open }; });

@@ -21,6 +21,7 @@ export const hov = (n, html, on, off) => {
   const mouse = f => ev => { if (!isTouch(ev)) f(ev); };
   n.addEventListener('pointerenter', mouse(show)); n.addEventListener('pointermove', mouse(move)); n.addEventListener('pointerleave', mouse(hide)); n.addEventListener('focus', mouse(show)); n.addEventListener('blur', hide);
   n.addEventListener('click', ev => { if (by === 'touch' && !n.closest('.hit')) show(ev); });
+  return mouse(show); // for a target that holds others with tooltips of their own (map.js)
 };
 /* a word from the page itself over n, for two seconds and a half; #tip is a status, so it is also read aloud */
 let quiet = 0;

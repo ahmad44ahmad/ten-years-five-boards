@@ -68,7 +68,8 @@
 
  /* board 3: the map is 84 km by about 77 with its labels */
  #b2 .draw{flex:none;aspect-ratio:1/1;width:100%;max-width:34rem;margin-inline:auto}
- .rd{position:static;width:auto;padding:0;background:none}
+ .rd{position:static;order:1;flex-direction:column;width:auto;padding:0;background:none}
+ #b2 .side{order:2}
  .rd .seg{flex-direction:row}
  .rd .seg button{flex:auto;min-height:2.75rem;padding:.3rem .25rem;text-align:center;font-size:var(--s);line-height:1.3}
  .wk{grid-template-columns:minmax(0,1fr)}
@@ -104,7 +105,7 @@
 
  /* a chevron, drawn: this row opens its events */
  .rate .n b,.ln button.nm{position:relative}
- .ln button.nm::after,.dock .now::after,.next::after{content:"";flex:none;width:.45rem;height:.45rem;border:solid currentColor;border-width:0 0 2px 2px;transform:rotate(45deg);opacity:.55;margin-inline-end:.25rem}
+ .ln button.nm::after,.wk button:enabled::after,.dock .now::after,.next::after{content:"";flex:none;width:.45rem;height:.45rem;border:solid currentColor;border-width:0 0 2px 2px;transform:rotate(45deg);opacity:.55;margin-inline-end:.25rem}
 
  /* the next board */
  .next{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;width:calc(100% - 2*var(--pad));margin:1.25rem var(--pad) 0;padding:.9rem 1.1rem;border-radius:8px;background:var(--navy);color:#FFF}
@@ -153,6 +154,7 @@
 /* small phones: every other year is named over the narrow columns of board 3 */
 @media screen and (max-width:409px){.pm .yl:nth-child(odd){visibility:hidden}}
 /* a phone on its side has no height to spare for the tabs */
-@media screen and (max-height:500px) and (pointer:coarse){:root{--tabs:0rem}.top{position:static}nav button{height:3.25rem}}
+@media screen and (max-height:500px) and (pointer:coarse){:root{--tabs:0rem}.top{position:static}nav button{height:3.25rem}
+ .rd{order:-1}} /* nor for the map's key under the map: pressed there, it would change what is out of view */
 @keyframes sheet{from{transform:translateY(40%);opacity:0}}
 @media print{.dock,.next{display:none!important}}

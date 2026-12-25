@@ -84,9 +84,9 @@ async function layout(browser, tag, size) {
     check(!l.small.length, `${who}: no text under 12px`, l.small.join(' | '));
     check(!l.thumbs.length, `${who}: every button is at least 24px`, l.thumbs.join(' | '));
     };
-    await looks(who);
+    await looks(who); if (n === 3) await p.evaluate(KIT);
     if (n === 3) { const off = misplaced(await p.evaluate(STANDS)); check(!off.length, `${who}: every place inside its own band`, off.join(' | ')); }
-    if (n === 3) { for (const [v, name] of copy.READS.slice(1)) { await p.locator(`#read button[data-v="${v}"]`).tap(); await looks(`${who}, read by «${name}»`); } await p.locator('#read button').first().tap(); }
+    if (n === 3) { for (const [v, name] of copy.READS.slice(1)) { await p.locator(`#read button[data-v="${v}"]`).tap(); await looks(`${who}, read by «${name}»`); const c = await p.evaluate(() => window.__clear()); check(!c.hits.length && !c.out.length, `${who}, read by «${name}»: every word of the map clear of the rest and inside it`, [...c.hits, ...c.out].slice(0, 3).join(' | ')); } await p.locator('#read button').first().tap(); }
     if (SHOTS) await p.screenshot({ path: join(SHOTS, `${tag}-${size[0]}-${n}${k < 0 ? '-selected' : ''}.png`) });
   }));
   check(!log.length, `${tag} ${size.join('x')}: no console errors or outside requests`, log.join(' | '));

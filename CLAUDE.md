@@ -84,7 +84,10 @@ How `diff:v1` compares:
   rate for 10,000 people sizes, orders and headlines nothing: the counts run from 1 to 9, so it follows the count between brackets, for the whole
   decade alone. Raghadan (`ba`) never has one: its 7 events name Raghadan, its people are all of Baha's. The associations open no events and know no filter.
 - The caravan's line joins «قافلة نماء الباحة» alone (topic `g` holds a second caravan), by the dates of its four named stops, not by its road: keep
-  both in the words beside the map.
+  both in the words beside the map. Its two bends a leg (`BEND`, one set for each view) come from a search over every period that holds 2023: a leg
+  through the name of a place seems to stop there, so the checks ask for 3 px. Moving a label may need new bends.
+- Board 3's key comes before the map in the markup, for the keyboard; on the laptop its words stand over its buttons, so that a button stays under
+  the pointer that pressed it. Tooltips on board 3 go through `hint()` (map.js): a place holds dots with tooltips of their own.
 - The dot chart's groups: `group()` in map.js alone decides, in this order: a place is named, the centre is concerned, who leads. Orange on board 3
   means a turning point and nothing else.
 - On the map every word is kept off the others, the discs and the key by measure, at 360, 390 and 1560 px: a longer label or a new line needs

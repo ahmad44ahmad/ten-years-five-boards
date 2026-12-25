@@ -6,7 +6,7 @@ import { sum, nf, cnt } from './core/format.js';
 import { frame, whenSeen } from './core/frame.js';
 import { open } from './evidence.js';
 import { chosen, readLink, copyLink } from './share.js';
-import { B, FT, LENS, LEAD, MO, KINDS, AGES, KPI, READS, ALL_TOPICS, ALL_EVENTS, NEXT } from '../data/copy.js';
+import { B, FT, LENS, LEAD, MO, KINDS, AGES, KPI, READS, NPO_LEAD, ALL_TOPICS, ALL_EVENTS, NEXT } from '../data/copy.js';
 import { decade } from './boards/decade.js';
 import { flow } from './boards/flow.js';
 import { map, resetSeen } from './boards/map.js';
@@ -78,7 +78,7 @@ function numbers(es) {
    the years, once played to their end, need no whole render() but may leave a topic chosen */
 function marks() {
   const still = st.run && !st.b; // board 1 while it plays: nobody has selected anything
-  $('.head p').innerHTML = !narrow() && !still && st.b < 3 && desc() !== ALL_EVENTS ? 'العنوان يصف العقد كله، والأرقام الآن لاختيارك: ' + desc() + '.' : B[st.b].p;
+  $('.head p').innerHTML = !narrow() && !still && st.b < 3 && desc() !== ALL_EVENTS ? 'العنوان يصف العقد كله، والأرقام الآن لاختيارك: ' + desc() + '.' : !narrow() && st.b === 2 && st.read === 'npo' ? NPO_LEAD : B[st.b].p;
   $('#clear').hidden = still || !chosen(); $('#copy').hidden = st.run || !chosen(); if (dock) dock.querySelector('.sel').hidden = st.run || !chosen();
 }
 function render() {

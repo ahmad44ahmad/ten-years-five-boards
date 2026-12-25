@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT } from '../build.mjs';
-import { B, CARAVAN, FT, GROUPS, LENS, MAPS, NONE, PL, READS, ROLE, SCARP, UNCOUNTED } from '../../src/data/copy.js';
+import { B, CARAVAN, FT, GROUPS, LENS, MAPS, NONE, NPO_LEAD, PL, READS, ROLE, SCARP, UNCOUNTED } from '../../src/data/copy.js';
 import { CONTEXT, GOV, GOV_SOURCE, LINE } from '../../src/data/context.js';
 import { sum, pc, nf } from '../../src/scripts/core/format.js';
 import { drift, load } from './figures.mjs';
@@ -129,10 +129,11 @@ const map = [
   ['the places those figures are of', Object.entries(GOV).map(([p, g]) => `${p} ${g.pop} ${g.n26}`).join(', '), 'ba 90515 48, bj 51787 19, mk 48333 17, aq 37608 22, ql 31197 14, md 20010 25, qu 19586 17, bh 15496 12, gz 12506 9, hj 12136 16'],
   ['Raghadan has no rate: its events name Raghadan, its people are all of Baha', named.filter(e => e.p === 'ba').map(e => /رغدان/.test(e.e)).join() + ' ' + UNCOUNTED, 'true,true,true,true,true,true,true لا يُحسب'],
   ['the sources beside the map are those of the figures', [GOV_SOURCE.npo, 'الهيئة العامة للإحصاء'].every(s => MAPS.npo.includes(s)) && GOV_SOURCE.pop === 'الهيئة العامة للإحصاء، تعداد 2022' && MAPS.rate.includes('تعداد 2022، الهيئة العامة للإحصاء') && MAPS.npo.includes('تعداد 2022'), true],
-  ['no fatha, no square and no middle dot in its words', [NONE, SCARP, UNCOUNTED, ...READS.map(r => r[1]), ...GROUPS.map(g => g[1]), ...Object.values(MAPS).map(t => typeof t === 'function' ? t(4) : t), FT[2], B[2].p].filter(t => /[·²َ]/.test(t)).join(' | '), ''],
+  ['no fatha, no square and no middle dot in its words', [NONE, NPO_LEAD, SCARP, UNCOUNTED, ...READS.map(r => r[1]), ...GROUPS.map(g => g[1]), ...Object.values(MAPS).map(t => typeof t === 'function' ? t(4) : t), FT[2], B[2].p].filter(t => /[·²َ]/.test(t)).join(' | '), ''],
   ['the caravan\'s named stops, by date', stops.map(e => `${e.p} ${e.iso}`).join(', '), 'md 2023-12-01, aq 2023-12-09, ql 2023-12-21, hj 2023-12-30'],
   ['the stops it made: the register calls the last one named the eighth, and numbers two of the others', stops.map(e => e.e.match(/محطتها (\S+)/)?.[1] || '-').join() + ':' + CARAVAN.all, '-,الرابعة,السادسة,الثامنة:8'],
   ['its stops are shown together or not at all: one year, month, lead, topic, and none a turning point', String(new Set(stops.map(e => [e.y, e.mo, e.l, e.t, e.m, e.x, e.c].join())).size), '1'],
+  ['the events that name the Tihama sector and no governorate: why an empty band gives no count', EV.filter(e => !e.p && /قطاع التهامي/.test(e.e)).map(e => e.i).sort((a, b) => a - b).join(), '328,1075'],
   ['the places of each band', ['السراة', 'تهامة', 'شرق السراة'].map(b => Object.keys(GOV).filter(p => GOV[p].band === b).sort().join()).join(' '), 'ba,bh,bj,md,qu gz,hj,mk,ql aq'],
 ];
 
