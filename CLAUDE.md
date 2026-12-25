@@ -69,6 +69,14 @@ How `diff:v1` compares:
   and `verify:phone` compare them under 174 selections: a new sentence changes both.
 - The heat map orders its topics by the whole decade's totals, whatever is selected or playing; `TP` keeps its own order for the rest.
   The dotted ring round the clock is the average month: absent while the years play, so board 1 is drawn once more when they end.
+- Board 2: `group()` in flow.js alone says which group an event belongs to; the laptop, the phone and the side card read it. The 163 events with
+  no role of the emirate (`r0`) are shown as `r0e` (59, it leads) and `r0o` (104, others lead). The second name keeps «بلا دور موسوم»: others also
+  lead 19 events with a role. Never call them independent: 7 are meetings of the emirate and the ministry.
+- Board 2's pin is the laptop's alone, and lives in flow.js (`tooltip.js` serves every board): the first press lights a path and shows `#pin`, the
+  second opens its events, Escape lets go but only closes a dialog that is open. It is kept by name, so a redraw finds it again or drops it.
+- Board 2's side card: a bar's height goes by the square root of its group's events (.45 to 1.05rem); under ten events there is no percentage.
+- `paths()` in figures.mjs computes board 2 apart from the page, and `verify` and `verify:phone` read it under 174 selections in each of the three
+  lenses: a new group or lens changes both. The group labels may be long; `spread()` keeps them off each other, and the checks look.
 - A dialog opens and closes through `core/sheet.js` (Back on the phone, the click beside it). The arrow keys rest while any is open.
 - HRSD Gov draws «·» on the baseline, where it reads as a decimal point: never put it between two numbers. Its «²» is an empty glyph
   in all three weights, which the build's guard (is the character in the font?) does not see: write «متر مربع».
@@ -89,7 +97,7 @@ How `diff:v1` compares:
   lets the years go on (`core/frame.js`, the same file in the labour dashboard: change both). The opening waits until 70%
   of the clock has come to rest there, and never scrolls by itself. `phone.mjs` checks both (`--only framing`).
 - `compare.mjs` leaves out by name what the laptop stage gained after v1 (`SHOT`, `DOM`): the filter bar's pixels, the pressed
-  buttons' colours, the numbers as buttons, `#copy`, `#ctx`, the navy bar's run to the window's edges. Never widen the tolerance.
+  buttons' colours, the numbers as buttons, `#copy`, `#ctx`, `#pin` with `aria-pressed` in the chart of board 2, the navy bar's run to the window's edges. Never widen the tolerance.
 - The phone view is judged by `phone.mjs`: no sideways scroll, no label on another, no text under 12 px, every figure
   as computed from the data, every sentence as the copy has it. Look at it in WebKit too: most readers open the link on an iPhone.
 - `box()` divides measured sizes by `__K`; `#tip` lives outside the body.

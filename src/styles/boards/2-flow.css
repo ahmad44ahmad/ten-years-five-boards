@@ -5,7 +5,8 @@ body[data-b="1"] #b1{display:grid;grid-template-columns:minmax(0,74fr) minmax(0,
 .flow.on path:not(.hi){opacity:.07}
 /* what is pinned: a navy line on it, and its bar in the strip between two headings, over the ribbons (drawn from 2.2rem down, 11.2rem from
    the right and .42 of the width from the left: flow.js) */
-.flow path[aria-pressed=true]{stroke:var(--navy);stroke-width:1.5px}
+/* the line lies under the ribbon's own colour, now solid: a ribbon of one event is 2px thick, and must still say whether it is orange */
+.flow path[aria-pressed=true]{stroke:var(--navy);stroke-width:2.5px;paint-order:stroke;fill-opacity:1}
 .flow rect[aria-pressed=true]:not(:focus-visible){outline:2px solid var(--navy);outline-offset:2px}
 .pin{position:absolute;inset-block-start:0;inset-inline:11.2rem calc(42% + .9rem);height:2rem;display:flex;justify-content:center;align-items:center;gap:1.1rem;font-size:var(--s)}
 .pin[hidden]{display:none}
