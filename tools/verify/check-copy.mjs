@@ -52,6 +52,7 @@ const C = Object.fromEntries(CONTEXT.map(r => [r.id, r])), of = (...ids) => { co
 const change = (a, b) => (100 * Math.abs(b - a) / a).toFixed(1), per = (n, pop) => (1e4 * n / pop).toFixed(2), all = k => Object.values(GOV).reduce((t, g) => t + g[k], 0), pop = C.pop.value;
 checks.push(
   [C.pop.note, '1.05% من سكان المملكة', (100 * pop / C.pop.sa).toFixed(2), '1.05'],
+  [C.elder.note, '(14,543) إلى من هم بين 15 و64 سنة (231,307)', C.elder.base.map(nf).join(' ') + ' ' + (100 * C.elder.base[0] / C.elder.base[1]).toFixed(1) + ':' + C.elder.value, '14,543 231,307 6.3:6.3'],
   [C['npo-all'].note, '199 جمعية أهلية، و22 صندوقاً عائلياً، و20 نادي هواة، و8 مؤسسات أهلية', Object.values(C['npo-all'].parts).join(), '199,22,20,8'],
   [C['res-fall'].note, 'من 279 إلى 247', change(...of(...C['res-fall'].of)) + ':' + C['res-fall'].value, '11.5:11.5'],
   [C['res-fall'].note, 'ويقابله في المملكة 14.1%', change(C['res-16'].sa, C['res-25'].sa) + ':' + C['res-fall'].sa, '14.1:14.1'],

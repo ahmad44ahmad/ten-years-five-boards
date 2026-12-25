@@ -4,6 +4,7 @@
    density below from the figures here.
      value  the figure (null for a dated decision)      sa     the same figure for the whole Kingdom
      parts  what the value is made of; they add up to it  show   false: kept on file, never shown
+     base   the two counts a share is made of: the share is the first over the second
      of     the two figures of one series a change is computed from; the change itself is in no series, so no line takes it in */
 const GASTAT = 'الهيئة العامة للإحصاء', OPEN = 'البيانات المفتوحة للوزارة', COUNCIL = 'مجلس الجمعيات الأهلية عبر واس', REG = 'سجل التحولات الموحد';
 const MOSA = 'تقرير وزارة الشؤون الاجتماعية 1436/1437هـ', NCNP = 'المركز الوطني لتنمية القطاع غير الربحي', EMARA = 'حساب إمارة الباحة على منصة X';
@@ -11,7 +12,7 @@ const MOSA = 'تقرير وزارة الشؤون الاجتماعية 1436/1437�
 export const CONTEXT = [
   /* the region */
   { id: 'pop', topic: 'all', label: 'سكان المنطقة', value: 339174, unit: 'نسمة', sa: 32175224, period: 'تعداد 2022', source: GASTAT, ref: 'تعداد السعودية 2022', series: 'POP-CENSUS22', note: '1.05% من سكان المملكة، وعددهم 32,175,224.', show: true },
-  { id: 'elder', topic: 'all', label: 'نسبة إعالة المسنين', value: 6.3, unit: '%', period: '2022', source: GASTAT + ' عبر DataSaudi', ref: 'datasaudi.sa', series: null, note: '', show: true },
+  { id: 'elder', topic: 'all', label: 'نسبة إعالة المسنين', value: 6.3, unit: '%', base: [14543, 231307], period: '2022', source: GASTAT + ' عبر DataSaudi', ref: 'تعداد السعودية 2022، datasaudi.sa', series: null, note: 'من هم في 65 سنة فأكثر (14,543) إلى من هم بين 15 و64 سنة (231,307).', show: true },
   { id: 'net', topic: 'all', label: 'استخدام الإنترنت', value: 98.8, unit: '%', period: '2026', source: GASTAT, ref: 'نفاذ واستخدام تقنية المعلومات والاتصالات للأسر والأفراد 2026، جدول 6', series: null, note: 'من الأفراد في الفئة العمرية 15 إلى 74 سنة. وكانت 98.1% في 2025.', show: true },
   { id: 'npo-all', topic: 'all', label: 'الكيانات غير الربحية', value: 249, unit: 'كياناً', parts: { 'جمعية أهلية': 199, 'صندوقاً عائلياً': 22, 'نادي هواة': 20, 'مؤسسات أهلية': 8 }, period: 'نوفمبر 2026', source: COUNCIL, ref: 'N2732502', series: null, note: '199 جمعية أهلية، و22 صندوقاً عائلياً، و20 نادي هواة، و8 مؤسسات أهلية.', show: true },
 
