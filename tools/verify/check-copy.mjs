@@ -82,6 +82,8 @@ const rules = [
   ['each belongs to a topic', names(CONTEXT.filter(r => r.topic !== 'all' && !D.names[r.topic])), 'none'],
   ['parts add up to their value', names(CONTEXT.filter(r => r.parts && Object.values(r.parts).reduce((a, b) => a + b, 0) !== r.value)), 'none'],
   ['one series, one unit: no computed share among counts', names(CONTEXT.filter(r => r.series && CONTEXT.some(q => q.series === r.series && q.unit !== r.unit))), 'none'],
+  // HRSD Gov has «²» as an empty glyph and draws «·» on the baseline, like a full stop: neither the build nor the page's text shows it
+  ['no character that the font leaves blank or draws as a full stop', names(CONTEXT.filter(r => /[²·]/.test([r.label, r.unit, r.period, r.source, r.ref, r.note].join(' ')))), 'none'],
   ['only one figure is kept unshown', names(CONTEXT.filter(r => !r.show)), 'npo-696'],
   ['figures the register also holds as events are there', [594, 1028, 644, 1113].map(i => BY.get(i)?.iso).join(), '2022-12-01,2026-08-22,2023-05-02,2026-12-09'],
 ];

@@ -36,7 +36,7 @@ export const CONTEXT = [
   { id: 'ss-base', topic: 's', label: 'منصرفات الضمان الاجتماعي', value: 644.38, unit: 'مليون ريال', period: '1436/1437هـ', source: MOSA, ref: '', series: 'SS-MOSA', note: '28,574 حالة قائمة، و3,760 جديدة، و54,058 في البرامج المساندة.', show: true },
   { id: 'ss-22', topic: 's', label: 'المستفيدون الأساسيون من الضمان', value: 8891, unit: 'مستفيداً', sa: 594746, period: '2022', source: OPEN, ref: '248a0cab', series: 'SS-2022', note: 'وفي المملكة 594,746. والنفقات 395.6 مليون ريال.', show: true },
   { id: 'ss-emp', topic: 's', label: 'مستفيدو الضمان الذين جرى تمكينهم', value: 1566, unit: 'مستفيداً', sa: 107010, period: '2024', source: 'الوزارة عبر صحيفة الوطن', ref: '1159602', series: 'EMP-SS', note: 'وفي المملكة 107,010.', show: true },
-  { id: 'ss-rate', topic: 's', label: 'التمكين لكل 100 مستفيد أساسي', value: 17.6, unit: 'لكل 100', sa: 18.0, period: 'التمكين في 2024', source: 'محسوب من بيانات الوزارة', ref: '1159602 · 248a0cab', series: null, note: 'قياساً إلى المستفيدين الأساسيين في 2022. وفي المملكة 18.0.', show: true },
+  { id: 'ss-rate', topic: 's', label: 'التمكين لكل 100 مستفيد أساسي', value: 17.6, unit: 'لكل 100', sa: 18.0, period: 'التمكين في 2024', source: 'محسوب من بيانات الوزارة', ref: '1159602، 248a0cab', series: null, note: 'قياساً إلى المستفيدين الأساسيين في 2022. وفي المملكة 18.0.', show: true },
 
   /* the non-profit sector: three sources, three ways of counting */
   { id: 'npo-15', topic: 'n', label: 'الجمعيات الخيرية بعدّ الوزارة', value: 25, unit: 'جمعية', sa: 721, period: '2015', source: MOSA, ref: '', series: 'NPO-MOSA', note: 'وفي المملكة 721. ومعها 26 لجنة تنمية.', show: true },
@@ -45,7 +45,7 @@ export const CONTEXT = [
   { id: 'npo-24-9', topic: 'n', label: 'الجمعيات الأهلية بعدّ مجلسها', value: 149, unit: 'جمعية', period: 'سبتمبر 2024', source: COUNCIL, ref: 'N2174118', series: 'NPO-COUNCIL', note: '', show: true },
   { id: 'npo-26-1', topic: 'n', label: 'الجمعيات الأهلية بعدّ مجلسها', value: 188, unit: 'جمعية', period: 'يناير 2026', source: COUNCIL, ref: 'fananews.com', series: 'NPO-COUNCIL', note: '', show: true },
   { id: 'npo-26-11', topic: 'n', label: 'الجمعيات الأهلية بعدّ مجلسها', value: 199, unit: 'جمعية', period: 'نوفمبر 2026', source: COUNCIL, ref: 'N2732502', series: 'NPO-COUNCIL', note: '5.87 لكل 10 آلاف نسمة.', show: true },
-  { id: 'npo-growth', topic: 'n', label: 'زيادة الجمعيات الأهلية في ثلاث سنوات', value: 48.5, unit: '%', period: 'من نوفمبر 2023 إلى نوفمبر 2026', source: COUNCIL, ref: 'N2004192 · N2732502', series: null, of: ['npo-23', 'npo-26-11'], note: 'من 134 إلى 199، بعدّ المجلس نفسه.', show: true },
+  { id: 'npo-growth', topic: 'n', label: 'زيادة الجمعيات الأهلية في ثلاث سنوات', value: 48.5, unit: '%', period: 'من نوفمبر 2023 إلى نوفمبر 2026', source: COUNCIL, ref: 'N2004192، N2732502', series: null, of: ['npo-23', 'npo-26-11'], note: 'من 134 إلى 199، بعدّ المجلس نفسه.', show: true },
   { id: 'npo-ncnp', topic: 'n', label: 'الجمعيات بعدّ المركز الوطني', value: 151, unit: 'جمعية', period: 'سبتمبر 2024', source: NCNP, ref: '', series: 'NPO-NCNP', note: '4.45 لكل 10 آلاف نسمة، وفي المملكة 1.35. والباحة الأولى بين المناطق الثلاث عشرة.', show: true },
   /* right as arithmetic, wrong as a statement: it sets the council's count of associations against the ministry's count of charities */
   { id: 'npo-696', topic: 'n', label: 'من 25 إلى 199', value: 696, unit: '%', period: 'من 2015 إلى 2026', source: 'عدّان مختلفان', ref: '', series: null, note: 'يقيس عدّ مجلس الجمعيات على عدّ الوزارة للجمعيات الخيرية.', show: false },
@@ -56,7 +56,7 @@ export const CONTEXT = [
   { id: 'b-2016', topic: 'b', label: 'دمج وزارتي العمل والشؤون الاجتماعية', value: null, unit: '', period: '7/5/2016', source: 'الأمر الملكي أ/133', ref: 'السجل، الحدث 12', series: null, note: '', show: true },
   { id: 'b-2020-2', topic: 'b', label: 'ضم وزارة الخدمة المدنية، وتعديل اسم الوزارة', value: null, unit: '', period: '25/2/2020', source: 'الأمر الملكي أ/455', ref: 'السجل، الحدث 329', series: null, note: '', show: true },
   { id: 'b-2020-5', topic: 'b', label: 'ضم فروع الخدمة المدنية إلى فروع الوزارة، ومنها الباحة', value: null, unit: '', period: '31/5/2020', source: 'حساب الوزارة على منصة X', ref: 'السجل، الحدث 360', series: null, note: '', show: true },
-  { id: 'b-2023', topic: 'b', label: 'تدشين مقر الفرع', value: null, unit: '', period: '2/5/2023', source: 'واس', ref: 'السجل، الحدث 644', series: null, note: 'نحو 21 مليون ريال و8,400 م².', show: true },
+  { id: 'b-2023', topic: 'b', label: 'تدشين مقر الفرع', value: null, unit: '', period: '2/5/2023', source: 'واس', ref: 'السجل، الحدث 644', series: null, note: 'نحو 21 مليون ريال و8,400 متر مربع.', show: true },
   { id: 'b-2026', topic: 'b', label: 'خمس شهادات دولية ضمن مشروع الجاهزية المؤسسية', value: null, unit: '', period: '9/12/2026', source: EMARA, ref: 'السجل، الحدث 1113', series: null, note: '', show: true },
 ];
 

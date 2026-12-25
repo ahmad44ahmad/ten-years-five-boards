@@ -70,7 +70,10 @@ How `diff:v1` compares:
 - The heat map orders its topics by the whole decade's totals, whatever is selected or playing; `TP` keeps its own order for the rest.
   The dotted ring round the clock is the average month: absent while the years play, so board 1 is drawn once more when they end.
 - A dialog opens and closes through `core/sheet.js` (Back on the phone, the click beside it). The arrow keys rest while any is open.
-- HRSD Gov draws «·» on the baseline, where it reads as a decimal point: never put it between two numbers.
+- HRSD Gov draws «·» on the baseline, where it reads as a decimal point: never put it between two numbers. Its «²» is an empty glyph
+  in all three weights, which the build's guard (is the character in the font?) does not see: write «متر مربع».
+- `verify:phone`'s framing part is timed: on a busy machine one of its checks may fail on any build (seen on stage 1's too, 2026-12-25).
+  Run it alone before believing a failure.
 - A pressed button takes `--on`, `--on-ink` and `--on-line` (layout.css): white on teal is 3.52 to 1, and the checks ask for 4.5.
 - The link to a selection (`src/scripts/share.js`): `#1:k=c,y=2021-2026` on the page's address, or on `og:url`
   inside a frame, where the older `execCommand` goes first and nothing is awaited before it (`core/copy.js`). It is read once, at the opening,
