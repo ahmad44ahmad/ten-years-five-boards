@@ -62,8 +62,9 @@ How `diff:v1` compares:
   workbook there. Never edit an event here by hand: correct it in the register and export again. Board 5 (`xl`) is a count of its own.
 - Keep RTL, the identity tokens in `:root` (navy #0F3144, teal #269798, orange #F7941D, ...) and HRSD Gov.
 - `src/data/context.js` holds official figures for context, each with its period and source. They are never added to the counts of
-  events, and nothing is compared across two `series`. `show: false` stays unshown. They appear in two places: the window
-  «أرقام رسمية للسياق» (`official.js`: listed by topic, never charted) and the last line of board 1's reading card (`LINE`).
+  events, and nothing is compared across two `series`. `show: false` stays unshown. They appear in three places: the window
+  «أرقام رسمية للسياق» (`official.js`: listed by topic, never charted), the last line of board 1's reading card (`LINE`), and board 3's second and
+  third readings (`GOV`: people and associations of the ten governorates).
 - Board 1's reading card (`ins()` in decade.js, its sentences in `SAYS`, copy.js) has five lines at most. A share always comes with its
   count, and under ten events the counts stand alone. `reading()` in figures.mjs computes the same lines apart from the page, and `verify`
   and `verify:phone` compare them under 174 selections: a new sentence changes both.
@@ -77,6 +78,18 @@ How `diff:v1` compares:
 - Board 2's side card: a bar's height goes by the square root of its group's events (.45 to 1.05rem); under ten events there is no percentage.
 - `paths()` in figures.mjs computes board 2 apart from the page, and `verify` and `verify:phone` read it under 174 selections in each of the three
   lenses: a new group or lens changes both. The group labels may be long; `spread()` keeps them off each other, and the checks look.
+- Board 3's bands (`edge`, `dawn` in map.js) are drawn by eye for the map alone: never call them borders. Moving a place or a border: the checks ask the
+  drawn shapes whether each place still stands in the band `GOV` gives it.
+- Board 3's three readings (`READS`, `st.read`) select nothing: «clear» leaves them, the link leaves them out, and Play goes back to the events. The
+  rate for 10,000 people sizes, orders and headlines nothing: the counts run from 1 to 9, so it follows the count between brackets, for the whole
+  decade alone. Raghadan (`ba`) never has one: its 7 events name Raghadan, its people are all of Baha's. The associations open no events and know no filter.
+- The caravan's line joins «قافلة نماء الباحة» alone (topic `g` holds a second caravan), by the dates of its four named stops, not by its road: keep
+  both in the words beside the map.
+- The dot chart's groups: `group()` in map.js alone decides, in this order: a place is named, the centre is concerned, who leads. Orange on board 3
+  means a turning point and nothing else.
+- On the map every word is kept off the others, the discs and the key by measure, at 360, 390 and 1560 px: a longer label or a new line needs
+  `verify` and `verify:phone`. Digits between brackets go in one left-to-right piece, or the halo of the digits covers a bracket.
+- `spots()` in figures.mjs computes board 3 apart from the page; a new group, reading or band changes both.
 - A dialog opens and closes through `core/sheet.js` (Back on the phone, the click beside it). The arrow keys rest while any is open.
 - HRSD Gov draws «·» on the baseline, where it reads as a decimal point: never put it between two numbers. Its «²» is an empty glyph
   in all three weights, which the build's guard (is the character in the font?) does not see: write «متر مربع».
