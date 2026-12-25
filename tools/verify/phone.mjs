@@ -229,6 +229,13 @@ async function touch(browser, tag) {
       await p.selectOption('#topic', 'c'); off = await see(load().names.c); ok(!off, 'with the centre selected its own come first', off); await p.locator('#ctx header button').tap(); ok(await shut() && (await kpi(p)).startsWith('47,'), 'the button closes them too, the selection kept', await kpi(p)); await p.close();
     },
     async () => {
+      // a link opened in this tab, over an open sheet too: the page follows its address
+      const p = await at(1), go = async h => { await p.goto(URL_ + h); await calm(p); }, is = async () => [await kpi(p), await p.evaluate(() => location.hash + document.body.dataset.b), await dlg(p)].join(' ');
+      await go('#3'); ok(await is() === '242,54,64,47 #32 0', 'a link in an open tab, #3: the third board', await is()); await go('#1:k=c,y=2021-2026'); ok((await is()).startsWith('30,') && (await is()).endsWith(' #10 0') && /^30 /.test(await now(p)), 'then #1:k=c,y=2021-2026: the first with its 30 events, and the dock says so', await is());
+      await p.locator('.dock .now').tap(); ok(await dlg(p) === 30, 'its sheet opens', await dlg(p)); await go('#3:t=n'); ok((await is()).startsWith('51,') && (await is()).endsWith(' #32 0'), 'a link over the open sheet closes it and leads to its board', await is());
+      await p.locator('.dock .now').tap(); await p.goBack(); await p.waitForTimeout(200); ok((await is()).startsWith('51,') && (await is()).endsWith(' #32 0'), 'and Back still closes a sheet, the selection kept', await is()); await p.close();
+    },
+    async () => {
       // board 3's readings: a place's associations are read by a tap and open nothing; its events open in the reading of the rate
       const p = await at(3), read = v => p.locator(`#read button[data-v="${v}"]`), place = q => p.locator(`#map g[data-p="${q}"]`);
       await read('npo').tap(); await place('hj').tap(); ok(await tip(p) === 'الحجرة16 جمعية في نوفمبر 2026. 13.18 لكل 10 آلاف نسمة (السكان 12,136، تعداد 2022).' && await dlg(p) === 0, 'a tap on a place says its associations, and opens nothing', await tip(p));

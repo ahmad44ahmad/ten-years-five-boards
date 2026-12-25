@@ -413,6 +413,20 @@ const ACTS = ({ browser, open, check, looks, reads, kpi, dlg, calm }) => [
     await done(who);
   }),
   async () => {
+    // a link opened in a tab that has the page already: only the address changes, and the page follows, whatever the reader had chosen, opened or started
+    const { p, done } = await open(1, LAPTOP), base = p.url().split('#')[0], go = async h => { await p.goto(base + h); await calm(p); }, at = p => p.evaluate(() => location.hash + ' board ' + (+document.body.dataset.b + 1)), is = async (who, n, sel, q = p) => check(await kpi(q) === headline(sel) && await at(q) === `#${n} board ${n}` && await dlg(q) === 0, `a link in an open tab, ${who}`, `${await kpi(q)} at ${await at(q)}, not ${headline(sel)} at #${n}`);
+    const C = { k: 'c', y: [2021, 2026] }, LINK = '#1:k=c,y=2021-2026'; await go('#3'); await is('#3: the third board', 3, {}); await go(LINK); await is(LINK + ': the first, with its selection', 1, C); check((await kpi(p)).startsWith('30,'), 'and that is 30 events', await kpi(p));
+    await p.selectOption('#topic', 'n'); await go('#2'); await is('#2 after a topic was chosen: all the events', 2, {});
+    await p.locator('.lens button[data-v="x"]').click(); await go('#3'); await p.locator('#read button[data-v="npo"]').click(); await go('#4'); await p.locator('.age button[data-v="1"]').click(); await go('#5'); await p.locator('#lens rect[fill="transparent"]').nth(4).click();
+    await go('#3:t=n'); await is('#3:t=n over the associations: the events of its topic', 3, { t: 'n' }); const map = differ({ ...await p.evaluate(READ), kpi: 0, places: 0 }, spots(load(), copy, { t: 'n' })); check(!map.length, 'and the map shows them', map.join(' | '));
+    for (const n of [2, 4, 5]) { await go('#' + n); await reads(p, n, `a link in an open tab, #${n}: as the page opens it`); }
+    const ways = await p.evaluate(() => [...document.querySelectorAll('.lens,#read,.age')].map(s => s.querySelector('[aria-pressed=true]').dataset.v).join()); check(ways === 'l,0,n', 'and each board has its first way of reading again', ways);
+    await go('#1'); await p.locator('#list').click(); await go('#3:t=n'); await is('#3:t=n over the open window: it is closed', 3, { t: 'n' });
+    await go(LINK); await p.goBack(); await calm(p); await is('Back from it: the board that was there', 3, {}); await p.goForward(); await calm(p); await is('Forward: its board, and all the events', 1, {}); await done('a link in an open tab');
+    // the clock of this page stands still between the steps, and with it its frames
+    const { p: q, done: over } = await open(1, LAPTOP, { fake: true }); await q.locator('#play').click(); await q.clock.runFor(1100 * 2 + 50); await q.goto(base + LINK); await q.clock.runFor(50); await is('while the years play: they stop', 1, C, q); await q.clock.runFor(1100 * 4); await is('and do not go on', 1, C, q); await over('a link while the years play');
+  },
+  async () => {
     // the years played to their end over a chosen topic: it is still chosen, and the bar must say so again
     const { p, done } = await open(1, LAPTOP, { fake: true }), bar = () => p.evaluate(() => ['#clear', '#copy'].map(q => document.querySelector(q).hidden).join() + (document.querySelector('.head p').textContent.includes('لاختيارك') ? ',said' : ''));
     await p.selectOption('#topic', 'n'); check(await bar() === 'false,false,said', 'a chosen topic is announced, with «clear» and «copy the link»', await bar());

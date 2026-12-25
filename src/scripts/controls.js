@@ -20,6 +20,9 @@ let timer = 0;
 /* on a phone: wait calls off a start that waits for the page to arrive; unwatch ends the watch for the opening */
 let wait = null, unwatch = null;
 const stop = () => { clearInterval(timer); timer = 0; wait?.(); wait = null; st.run = false; $('#play').textContent = PLAY; $('#play').classList.remove('run'); $('.kpi').removeAttribute('aria-busy'); };
+/* the whole decade, nothing chosen. «Clear» leaves each board's own way of reading as it is; a link starts from what the page opens with */
+const whole = () => Object.assign(st, { grow: false, y0: 2016, y1: 2026, t: '', k: 'all', mo: 0, l: '' });
+const READING = (({ lens, read, age, yr }) => ({ lens, read, age, yr }))(st);
 /* the selection in words, for the lead paragraph and the evidence dialog's title */
 const KN = Object.fromEntries(KINDS.slice(1));
 const desc = () => [KN[st.k], st.t && D.names[st.t], st.mo && MO[st.mo - 1], st.l && LEAD[st.l], st.y0 === st.y1 ? st.y0 : allYears() ? '' : 'من ' + st.y0 + ' إلى ' + st.y1].filter(Boolean).join('، ') || ALL_EVENTS;
@@ -177,8 +180,10 @@ export function initControls() {
   seg('.kind', KINDS, v => { st.k = v; render(); });
   $('#topic').append(...[['', ALL_TOPICS], ...TP.map(t => [t, D.names[t]])].map(([v, l]) => new Option(l, v))); $('#topic').onchange = ev => { st.t = ev.target.value; render(); };
   $('#list').onclick = () => open(desc(), F());
-  $('#clear').onclick = () => { stop(); Object.assign(st, { grow: false, y0: 2016, y1: 2026, t: '', k: 'all', mo: 0, l: '' }); render(); };
+  $('#clear').onclick = () => { stop(); whole(); render(); };
   $('#copy').onclick = copyLink; $('#play').onclick = play; dragYears(); initPrint(each);
+  // a link opened in this very tab: only the part after # is new, and nothing is loaded. go() puts the board's own address back without another such event
+  addEventListener('hashchange', () => { taken(); stop(); whole(); Object.assign(st, READING); go(readLink()); });
   // arrows move between boards (in RTL, left is next); not while a dialog or a select has the keys
   addEventListener('keydown', ev => { if ($('dialog[open]') || /SELECT|INPUT/.test(ev.target.tagName)) return; const d = { ArrowLeft: 1, ArrowRight: -1 }[ev.key]; if (d && B[st.b + d]) go(st.b + d); });
   // printed from a phone or a narrow window: fit-stage.js puts the stage up for the paper, and the boards are drawn for it; then the column is

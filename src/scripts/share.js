@@ -1,6 +1,7 @@
 /* The link to what is on screen. "#1:k=c,y=2021-2026" after the page's address opens board 1 with that selection.
-   It is read once, at the opening; the address then goes back to #1 .. #5, and the filters never change it. That is why a
-   link is given its selection here: location.hash names the board alone. core/copy.js picks the address and copies. */
+   It is read at the opening, and whenever the address changes in an open page (controls.js); the address then goes back to #1 .. #5, and the
+   filters never change it. That is why a link is given its selection here: location.hash names the board alone. So a link is good for one arrival:
+   Back and Forward find the board, not what was selected on it. core/copy.js picks the address and copies. */
 import { TP } from './core/data.js';
 import { st, allYears } from './core/state.js';
 import { $ } from './core/dom.js';

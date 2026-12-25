@@ -134,8 +134,9 @@ How `diff:v1` compares:
   Run it alone before believing a failure.
 - A pressed button takes `--on`, `--on-ink` and `--on-line` (layout.css): white on teal is 3.52 to 1, and the checks ask for 4.5.
 - The link to a selection (`src/scripts/share.js`): `#1:k=c,y=2021-2026` on the page's address, or on `og:url`
-  inside a frame, where the older `execCommand` goes first and nothing is awaited before it (`core/copy.js`). It is read once, at the opening,
-  by a list of allowed values; in use the address stays `#1` .. `#5`, and no filter changes it.
+  inside a frame, where the older `execCommand` goes first and nothing is awaited before it (`core/copy.js`). It is read at the opening and at
+  every `hashchange`, by a list of allowed values, and starts from what the page opens with, each board's own reading included (`READING`, controls.js);
+  in use the address stays `#1` .. `#5`, and no filter changes it. An open dialog is closed by then: `sheet.js` does it at `popstate`, which comes first.
 - Two views. Laptop: a fixed 1560x900 stage scaled by `transform` (`window.__K`); print at 1560x900. Phone (below
   1024 px wide, portrait, or a phone on its side): a scrolling column, so a computer in a narrow window has it too, with a mouse and
   a keyboard. The query is written twice, in `fit-stage.js` and `styles/phone.css`: change both. Scripts ask `narrow()` (core/dom.js); what only the phone has (the dock, the
