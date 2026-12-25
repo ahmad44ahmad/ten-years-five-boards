@@ -127,6 +127,7 @@ How `diff:v1` compares:
 - A dialog opens and closes through `core/sheet.js` (Back on the phone, the click beside it). The arrow keys rest while any is open.
 - HRSD Gov draws «·» on the baseline, where it reads as a decimal point: never put it between two numbers. Its «²» is an empty glyph
   in all three weights, which the build's guard (is the character in the font?) does not see: write «متر مربع».
+- `verify:phone` keeps to six windows at a time (`few()`): a new part takes three at most and closes each. On GitHub's small machines sixty at once did not load in time.
 - `verify:phone`'s framing part is timed: on a busy machine one of its checks may fail on any build (seen on stage 1's too, 2026-12-25).
   Run it alone before believing a failure.
 - A pressed button takes `--on`, `--on-ink` and `--on-line` (layout.css): white on teal is 3.52 to 1, and the checks ask for 4.5.

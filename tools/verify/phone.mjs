@@ -24,6 +24,9 @@ const SIZES = [[440, 780], [390, 664], [360, 600], [932, 380]];
 let bad = 0, good = 0;
 const check = (ok, what, detail = '') => { if (ok) good++; else { bad++; console.log(`FAIL  ${what}${detail ? ': ' + detail : ''}`); } };
 
+/* n at a time, and never more than six windows in all: two parts of three windows each, or six of the framing. With more, Safari's engine stops
+   drawing in some of them; and of some sixty opened at once, the last did not load within ten seconds on GitHub's small machines */
+const few = (n, jobs) => { const left = [...jobs]; return Promise.all(Array.from({ length: n }, async () => { while (left.length) await left.shift()(); })); };
 const phone = async (browser, [w, h], motion = 'reduce') => {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: motion, locale: 'ar-SA', timezoneId: 'Asia/Riyadh' });
   ctx.setDefaultTimeout(10000);
@@ -71,7 +74,7 @@ const LAYOUT = () => {
 async function layout(browser, tag, size) {
   const { ctx, at, log } = await phone(browser, size);
   // each board as it opens, and boards 1 to 3 with a topic and a period chosen too: the dock then says so in a row of its own
-  await Promise.all([1, 2, 3, 4, 5, -1, -2, -3].map(async k => {
+  await few(3, [1, 2, 3, 4, 5, -1, -2, -3].map(k => async () => {
     const n = Math.abs(k), p = await at(n), who = `${tag} ${size.join('x')} board ${n}${k < 0 ? ' with a selection' : ''}`;
     if (k < 0) { await p.selectOption('#topic', 'n'); await p.locator('.yrs button[data-v="2021"]').tap(); await p.locator('.yrs button[data-v="2024"]').tap(); await calm(p); check(await p.locator('.dock .sel').isVisible(), `${who}: the dock says what is selected`); }
     const looks = async who => {
@@ -90,6 +93,7 @@ async function layout(browser, tag, size) {
     if (n === 3) { for (const [v, name] of copy.READS.slice(1)) { await p.locator(`#read button[data-v="${v}"]`).tap(); await looks(`${who}, read by «${name}»`); const c = await p.evaluate(() => window.__clear()); check(!c.hits.length && !c.out.length, `${who}, read by «${name}»: every word of the map clear of the rest and inside it`, [...c.hits, ...c.out].slice(0, 3).join(' | ')); } await p.locator('#read button').first().tap(); }
     if (n === 4) { const on = await p.evaluate(CROSSED); check(!on.length, `${who}: no word of the curve on its lines`, on.join(' | ')); }
     if (SHOTS) await p.screenshot({ path: join(SHOTS, `${tag}-${size[0]}-${n}${k < 0 ? '-selected' : ''}.png`) });
+    await p.close();
   }));
   check(!log.length, `${tag} ${size.join('x')}: no console errors or outside requests`, log.join(' | '));
   await ctx.close();
@@ -97,10 +101,11 @@ async function layout(browser, tag, size) {
 
 async function content(browser, tag) {
   const { ctx, at } = await phone(browser, [390, 664]), want = expected(load(), copy);
-  await Promise.all([1, 2, 3, 4, 5].map(async n => {
+  await few(3, [1, 2, 3, 4, 5].map(n => async () => {
     const p = await at(n), off = differ(await p.evaluate(READ), want[n]), is = await p.evaluate(WORDS), must = words(n);
     check(!off.length, `${tag} board ${n}: the figures of the approved list`, off.join(' | '));
     for (const k in must) { const lost = must[k].filter(s => !is[k].includes(s)); check(!lost.length, `${tag} board ${n}: «${k}» in full, as the copy has it`, lost.map(s => s.slice(0, 90)).join(' | ')); }
+    await p.close();
   }));
   await ctx.close();
 }
@@ -154,8 +159,8 @@ async function touch(browser, tag) {
   const { ctx, at, log } = await phone(browser, [390, 664]), ok = (c, w, d) => check(c, `${tag} touch: ${w}`, d);
   const kpi = p => p.locator('.kpi b').allTextContents().then(a => a.join()), dlg = p => p.evaluate(() => document.querySelector('#dlg').open ? document.querySelectorAll('#dl li').length : 0);
   const now = p => p.locator('.dock .now').innerText().then(s => s.replace(/\s+/g, ' ')), tip = p => p.evaluate(() => { const t = document.querySelector('#tip'); return t.style.display === 'block' ? t.textContent : ''; });
-  await Promise.all([
-    (async () => {
+  await few(3, [
+    async () => {
       const p = await at(1);
       ok(await kpi(p) === '242,54,64,47', 'board 1 opens with the reference figures', await kpi(p));
       ok(await p.locator('.dock .sel').isHidden(), 'nothing is announced as selected at first');
@@ -175,27 +180,27 @@ async function touch(browser, tag) {
       await p.locator('#clear').tap(); ok(await kpi(p) === '242,54,64,47', '«clear» brings back the decade', await kpi(p));
       await p.locator('.next').tap(); ok(/#2$/.test(p.url()) && await p.evaluate(() => document.querySelector('h1').getBoundingClientRect().top < innerHeight / 3 && document.querySelector('h1').getBoundingClientRect().top > 0), 'the last button leads to board 2, at its headline', p.url());
       await p.close();
-    })(),
-    (async () => {
+    },
+    async () => {
       // the years played to their end over a chosen topic: the dock says again what is selected
       const p = await at(1), sel = p.locator('.dock .sel'); const row = topicOrder(load()).join(), order = async w => ok((await p.evaluate(ORDER)).join() === row, `the topics in the decade's order ${w}`, (await p.evaluate(ORDER)).join()); await order('at the opening'); ok(await p.evaluate(MEAN) === .403, 'the average month is a ring on the scale of the bars', await p.evaluate(MEAN));
       await p.selectOption('#topic', 'n'); ok(await sel.isVisible(), 'a chosen topic is named in the dock'); await order('with a topic chosen');
       await p.locator('#play').tap(); await p.waitForFunction(() => document.querySelector('.kpi').hasAttribute('aria-busy')); ok(await sel.isHidden(), 'not while the years play'); await order('while the years play');
       await p.waitForFunction(() => !document.querySelector('.kpi').hasAttribute('aria-busy'), null, { timeout: 25000 }); ok(await sel.isVisible() && (await kpi(p)).startsWith('51,') && await p.locator('#copy').isVisible(), 'and again once they end', await kpi(p)); await p.close();
-    })(),
-    (async () => {
+    },
+    async () => {
       // the official figures: a sheet like the events', led by the selected topic, closed by Back or by its button
       const p = await at(1), see = async first => { await p.locator('#official').tap(); return misshown(await p.evaluate(WINDOW), first).join(' | '); }, shut = async () => { await p.waitForTimeout(200); return !(await p.evaluate(WINDOW)).open && /#1$/.test(p.url()); };
       let off = await see(); ok(!off, 'the official figures open as a sheet, each with its period and source', off); await p.goBack(); ok(await shut(), 'Back closes them and stays on the board', p.url());
       await p.selectOption('#topic', 'c'); off = await see(load().names.c); ok(!off, 'with the centre selected its own come first', off); await p.locator('#ctx header button').tap(); ok(await shut() && (await kpi(p)).startsWith('47,'), 'the button closes them too, the selection kept', await kpi(p)); await p.close();
-    })(),
-    (async () => {
+    },
+    async () => {
       // board 3's readings: a place's associations are read by a tap and open nothing; its events open in the reading of the rate
       const p = await at(3), read = v => p.locator(`#read button[data-v="${v}"]`), place = q => p.locator(`#map g[data-p="${q}"]`);
       await read('npo').tap(); await place('hj').tap(); ok(await tip(p) === 'الحجرة16 جمعية في نوفمبر 2026. 13.18 لكل 10 آلاف نسمة (السكان 12,136، تعداد 2022).' && await dlg(p) === 0, 'a tap on a place says its associations, and opens nothing', await tip(p));
       await read('pop').tap(); ok(await tip(p) === '', 'another reading puts that away', await tip(p)); await place('hj').tap(); ok(await dlg(p) === 7 && await tip(p) === '', 'a tap on a place opens its events in the reading of the rate', await dlg(p)); await p.close();
-    })(),
-    (async () => {
+    },
+    async () => {
       // the years, by a finger drawn along them
       const p = await at(1), year = y => p.locator(`.yrs button[data-v="${y}"]`);
       const slide = async (a, b) => { const [r, q] = [await year(a).boundingBox(), await year(b).boundingBox()], X = t => r.x + r.width / 2 + (q.x + q.width / 2 - r.x - r.width / 2) * t, Y = r.y + r.height / 2;
@@ -226,12 +231,12 @@ async function touch(browser, tag) {
       await p.evaluate(() => document.querySelector('#clear').hidden || document.querySelector('#clear').click()); await year(2020).tap(); ok(await on() === '2020', 'a tap picks one year', await on());
       await year(2023).tap(); ok(await on() === '2020,2021,2022,2023', 'a second year makes a period', await on());
       await p.close();
-    })(),
-    (async () => {
+    },
+    async () => {
       const p = await at(2); await p.locator('#flow g[role=button]', { hasText: 'مركز التأهيل' }).last().tap(); ok(await dlg(p) === 47 && await p.locator('#pin').isHidden() && !await p.locator('#flow [aria-pressed]').count(), 'board 2: one tap on a topic\'s label opens its 47 events, and pins nothing', await dlg(p));
       await p.close(); const m = await at(3); await m.locator('#map g[role=button]', { hasText: 'المخواة' }).tap(); ok(await dlg(m) === 9, 'board 3: a place opens its 9 events', await dlg(m)); await m.close();
-    })(),
-    (async () => {
+    },
+    async () => {
       const p = await at(4), title = () => p.locator('#dt').textContent(), back = async () => { await p.goBack(); await p.waitForTimeout(200); };
       await p.locator('#co>button:not(.lb)', { hasText: '8' }).tap(); ok(await title() === 'فوج 2019، سنة 2019، ظهر 8 من 8: 9 أحداث' && await dlg(p) === 9 && !(await tip(p)), 'board 4: a tap on a matrix cell opens its events, and the title says what the cell counts', await title());
       await back(); ok(await dlg(p) === 0 && /#4$/.test(p.url()), 'board 4: Back closes them and stays on the board', p.url());
@@ -243,7 +248,7 @@ async function touch(browser, tag) {
         await e.locator('#lens rect[fill="transparent"]').nth(i).tap(); const off = differ(await e.evaluate(READ), { ...five, ...yearCard(D, y) }); await e.locator('#yc .clr').tap(); const s = await e.evaluate(LISTED), wrong = mislisted(D, meets(D, y), s);
         ok(!off.length && !wrong.length && s.title.startsWith(`التقاء الإمارة بالوزارة في سجل القطاع، ${y}: `), `board 5, ${y}: its card, and the register's events that its button opens`, [...off, ...wrong, s.title].slice(0, 3).join(' | ')); await e.goBack(); await e.waitForTimeout(200); }
       ok(/#5$/.test(e.url()), 'board 5: Back stays on it', e.url()); await e.close();
-    })(),
+    },
   ]);
   ok(!log.length, 'no console errors', log.join(' | '));
   await ctx.close();
@@ -398,9 +403,9 @@ function framing(browser, tag, size) {
 for (const e of ENGINES) {
   const browser = await pw[e].launch(e === 'chromium' ? { channel: process.env.PW_CHANNEL || 'chromium', args: ARGS } : {});
   const only = opt('only', ''), part = k => !only || only === k;
-  await Promise.all([...(part('layout') ? SIZES.map(s => layout(browser, e, s)) : []), part('content') && content(browser, e), ...(part('content') ? [[390, 664], [360, 600]].flatMap(s => [cards(browser, e, s), flows(browser, e, s), maps(browser, e, s)]) : []), part('touch') && touch(browser, e), part('touch') && thumbs(browser, e), ...(part('touch') ? [[390, 664], [360, 600]].map(s => sheet(browser, e, s)) : [])]);
-  // six windows at a time: with more, Safari's engine stops drawing in some of them
-  const left = !part('framing') ? [] : FRAMES.filter(s => [s.join('x'), ''].includes(opt('size', ''))).flatMap(s => framing(browser, e, s)); await Promise.all(Array.from({ length: 6 }, async () => { while (left.length) await left.shift()(); }));
+  const run = (f, ...s) => () => f(browser, e, ...s), two = SIZES.slice(1, 3);
+  await few(2, [...(part('layout') ? SIZES.map(s => run(layout, s)) : []), ...(part('content') ? [run(content), ...two.flatMap(s => [cards, flows, maps].map(f => run(f, s)))] : []), ...(part('touch') ? [run(touch), run(thumbs), ...two.map(s => run(sheet, s))] : [])]);
+  await few(6, !part('framing') ? [] : FRAMES.filter(s => [s.join('x'), ''].includes(opt('size', ''))).flatMap(s => framing(browser, e, s)));
   await browser.close();
 }
 console.log(`\n${bad ? 'FAIL' : 'PASS'}: the phone view in ${ENGINES.join(' and ')}, ${good} checks passed, ${bad} failed.`);
