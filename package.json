@@ -1,7 +1,7 @@
 {
   "name": "ten-years-five-boards",
   "private": true,
-  "version": "2.0.0",
+  "version": "3.0.0",
   "description": "عشر سنوات في خمس لوحات تفاعلية — لوحة قطاع التنمية بالباحة 2016–2026",
   "type": "module",
   "engines": {
