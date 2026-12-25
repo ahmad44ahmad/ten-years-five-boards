@@ -4,7 +4,9 @@ import { ltr, pc, nf, cnt, pts, form, runs } from '../scripts/core/format.js';
 
 export const MO = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 export const LEAD = { em: 'الإمارة', br: 'فرع الوزارة ووحداته', ce: 'مركز التأهيل الشامل', ot: 'جمعيات وجهات أخرى', mi: 'الوزارة والوزير' };
-export const ROLE = { r1: 'أطلقته الإمارة', r2: 'شاركت فيه', r3: 'رعته', r4: 'أشرفت عليه', r0: 'بلا دور مسجّل للإمارة' };
+/* the events in which the register names no role of the emirate are read by who leads them (r0e, r0o). The second name says «no role» as
+   well: others also lead 19 events in which the emirate has one */
+export const ROLE = { r1: 'أطلقته الإمارة', r2: 'شاركت فيه', r3: 'رعته', r4: 'أشرفت عليه', r0e: 'تتصدره الإمارة، بلا دور موسوم', r0o: 'تتصدره جهات أخرى، بلا دور موسوم' };
 export const CROSS = { 1: 'تلتقي فيها الإمارة بالوزارة', 0: 'بقية الأحداث' };
 
 /* boards: n = the nav label, h = the headline, p = the lead paragraph */

@@ -10,13 +10,13 @@ import { CONTEXT, LINE } from '../../src/data/context.js';
 const DATA = join(fileURLToPath(new URL('../..', import.meta.url)), 'src', 'data', 'events.json');
 export const load = () => JSON.parse(readFileSync(DATA, 'utf8'));
 
-/* the approved list of 2026-12-22: 242 events, by year, topic, lead, place, turning point, meeting and centre */
+/* the approved list of 2026-12-22: 242 events, by year, topic, lead, place, turning point, meeting, centre and the emirate's role (r0: none named) */
 export const TALLY = {
   y: { 2016: 8, 2017: 11, 2018: 12, 2019: 24, 2020: 25, 2021: 16, 2022: 26, 2023: 27, 2024: 26, 2025: 33, 2026: 34 },
   t: { n: 51, c: 47, d: 28, g: 26, b: 24, o: 19, e: 16, s: 16, f: 15 },
   l: { em: 119, br: 49, ot: 38, ce: 25, mi: 11 },
   p: { mk: 9, hj: 7, ba: 7, ql: 7, bj: 6, qu: 6, aq: 6, md: 4, bh: 3, gz: 1, '': 186 },
-  m: { 1: 54, 0: 188 }, x: { 1: 64, 0: 178 }, c: { 1: 47, 0: 195 },
+  m: { 1: 54, 0: 188 }, x: { 1: 64, 0: 178 }, c: { 1: 47, 0: 195 }, r: { r1: 20, r2: 12, r3: 37, r4: 10, r0: 163 },
 };
 /* board 5, a count of its own: posts examined, events, events shared with the ministry */
 export const XL = {
@@ -85,18 +85,41 @@ export function misread(D, list, got, fixed) {
     if (g.lines > 5) bad.push(`${who} takes ${g.lines} lines`); if (g.out) bad.push(`${who} is cut off`); if (fixed && g.grown) bad.push(`${who} makes the row ${g.grown}px taller`); return bad; });
 }
 
+/* board 2 under a lens (l, x or r) and a selection: each group's share of turning points, and the events of every node. The events in which
+   the register names no role of the emirate are told apart by who leads them */
+export function paths(D, copy, lens = 'l', { t, mo, l, k, y = [2016, 2026] } = {}) {
+  const ev = D.ev.filter(e => e.t && (!t || e.t === t) && (!mo || e.mo === mo) && (!l || e.l === l) && (!k || e[k]) && e.y >= y[0] && e.y <= y[1]);
+  const side = { l: e => copy.LEAD[e.l], x: e => copy.CROSS[e.x], r: e => copy.ROLE[e.r === 'r0' ? (e.l === 'em' ? 'r0e' : 'r0o') : e.r] }[lens], by = f => ev.reduce((o, e) => { (o[f(e)] ||= []).push(e); return o; }, {}), count = o => Object.fromEntries(Object.entries(o).map(([name, v]) => [name, n(v)]));
+  return { rates: Object.fromEntries(Object.entries(by(side)).map(([name, v]) => [name, [pct(m(v), n(v)), m(v), n(v)]])), nodes: { groups: count(by(side)), topics: count(by(e => D.names[e.t])) } };
+}
+/* runs inside the page, on board 2: makes each selection by the page's own controls (a lead or a month is chosen on board 1), and gives back
+   what the board reads, the labels that lie on one another, and those that stand out of the drawing. window.__read is READ, below */
+export const FLOWS = ([list, lens, names]) => {
+  const q = s => document.querySelector(s), press = (s, v) => [...document.querySelectorAll(s)].find(v).click(), K = window.__K || 1, board = i => document.querySelectorAll('nav button')[i].click();
+  press('.lens button', b => b.dataset.v === lens);
+  return list.map(({ t, l, y, k, mo }) => {
+    q('#clear').click(); if (l || mo) { board(0); if (l) press('#dleg button', b => b.getAttribute('aria-label') === names[l]); if (mo) document.querySelectorAll('#clock [fill="transparent"]')[mo - 1].dispatchEvent(new MouseEvent('click', { bubbles: true })); board(1); }
+    if (t) { q('#topic').value = t; q('#topic').dispatchEvent(new Event('change')); } if (k) press('.kind button', b => b.dataset.v === k); if (y) { press('.yrs button', b => +b.dataset.v === y[0]); if (y[1] !== y[0]) press('.yrs button', b => +b.dataset.v === y[1]); }
+    const box = q('#flow').getBoundingClientRect(), g = [...document.querySelectorAll('#flow text')].map(x => [x.textContent, x.getBoundingClientRect()]), hits = [], out = [];
+    g.forEach(([a, r], i) => { const over = Math.max(box.left - r.left, r.right - box.right, box.top - r.top, r.bottom - box.bottom) / K; if (over > 4) out.push(`${a} (${over.toFixed(1)}px)`); g.slice(i + 1).forEach(([b, z]) => { if (Math.min(r.right, z.right) - Math.max(r.left, z.left) > 2 * K && Math.min(r.bottom, z.bottom) - Math.max(r.top, z.top) > .34 * Math.min(r.height, z.height)) hits.push(`«${a}» on «${b}»`); }); });
+    return { ...window.__read(), hits, out };
+  });
+};
+/* what is wrong with them, a line each */
+export const misflow = (D, copy, lens, list, got) => list.flatMap((s, i) => { const who = `«${lens}» ${JSON.stringify(s)}`, g = got[i]; return [...differ(g, paths(D, copy, lens, s)), g.hits.length && 'labels on labels: ' + g.hits.slice(0, 2).join(', '), g.out.length && 'out of the drawing: ' + g.out.slice(0, 2).join(', ')].filter(Boolean).map(w => `${who} ${w}`); });
+
 /* names the page gives the groups; copy = src/data/copy.js, which is data, not drawing */
 export function expected(D, copy) {
-  const EV = D.ev.filter(e => e.t), BY = new Map(D.ev.map(e => [e.i, e])), { LEAD, CROSS, ROLE, PL, MO } = copy;
+  const EV = D.ev.filter(e => e.t), BY = new Map(D.ev.map(e => [e.i, e])), { LEAD, PL, MO } = copy;
   const group = (names, k) => Object.fromEntries(Object.entries(names).map(([v, name]) => [name, EV.filter(e => String(e[k]) === v)]).filter(a => a[1].length));
   const map = (o, f) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, f(v)]));
-  const byYear = ev => YEARS.map(y => n(ev.filter(e => e.y === y))), rates = g => map(g, v => [pct(m(v), n(v)), m(v), n(v)]);
+  const byYear = ev => YEARS.map(y => n(ev.filter(e => e.y === y)));
   const place = Object.fromEntries(Object.keys(PL).map(k => [k === 'ba' ? 'رغدان' : PL[k][0], EV.filter(e => e.p === k)]));
   const TH = D.th.map(t => { const ev = t.ids.map(i => BY.get(i)), c = {}; ev.forEach(e => { c[e.y] = (c[e.y] || 0) + 1; }); return { ...t, c }; });
   const first = [...new Set(TH.map(t => t.a))], old = TH.filter(t => t.a <= 2019);
   const kpi = [n(EV), m(EV), n(EV.filter(e => e.x)), n(EV.filter(e => e.c))];
   return {
-    lens: { x: rates(group(CROSS, 'x')), r: rates(group(ROLE, 'r')) }, // board 2 under its two other lenses
+    lens: { x: paths(D, copy, 'x'), r: paths(D, copy, 'r') }, // board 2 under its two other lenses
     1: {
       kpi,
       heat: map(group(D.names, 't'), v => [...byYear(v), n(v)]),
@@ -105,7 +128,7 @@ export function expected(D, copy) {
       lead: map(group(LEAD, 'l'), v => [n(v), m(v), ...(n(v) < 10 ? [] : [pct(m(v), n(v))])]),
       says: reading(D),
     },
-    2: { kpi, rates: rates(group(LEAD, 'l')) },
+    2: { kpi, ...paths(D, copy) },
     3: { kpi, places: map(place, v => [...byYear(v), n(v)]), named: [n(EV.filter(e => e.p)), n(EV)], dots: [n(EV.filter(e => e.p)), n(EV)] },
     4: {
       kpi: [n(TH), n(TH.filter(t => t.z >= 2025)), n(TH.filter(t => t.z < 2025))],
@@ -128,7 +151,9 @@ export const READ = () => {
   if (b === 1) return { kpi, heat: rows('#heat', 12), years: all('#heat .yb span').map(x => +txt(x)),
     months: Object.fromEntries(all('#clock [fill="transparent"]').map(x => x.getAttribute('aria-label')).map(s => [s.split(' ')[0], num(s)])),
     lead: Object.fromEntries(all('#dleg li').map(x => [txt(x.querySelector('span')), nums(txt(x.querySelector('span:last-child')))])), says: all('#ins li').map(x => nums(txt(x))) };
-  if (b === 2) return { kpi, rates: Object.fromEntries(all('#rate button').map(x => [txt(x.querySelector('.n span')), [...nums(txt(x.querySelector('b'))), ...nums(txt(x.querySelector('.note')))]])) };
+  if (b === 2) return { kpi, rates: Object.fromEntries(all('#rate button').map(x => [txt(x.querySelector('.n span')), [...nums(txt(x.querySelector('b'))), ...nums(txt(x.querySelector('.note')))]])),
+    // the nodes by their colour: groups navy, topics teal; on a phone the name is on the node and its label together
+    nodes: Object.fromEntries([['groups', '#0F3144'], ['topics', '#269798']].map(([k, c]) => [k, Object.fromEntries(all(`#flow rect[fill="${c}"]`).map(x => (x.closest('[aria-label][role=button]')).getAttribute('aria-label').match(/^(.+?) (\d+ [^ ،]+|حدث واحد|حدثان)(،.*)?$/)).map(a => [a[1], num(a[2])]))])) };
   if (b === 3) return { kpi, places: rows('#pm', 12), named: nums(txt(document.querySelector('#wh'))), dots: [all('#wf i.f').length, all('#wf i').length] };
   if (b === 4) { const lanes = {}; all('#ln .r:not(.hd)').forEach(r => { const o = lanes[txt(r.querySelector('.nm'))] = {}; r.querySelectorAll('.tk b').forEach(c => { o[c.getAttribute('aria-label').slice(-4)] = +txt(c); }); });
     return { kpi, lanes, matrix: Object.fromEntries(Object.entries(rows('#co', 11)).map(([k, v]) => [k.slice(0, 4), v])), curve: all('#surv [fill="transparent"]').map(x => nums(x.getAttribute('aria-label').split('، ')[1]).slice(0, 2)) }; }

@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT } from '../build.mjs';
-import { B, FT, LENS, PL } from '../../src/data/copy.js';
+import { B, FT, LENS, PL, ROLE } from '../../src/data/copy.js';
 import { CONTEXT, GOV, LINE } from '../../src/data/context.js';
 import { sum, pc, nf } from '../../src/scripts/core/format.js';
 import { drift, load } from './figures.mjs';
@@ -101,6 +101,17 @@ const card = [
   ['each topic with a line has a figure that is shown, and of its own', Object.entries(LINE).filter(([t, id]) => !C[id]?.show || C[id].topic !== t).join() || 'none', 'none'],
 ];
 
+/* board 2's lens «the emirate's role»: the events with no role named are shown in two groups, by who leads them. The same: held to figures typed by hand */
+const none = EV.filter(e => e.r === 'r0'), own = none.filter(e => e.l === 'em'), others = none.filter(e => e.l !== 'em');
+const lens = [
+  ['turning points with no role named, where the emirate leads and where others do', pair(own) + ', ' + pair(others), '8 of 59, 21 of 104'],
+  ['their shares as printed', [own, others].map(v => Math.round(100 * sum(v, 'm') / v.length)).join(), '14,20'],
+  ['the two are all the events with no role named', own.length + others.length + ':' + none.length, '163:163'],
+  ['seven of the others\' are meetings: they may not be called independent', String(sum(others, 'x')), '7'],
+  ['others also lead 19 events with a role: the group\'s name has to say «no role»', String(EV.filter(e => e.l !== 'em' && e.r !== 'r0').length) + ':' + ROLE.r0o.includes('بلا دور'), '19:true'],
+  ['the six groups and their sum', ['r1', 'r2', 'r3', 'r4'].map(r => EV.filter(e => e.r === r).length).concat(own.length, others.length).join('+') + '=' + EV.length + ':' + Object.keys(ROLE).join(), '20+12+37+10+59+104=242:r1,r2,r3,r4,r0e,r0o'],
+];
+
 let bad = slips.length;
 console.log(slips.length ? 'FAIL  the data part from the approved register: ' + slips.join('; ') : 'ok    the data meet the totals of the approved register, group by group and year by year');
 for (const [copy, says, is, want] of checks) {
@@ -110,7 +121,8 @@ for (const [copy, says, is, want] of checks) {
 }
 for (const [what, is, want] of rules) { const ok = is === want; if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'}  context: ${what}${ok ? '' : `: ${is}, not ${want}`}`); }
 for (const [what, is, want] of card) { const ok = is === want; if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'}  reading card: ${what}${ok ? '' : `: ${is}, not ${want}`}`); }
+for (const [what, is, want] of lens) { const ok = is === want; if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'}  the emirate's role: ${what}${ok ? '' : `: ${is}, not ${want}`}`); }
 const wrong = checks.filter(([copy, says, is, want]) => !copy.includes(says) || is !== want).length;
-console.log(`\n${bad ? 'FAIL' : 'PASS'}: ${checks.length - wrong} of ${checks.length} quoted figures agree with the data, and ${rules.length} rules of the context figures and ${card.length} of the reading card were read.`);
+console.log(`\n${bad ? 'FAIL' : 'PASS'}: ${checks.length - wrong} of ${checks.length} quoted figures agree with the data, and ${rules.length} rules of the context figures, ${card.length} of the reading card and ${lens.length} of the emirate's role were read.`);
 console.log('Not checkable from the data: the caravan\'s eighth stop (board 3 note), the cover\'s 3,428 posts and the plans on board 5.');
 process.exit(bad ? 1 : 0);

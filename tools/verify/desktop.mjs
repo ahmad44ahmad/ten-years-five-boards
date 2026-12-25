@@ -14,7 +14,7 @@ import { chromium } from 'playwright';
 import { ROOT } from '../build.mjs';
 import * as copy from '../../src/data/copy.js';
 import { ARGS } from './compare.mjs';
-import { CARDS, CLIPBOARD, FAINT, MEAN, ORDER, PUBLISHED, READ, REF, SAID, WINDOW, differ, expected, headline, load, misread, misshown, selections, topicOrder } from './figures.mjs';
+import { CARDS, CLIPBOARD, FAINT, FLOWS, MEAN, ORDER, PUBLISHED, READ, REF, SAID, WINDOW, differ, expected, headline, load, misflow, misread, misshown, selections, topicOrder } from './figures.mjs';
 
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : args[i + 1]; };
 const file = opt('new', join(ROOT, 'dist', 'index.html')), href = f => /^https?:/.test(f) ? f : pathToFileURL(resolve(f)).href;
@@ -106,8 +106,18 @@ const ACTS = ({ browser, open, check, looks, reads, kpi, dlg, calm }) => [
   },
   async () => {
     const { p, done } = await open(2, LAPTOP);
-    for (const v of ['x', 'r']) { await p.locator(`.lens button[data-v="${v}"]`).click(); await reads(p, 2, `board 2 by «${copy.LENS[v].n}»`, { rates: WANT.lens[v] }); check((await p.locator('h1').innerHTML()) === copy.LENS[v].h, `board 2 by «${copy.LENS[v].n}»: its own headline`); await looks(p, `board 2 by «${copy.LENS[v].n}»`); }
+    for (const v of ['x', 'r']) { await p.locator(`.lens button[data-v="${v}"]`).click(); await reads(p, 2, `board 2 by «${copy.LENS[v].n}»`, WANT.lens[v]); check((await p.locator('h1').innerHTML()) === copy.LENS[v].h, `board 2 by «${copy.LENS[v].n}»: its own headline`); await looks(p, `board 2 by «${copy.LENS[v].n}»`); }
     await done('the lenses');
+  },
+  ...['l', 'x', 'r'].map(v => async () => {
+    // board 2 under each lens and every topic, lead, year, month and kind, and a topic with each of the others
+    const { p, done } = await open(2, [1560, 900]), list = selections(load()); await p.evaluate(`window.__read = ${READ}`); const wrong = misflow(load(), copy, v, list, await p.evaluate(FLOWS, [list, v, copy.LEAD]));
+    check(list.length > 150 && !wrong.length, `board 2 by «${copy.LENS[v].n}» under ${list.length} selections: the figures of the data, no label on another or out of the drawing`, `${wrong.length}: ` + wrong.slice(0, 4).join(' | ')); await done(`board 2 by «${copy.LENS[v].n}» swept`);
+  }),
+  async () => {
+    // an empty selection leaves no figure of the one before it
+    const { p, done } = await open(2, LAPTOP), D = load(), [t, y] = Object.keys(D.names).flatMap(t => Object.keys(WANT[1].months).length ? Array.from({ length: 11 }, (_, i) => [t, 2016 + i]) : []).find(([t, y]) => !D.ev.some(e => e.t === t && e.y === y));
+    await p.selectOption('#topic', t); await p.locator(`.yrs button[data-v="${y}"]`).click(); const left = await p.evaluate(() => [document.querySelector('.kpi b').textContent, document.querySelectorAll('#rate button').length, document.querySelectorAll('#flow text').length].join()); check(left === '0,0,1', 'board 2 with no events left says so, and shows no figure', left); await done('board 2, empty');
   },
   async () => {
     const { p, done } = await open(3, LAPTOP, { fake: true }); await p.locator('#play').click(); check((await kpi(p)).startsWith('8,'), 'board 3 plays from 2016', await kpi(p));
