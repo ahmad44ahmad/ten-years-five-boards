@@ -62,7 +62,15 @@ How `diff:v1` compares:
   workbook there. Never edit an event here by hand: correct it in the register and export again. Board 5 (`xl`) is a count of its own.
 - Keep RTL, the identity tokens in `:root` (navy #0F3144, teal #269798, orange #F7941D, ...) and HRSD Gov.
 - `src/data/context.js` holds official figures for context, each with its period and source. They are never added to the counts of
-  events, and nothing is compared across two `series`. `show: false` stays unshown.
+  events, and nothing is compared across two `series`. `show: false` stays unshown. They appear in two places: the window
+  «أرقام رسمية للسياق» (`official.js`: listed by topic, never charted) and the last line of board 1's reading card (`LINE`).
+- Board 1's reading card (`ins()` in decade.js, its sentences in `SAYS`, copy.js) has five lines at most. A share always comes with its
+  count, and under ten events the counts stand alone. `reading()` in figures.mjs computes the same lines apart from the page, and `verify`
+  and `verify:phone` compare them under 174 selections: a new sentence changes both.
+- The heat map orders its topics by the whole decade's totals, whatever is selected or playing; `TP` keeps its own order for the rest.
+  The dotted ring round the clock is the average month: absent while the years play, so board 1 is drawn once more when they end.
+- A dialog opens and closes through `core/sheet.js` (Back on the phone, the click beside it). The arrow keys rest while any is open.
+- HRSD Gov draws «·» on the baseline, where it reads as a decimal point: never put it between two numbers.
 - A pressed button takes `--on`, `--on-ink` and `--on-line` (layout.css): white on teal is 3.52 to 1, and the checks ask for 4.5.
 - The link to a selection (`src/scripts/share.js`): `#1:k=c,y=2021-2026` on the page's address, or on `og:url`
   inside a frame, where the older `execCommand` goes first and nothing is awaited before it (`core/copy.js`). It is read once, at the opening,
@@ -78,7 +86,7 @@ How `diff:v1` compares:
   lets the years go on (`core/frame.js`, the same file in the labour dashboard: change both). The opening waits until 70%
   of the clock has come to rest there, and never scrolls by itself. `phone.mjs` checks both (`--only framing`).
 - `compare.mjs` leaves out by name what the laptop stage gained after v1 (`SHOT`, `DOM`): the filter bar's pixels, the pressed
-  buttons' colours, the numbers as buttons, `#copy`, the navy bar's run to the window's edges. Never widen the tolerance.
+  buttons' colours, the numbers as buttons, `#copy`, `#ctx`, the navy bar's run to the window's edges. Never widen the tolerance.
 - The phone view is judged by `phone.mjs`: no sideways scroll, no label on another, no text under 12 px, every figure
   as computed from the data, every sentence as the copy has it. Look at it in WebKit too: most readers open the link on an iPhone.
 - `box()` divides measured sizes by `__K`; `#tip` lives outside the body.
