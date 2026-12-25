@@ -59,6 +59,9 @@ function phoneRender(es) {
 }
 
 function go(i) {
+  // left while its years play, a board gives the decade back: the next one would show the years so far as if they had been chosen. What the reader has
+  // held stays, and the board's own tab only holds it
+  if (st.run && i !== st.b) Object.assign(st, { grow: false, y0: 2016, y1: 2026 });
   stop(); st.b = i; document.body.dataset.b = i; history.replaceState(null, '', '#' + (i + 1)); render();
   // on a phone a new board starts at its headline, under the tabs that stay in view
   if (narrow()) scrollTo(0, Math.min(scrollY, $('.top').offsetHeight - $('nav').offsetHeight));
@@ -126,7 +129,7 @@ function dragYears() {
   bar.addEventListener('click', ev => { if (moved) { ev.stopPropagation(); moved = false; } }, true);
 }
 /* the years one by one, each added to the ones before it: on board 1 a ring of the clock, on board 3 the places' dots.
-   Stopped part way it goes on from there; from the end, or from a chosen period, it starts again at 2016. */
+   Held part way it goes on from there; from the end, once the board was left while they played, or from a chosen period, it starts again at 2016. */
 /* by = the press that asked for it; the opening has none, and never moves the page under a finger that is scrolling it */
 const FRAME = { 0: { card: '#b0>.card', draw: '#clock', lean: .5 /* the first year is the ring in the middle */ }, 2: { card: '#b2>.draw', lean: .5 } };
 function play(by, tick = TICK) {

@@ -44,6 +44,12 @@ for (const e of opt('engines', process.env.PHONE_ENGINES || 'chromium').split(',
         await press(p, '#play'); await step(5); check((await kpi(p)).startsWith(UPTO[2019] + ','), who + 'the same button holds it', await kpi(p));
         await press(p, '#play'); check((await kpi(p)).startsWith(UPTO[2020] + ','), who + 'and goes on from there', await kpi(p));
         await step(8); check(await kpi(p) === '242,54,64,47' && await years(p) === 'all' && !(await corner(p)), who + 'it ends on the whole decade', await kpi(p));
+        // the board is left while its years play: the next one has the whole decade. What the reader held stays, and the board's own tab holds too
+        const tab = async n => { await press(p, `nav button:nth-child(${n})`); await p.clock.runFor(50); }; await press(p, '#play'); await step(3); await tab(2); await step(3);
+        check(await kpi(p) === '242,54,64,47' && await years(p) === 'all' && await p.locator('#play').textContent() === 'تشغيل السنوات', who + 'left while it plays, the next board has the whole decade', await kpi(p) + ' ' + await years(p));
+        await tab(1); await press(p, '#play'); await step(3); await tab(1); await step(3); check((await kpi(p)).startsWith(UPTO[2019] + ','), who + 'the board\'s own tab holds the years', await kpi(p));
+        await tab(3); await step(3); check((await kpi(p)).startsWith(UPTO[2019] + ',') && await years(p) === '2016,2017,2018,2019', who + 'and a period that was held goes with the reader', await kpi(p) + ' ' + await years(p));
+        await tab(1); await press(p, '#play'); check((await kpi(p)).startsWith(UPTO[2020] + ','), who + 'and goes on from there', await kpi(p)); await tab(2); await tab(1); await press(p, '#play'); check((await kpi(p)).startsWith(UPTO[2016] + ','), who + 'given back, the years start again at 2016', await kpi(p));
         check(!log.length, who + 'no console errors', log.join(' | ')); await done();
       })(),
       (async () => {

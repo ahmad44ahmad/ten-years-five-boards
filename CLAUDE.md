@@ -145,7 +145,8 @@ How `diff:v1` compares:
   next-board button) is created there and removed on the way back, and the filter bar
   gets its controls back in their order (`home` in controls.js).
 - The years play on boards 1 and 3. On the first visit board 1 plays them once, fast (`intro()` in controls.js): this
-  is how a reader learns that the page moves, instead of a written instruction. Reduced motion turns it off.
+  is how a reader learns that the page moves, instead of a written instruction. Reduced motion turns it off. A board left while they play gives the decade
+  back (`go()`, not `stop()`, which the hold and the printing use too); a period that was held goes with the reader to the next board.
 - On the phone `#play` first draws the first year, then brings the chart into the band between the tabs and the dock, then
   lets the years go on (`core/frame.js`, the same file in the labour dashboard: change both). The opening waits until 70%
   of the clock has come to rest there, and never scrolls by itself. `phone.mjs` checks both (`--only framing`).
