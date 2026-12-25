@@ -93,13 +93,17 @@ async function content(browser, tag) {
   await Promise.all([1, 2, 3, 4, 5].map(async n => {
     const p = await at(n), off = differ(await p.evaluate(READ), want[n]), is = await p.evaluate(WORDS), must = words(n);
     check(!off.length, `${tag} board ${n}: the figures of the approved list`, off.join(' | '));
-    if (n === 1) for (const size of [[390, 664], [360, 600]]) {
-      await p.setViewportSize({ width: size[0], height: size[1] }); await calm(p); const list = selections(load()), wrong = misread(load(), list, await p.evaluate(CARDS, [list, copy.LEAD]));
-      check(list.length > 150 && !wrong.length, `${tag} ${size[0]} board 1: the reading card under ${list.length} selections, five lines at most, nothing cut off`, `${wrong.length}: ` + wrong.slice(0, 4).join(' | '));
-    }
     for (const k in must) { const lost = must[k].filter(s => !is[k].includes(s)); check(!lost.length, `${tag} board ${n}: «${k}» in full, as the copy has it`, lost.map(s => s.slice(0, 90)).join(' | ')); }
   }));
   await ctx.close();
+}
+
+/* board 1's reading card under every topic, lead, year, month and kind, and a topic with each of the others; shared out among a few
+   pages, since every selection draws the board anew */
+async function cards(browser, tag, size) {
+  const list = selections(load()), share = Array.from({ length: 3 }, (_, i) => list.filter((_, k) => k % 3 === i)), { ctx, at, log } = await phone(browser, size);
+  const wrong = (await Promise.all(share.map(async part => misread(load(), part, await (await at(1)).evaluate(CARDS, [part, copy.LEAD]))))).flat();
+  check(list.length > 150 && !wrong.length && !log.length, `${tag} ${size[0]} board 1: the reading card under ${list.length} selections, five lines at most, nothing cut off`, `${wrong.length}: ` + [...wrong.slice(0, 4), ...log].join(' | ')); await ctx.close();
 }
 
 async function touch(browser, tag) {
@@ -299,7 +303,7 @@ function framing(browser, tag, size) {
 for (const e of ENGINES) {
   const browser = await pw[e].launch(e === 'chromium' ? { channel: process.env.PW_CHANNEL || 'chromium', args: ARGS } : {});
   const only = opt('only', ''), part = k => !only || only === k;
-  await Promise.all([...(part('layout') ? SIZES.map(s => layout(browser, e, s)) : []), part('content') && content(browser, e), part('touch') && touch(browser, e)]);
+  await Promise.all([...(part('layout') ? SIZES.map(s => layout(browser, e, s)) : []), part('content') && content(browser, e), ...(part('content') ? [[390, 664], [360, 600]].map(s => cards(browser, e, s)) : []), part('touch') && touch(browser, e)]);
   // six windows at a time: with more, Safari's engine stops drawing in some of them
   const left = !part('framing') ? [] : FRAMES.filter(s => [s.join('x'), ''].includes(opt('size', ''))).flatMap(s => framing(browser, e, s)); await Promise.all(Array.from({ length: 6 }, async () => { while (left.length) await left.shift()(); }));
   await browser.close();
