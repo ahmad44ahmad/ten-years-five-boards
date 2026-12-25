@@ -17,7 +17,7 @@ await page.addInitScript(CLIPBOARD, 'hand');
 const errors = []; page.on('pageerror', e => errors.push(e.message)); page.on('console', m => m.type() === 'error' && errors.push(m.text()));
 let bad = 0;
 const check = (ok, what) => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'}  ${what}`); };
-/* a fresh load: going from #1 to #2 on the same file is only a hash change, which the page does not follow */
+/* a fresh load: going from #1 to #2 on the same file is only a hash change, which the page follows without loading anything */
 const ready = async n => { await page.goto('about:blank'); await page.goto(pathToFileURL(file).href + '#' + n); await page.waitForFunction(() => document.querySelector('.kpi')?.childElementCount > 0); };
 const focused = () => page.evaluate(() => { const a = document.activeElement; return { id: a.closest('svg')?.id || a.id, label: a.getAttribute('aria-label'), role: a.getAttribute('role'), outline: getComputedStyle(a).outlineStyle }; });
 const tipShown = () => page.evaluate(() => document.querySelector('#tip').style.display === 'block');

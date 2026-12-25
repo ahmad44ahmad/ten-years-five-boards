@@ -85,7 +85,8 @@ export async function build({ minify = true, out = join(ROOT, 'dist', 'index.htm
   html = includes(html);
   html = data(html);
   html = await scripts(html, minify);
-  if (/data-src=|build:include|<link /.test(html)) fail('a build marker was left unresolved');
+  // one link may stay: the tab's icon, written into the page itself
+  if (/data-src=|build:include|<link (?!rel="icon" href="data:)/.test(html)) fail('a build marker was left unresolved');
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, html);
   // the link-preview picture: read by WhatsApp and the like from the published address, never by the page

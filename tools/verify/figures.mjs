@@ -67,21 +67,31 @@ export function selections(D) {
   const T = Object.keys(D.names).map(t => ({ t })), L = Object.keys(TALLY.l).map(l => ({ l })), Y = YEARS.map(y => ({ y: [y, y] })), K = ['m', 'x', 'c'].map(k => ({ k }));
   return [{}, ...T, ...L, ...Y, ...K, ...YEARS.concat(2027).map((_, i) => ({ mo: i + 1 })), { y: [2016, 2020] }, { t: 'c', y: [2021, 2026] }, { t: 'c', k: 'c' }, ...T.flatMap(a => [...L, ...Y, ...K].map(b => ({ ...a, ...b })))].filter(s => reading(D, s));
 }
+/* the numbers in the middle of the clock and of the ring of leads, each with its word: which form a number takes is asked of the language's own rules, not of the page.
+   100, 101, 200 take the singular, as 1 does. MIDDLE runs inside the page; tight = the word stands out of the ring it is in */
+const ARABIC = new Intl.PluralRules('ar'), word = (k, [one, two, few, many]) => ({ zero: few, one, two, few, many, other: one })[ARABIC.select(k)];
+export const middle = (D, sel) => { const ev = shown(D, sel); return { clock: `${n(ev)} ${word(n(ev), ['حدث', 'حدثان', 'أحداث', 'حدثاً'])}`, ring: `${m(ev)} ${word(m(ev), ['نقطة فارقة', 'نقطتان فارقتان', 'نقاط فارقة', 'نقطة فارقة'])}`, tight: false }; };
+export const MIDDLE = () => {
+  const last = q => [...document.querySelector(q).children].filter(x => x.tagName === 'text').slice(-2), say = q => last(q).map(x => x.textContent).join(' '), s = document.querySelector('#donut'), v = s.viewBox.baseVal, b = last('#donut')[1].getBBox();
+  const inner = Math.min(...[...s.querySelectorAll('path')].flatMap(x => [...x.getAttribute('d').matchAll(/A([\d.]+)/g)].map(a => +a[1]))), far = Math.max(...[b.x, b.x + b.width].flatMap(x => [b.y, b.y + b.height].map(y => Math.hypot(x - v.width / 2, y - v.height / 2))));
+  return { clock: say('#clock'), ring: say('#donut'), tight: far > inner };
+};
 /* runs inside the page: makes each selection by the page's own controls, and gives back what the card then reads, in how many lines, and what
-   is cut off or pushed. names = LEAD of copy.js, by which the legend's buttons are called */
+   is cut off or pushed. names = LEAD of copy.js, with which the names of the legend's buttons begin. The page needs KIT, below, first */
 export const CARDS = ([list, names]) => {
   const q = s => document.querySelector(s), press = (s, v) => [...document.querySelectorAll(s)].find(v).click(), K = window.__K || 1, card = q('#ins').closest('.card'), tall = () => Math.round(q('#b0 .low').getBoundingClientRect().height / K);
   const nums = s => (s.replace(/(\d),(?=\d{3})/g, '$1').match(/\d+(\.\d+)?/g) || []).map(Number), was = tall();
   return list.map(({ t, l, y, k, mo }) => {
-    q('#clear').click(); if (t) { q('#topic').value = t; q('#topic').dispatchEvent(new Event('change')); } if (l) press('#dleg button', b => b.getAttribute('aria-label') === names[l]); if (k) press('.kind button', b => b.dataset.v === k);
+    q('#clear').click(); if (t) { q('#topic').value = t; q('#topic').dispatchEvent(new Event('change')); } if (l) press('#dleg button', b => b.getAttribute('aria-label').startsWith(names[l] + '،')); if (k) press('.kind button', b => b.dataset.v === k);
     if (mo) document.querySelectorAll('#clock [fill="transparent"]')[mo - 1].dispatchEvent(new MouseEvent('click', { bubbles: true })); if (y) { press('.yrs button', b => +b.dataset.v === y[0]); if (y[1] !== y[0]) press('.yrs button', b => +b.dataset.v === y[1]); }
     const li = [...document.querySelectorAll('#ins li')], c = card.getBoundingClientRect(), lines = li.map(n => { const r = document.createRange(); r.selectNodeContents(n); return Math.round(r.getBoundingClientRect().height / K / parseFloat(getComputedStyle(n).lineHeight)) || 1; });
-    return { says: li.map(n => nums(n.textContent)), text: li.map(n => n.textContent).join(' | '), lines: lines.reduce((a, b) => a + b, 0), grown: tall() - was, out: li.some(n => { const r = n.getBoundingClientRect(); return r.bottom > c.bottom + 1 || r.left < c.left || r.right > c.right || n.scrollWidth > n.clientWidth + 1 || n.scrollHeight > n.clientHeight + 1; }) };
+    return { middle: window.__middle(), says: li.map(n => nums(n.textContent)), text: li.map(n => n.textContent).join(' | '), lines: lines.reduce((a, b) => a + b, 0), grown: tall() - was, out: li.some(n => { const r = n.getBoundingClientRect(); return r.bottom > c.bottom + 1 || r.left < c.left || r.right > c.right || n.scrollWidth > n.clientWidth + 1 || n.scrollHeight > n.clientHeight + 1; }) };
   });
 };
 /* what is wrong with them, a line each. fixed: the card shares its row with others, and may not make it taller */
 export function misread(D, list, got, fixed) {
   return list.flatMap((s, i) => { const g = got[i], who = JSON.stringify(s), want = reading(D, s), bad = [];
+    const mid = JSON.stringify(middle(D, s)); if (JSON.stringify(g.middle) !== mid) bad.push(`${who} in the middle of the clock and the ring ${JSON.stringify(g.middle)}, not ${mid}`);
     if (JSON.stringify(g.says) !== JSON.stringify(want)) bad.push(`${who} reads «${g.text}», the data give ${JSON.stringify(want)}`);
     if (g.lines > 5) bad.push(`${who} takes ${g.lines} lines`); if (g.out) bad.push(`${who} is cut off`); if (fixed && g.grown) bad.push(`${who} makes the row ${g.grown}px taller`); return bad; });
 }
@@ -100,7 +110,7 @@ export const uneven = bars => { const most = Math.max(...bars.map(b => b[0])); r
 /* runs inside the page: makes a selection by the page's own controls. home = the board to come back to (a lead or a month is chosen on board 1) */
 const PICK = ({ t, l, y, k, mo }, home, names) => {
   const q = s => document.querySelector(s), press = (s, v) => [...document.querySelectorAll(s)].find(v).click(), board = i => document.querySelectorAll('nav button')[i].click();
-  q('#clear').click(); if (l || mo) { board(0); if (l) press('#dleg button', b => b.getAttribute('aria-label') === names[l]); if (mo) document.querySelectorAll('#clock [fill="transparent"]')[mo - 1].dispatchEvent(new MouseEvent('click', { bubbles: true })); board(home); }
+  q('#clear').click(); if (l || mo) { board(0); if (l) press('#dleg button', b => b.getAttribute('aria-label').startsWith(names[l] + '،')); if (mo) document.querySelectorAll('#clock [fill="transparent"]')[mo - 1].dispatchEvent(new MouseEvent('click', { bubbles: true })); board(home); }
   if (t) { q('#topic').value = t; q('#topic').dispatchEvent(new Event('change')); } if (k) press('.kind button', b => b.dataset.v === k); if (y) { press('.yrs button', b => +b.dataset.v === y[0]); if (y[1] !== y[0]) press('.yrs button', b => +b.dataset.v === y[1]); }
 };
 /* runs inside the page, on board 2: under each selection what the board reads, the labels that lie on one another, and those that stand out of
@@ -202,12 +212,16 @@ export const yearCard = (D, y) => { const r = D.xl.find(a => a.y === y), top = M
 /* the window of events. What an event says there, word for word, and the badge of its source: OFFICIAL is typed by hand here too */
 const OFFICIAL = ['Emara_Albaha', 'HRSD_SA', 'SPAregions', 'واس', 'hrsd.gov.sa', 'Ahmed_S_Alrajhi'], bare = s => s.replace(/<[^>]+>/g, '');
 const says = (D, e) => [bare(e.e), bare([e.w, D.names[e.t], e.m ? 'نقطة فارقة' : '', e.n].filter(Boolean).join(' · ')), `المصدر: ${e.s} ${OFFICIAL.includes(e.s) ? 'مصدر رسمي' : 'مصدر علني آخر'}`];
+/* the month's name is searched too, and shown nowhere on an event: typed by hand, as the names of the sources are */
+const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 /* one spelling for several, by a table of its own */
-const ALIKE = Object.fromEntries(['أا', 'إا', 'آا', 'ةه', 'ىي', ...[...'0123456789'].flatMap((d, i) => [String.fromCharCode(0x660 + i) + d, String.fromCharCode(0x6F0 + i) + d])].map(([a, b]) => [a, b])), alike = s => [...s.toLowerCase()].filter(c => !/[\u0640\u064B-\u0652]/.test(c)).map(c => ALIKE[c] ?? c).join('');
-export const SEARCHES = ['', 'أمير منطقة الباحة', 'امير منطقه الباحه', 'أَمِير', '2024', '٢٠٢٤', '12/2023', 'نقطة فارقة', 'مصدر رسمي', 'علني اخر', 'emara_albaha', 'ذوي  الإعاقة قلوة', 'الأسرة المنتجة', 'مبـــادرة', 'لا يوجد هذا'];
+const ALIKE = Object.fromEntries(['أا', 'إا', 'آا', 'ةه', 'ىي', 'ئي', 'ؤو', ...[...'0123456789'].flatMap((d, i) => [String.fromCharCode(0x660 + i) + d, String.fromCharCode(0x6F0 + i) + d])].map(([a, b]) => [a, b])), alike = s => [...s.toLowerCase()].filter(c => !/[\u0640\u064B-\u0652]/.test(c)).map(c => ALIKE[c] ?? c).join('');
+/* the events that three of the searches find, typed here so that the data and the rule above are held to them: a word typed without the hamza of its waw, one without the hamza of its ya, and a month */
+export const FOUND = { 'موسسة': 9, 'جايزة': 12, 'ديسمبر': 50 };
+export const SEARCHES = ['', 'أمير منطقة الباحة', 'امير منطقه الباحه', 'أَمِير', '2024', '٢٠٢٤', '12/2023', 'نقطة فارقة', 'مصدر رسمي', 'علني اخر', 'emara_albaha', 'ذوي  الإعاقة قلوة', 'الأسرة المنتجة', 'مبـــادرة', 'لا يوجد هذا', ...Object.keys(FOUND)];
 /* what the list must hold for these events, a search and the turning points alone: each year with its count and its events, and the line that counts them */
 export function listed(D, ev, find = '', only = false) {
-  const words = alike(find).split(/\s+/).filter(Boolean), on = ev.filter(e => (!only || e.m) && words.every(w => alike(says(D, e).join(' ')).includes(w))), years = [...new Set(ev.map(e => e.y))];
+  const words = alike(find).split(/\s+/).filter(Boolean), on = ev.filter(e => (!only || e.m) && words.every(w => alike([...says(D, e), MONTHS[e.mo - 1]].join(' ')).includes(w))), years = [...new Set(ev.map(e => e.y))];
   return { years: years.length > 1 ? Object.fromEntries(years.map(y => [y, n(on.filter(e => e.y === y))]).filter(a => a[1])) : {}, events: on.map(e => says(D, e).join(' | ')).sort(), line: !words.length && !only ? '' : n(on) ? `المعروض: ${n(on)} من ${n(ev)}` : 'لا حدث يطابق البحث', points: [0, n(ev)].includes(m(ev)) ? '' : `النقاط الفارقة (${m(ev)})` };
 }
 /* runs inside the page: the same as a reader sees it, and how it stands. __sift types a search and presses the turning points' button when it has to */
@@ -223,6 +237,7 @@ export const SIFT = ([find, only]) => { const q = s => document.querySelector(s)
 /* what is wrong with it, a line each */
 export function mislisted(D, ev, is, find = '', only = false) {
   const { title, open, field, on, held, wide, small, cut, ...rest } = is, who = `«${find}»${only ? ' with the turning points alone' : ''}`;
+  if (!only && ev.length === D.ev.length && FOUND[find] && is.events.length !== FOUND[find]) return [`${who} finds ${is.events.length} events, not ${FOUND[find]}`];
   return [...differ(rest, listed(D, ev, find, only)), !open && 'it is not open', !held && 'a year\'s heading and its events part, or the dates are out of order', wide > 0 && `it scrolls sideways, ${wide}px`, small && `${small} texts under 12px`, cut && `cut off: ${cut}`].filter(Boolean).map(w => `${who} ${w.slice(0, 260)}`);
 }
 
@@ -306,9 +321,17 @@ export const READ = () => {
     })() };
 };
 
-/* what FLOWS and MAPS need in the page before they run */
-export const KIT = `window.__read = ${READ}; window.__thick = ${THICK}; window.__pick = ${PICK}; window.__clear = ${CLEAR}`;
+/* what CARDS, FLOWS and MAPS need in the page before they run */
+export const KIT = `window.__read = ${READ}; window.__thick = ${THICK}; window.__pick = ${PICK}; window.__clear = ${CLEAR}; window.__middle = ${MIDDLE}`;
 
+/* runs inside the page: the cells of the heat map that promise what they do not hold, or hold what they do not promise: one with no events is disabled by its
+   name for a screen reader, points at nothing, and says that there are none */
+export const IDLE = () => { const all = [...document.querySelectorAll('#heat button.c')], empty = all.filter(b => !b.textContent); return { empty: empty.length, wrong: all.filter(b => { const on = !!b.textContent, name = b.getAttribute('aria-label') || ''; return on !== b.classList.contains('hit') || on !== (b.getAttribute('aria-disabled') !== 'true') || on !== (getComputedStyle(b).cursor === 'pointer') || on === name.endsWith('لا أحداث') || !/20\d\d/.test(name); }).map(b => b.getAttribute('aria-label')) }; };
+/* what a button shows as a number, its name says too, for whoever hears the page and does not see it: the legend's leads, board 2's groups, board 3's years of a
+   place. CALLED runs inside the page: [the name, the numbers shown]; the share is left out of both, and a lead with no turning points names none */
+export const CALLED = () => { const nums = s => (s.match(/\d+/g) || []).map(Number), b = q => [...document.querySelectorAll(`#b${document.body.dataset.b} ${q}`)].map(x => [x.getAttribute('aria-label'), x]);
+  return [...b('#dleg button').map(([n, x]) => [n, nums(x.querySelector('span:last-child').textContent).slice(0, 2).filter((v, i) => !i || v)]), ...b('#rate button').map(([n, x]) => [n, nums(x.querySelector('.note').textContent)]), ...b('#pm button.c').map(([n, x]) => [n, nums(x.textContent)])]; };
+export const miscalled = got => got.filter(([name, shows]) => { const says = name.split('، ').slice(1).join('، ').replace(/(?:حدث|نقطة فارقة) واحدة?/g, '1').replace(/حدثان|نقطتان فارقتان/g, '2').match(/\d+/g) || []; return says.map(Number).join() !== shows.join(); }).map(([name, shows]) => `«${name}» shows ${shows.join(' and ')}`);
 /* runs inside the page: board 1's topics from the top down, and the average month as the ring draws it, measured against December's bar */
 export const ORDER = () => [...document.querySelectorAll('#heat button.lb')].map(n => [n.getBoundingClientRect().top, n.textContent]).sort((a, b) => a[0] - b[0]).map(a => a[1]);
 export const MEAN = () => { const ring = document.querySelector('#clock .mean'); if (!ring) return null; const arcs = f => [...document.querySelector(`#clock > g:nth-of-type(12) > path[fill="${f}"]:not([fill-opacity])`).getAttribute('d').matchAll(/A([\d.]+)/g)].map(m => +m[1]), foot = arcs('#F7941D')[1], head = arcs('#CFD6DB')[0]; return +((+ring.getAttribute('r') - foot) / (head - foot)).toFixed(3); };

@@ -16,7 +16,7 @@ import { PNG } from 'pngjs';
 import { ROOT } from '../build.mjs';
 import * as copy from '../../src/data/copy.js';
 import { ARGS } from './compare.mjs';
-import { CARDS, CLIPBOARD, CROSSED, FAINT, FEW, FLOWS, KIT, LISTED, MAPS, MEAN, OPENS, ORDER, PINNED, PUBLISHED, READ, REF, SAID, SEARCHES, SIFT, STANDS, THICK, WINDOW, differ, expected, headline, load, meets, misflow, mislisted, mismap, misopened, misplaced, misread, misshown, pagesOf, selections, spots, topicOrder, uneven, yearCard } from './figures.mjs';
+import { CALLED, CARDS, CLIPBOARD, CROSSED, FAINT, FEW, FLOWS, IDLE, KIT, LISTED, MAPS, MEAN, MIDDLE, OPENS, ORDER, PINNED, PUBLISHED, READ, REF, SAID, SEARCHES, SIFT, STANDS, THICK, WINDOW, differ, expected, headline, load, meets, middle, miscalled, misflow, mislisted, mismap, misopened, misplaced, misread, misshown, pagesOf, selections, spots, topicOrder, uneven, yearCard } from './figures.mjs';
 
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : args[i + 1]; };
 const file = opt('new', join(ROOT, 'dist', 'index.html')), href = f => /^https?:/.test(f) ? f : pathToFileURL(resolve(f)).href;
@@ -82,12 +82,14 @@ async function suite(browser, url, { views = VIEWS, boards = [1, 2, 3, 4, 5, 0 /
     const who = `board ${n} at ${v[0]}x${v[1]}${v[2] ? ' in print' : ''}`, { p, log, done } = await open(n, v), was = bad.length;
     check(await kpi(p) === REF[n], `${who}: the headline numbers read ${REF[n]}`, await kpi(p));
     await reads(p, n, who); await looks(p, who);
+    if (n < 4) { const all = await p.evaluate(CALLED), off = miscalled(all); check(all.length === [5, 5, 40][n - 1] && !off.length, `${who}: every button's name says the number it shows`, `${all.length} buttons; ${off.slice(0, 3).join(' | ')}`); }
     if (n === 2) { const off = uneven(await p.evaluate(THICK)); check(!off.length, `${who}: a bar as thick as its group is large`, off.join(' | ')); }
     if (n === 3) { const off = misplaced(await p.evaluate(STANDS)); check(!off.length, `${who}: every place inside its own band`, off.join(' | ')); }
     if (n === 3 && !v[2]) { await p.evaluate(KIT); const g = [{ t: 'g' }], wrong = mismap(load(), copy, g, await p.evaluate(MAPS, [g, copy.LEAD])); check(!wrong.length, `${who}: the caravan joins its named stops, by date`, wrong.join(' | ')); await looks(p, `${who}, with the caravan`); await p.locator('#clear').click(); }
     if (n === 3) { await p.evaluate(KIT); for (const [r, name] of copy.READS.slice(1)) { const wrong = mismap(load(), copy, [{}], await p.evaluate(MAPS, [[{}], copy.LEAD, r]), r); check(!wrong.length, `${who}, read by «${name}»: the figures of the data, and every word of the map clear of the rest`, wrong.join(' | ')); await looks(p, `${who}, read by «${name}»`); } await p.evaluate(() => document.querySelector('#read button').click()); }
     if (n === 4) { const on = await p.evaluate(CROSSED); check(!on.length, `${who}: no word of the curve on its lines`, on.join(' | ')); }
-    if (n === 1 && !v[2]) { const wrong = misread(load(), [{}], await p.evaluate(CARDS, [[{}], copy.LEAD])); check(!wrong.length, `${who}: the reading card in five lines at most`, wrong.join(' | ')); }
+    if (n === 1 && !v[2]) { await p.evaluate(KIT); const some = [{}, { y: [2017, 2017], mo: 5 }, { t: 's', y: [2024, 2024] }], wrong = misread(load(), some, await p.evaluate(CARDS, [some, copy.LEAD])); check(!wrong.length, `${who}: the reading card in five lines at most, and the words in the middle of the drawings`, wrong.join(' | ')); await p.locator('#clear').click(); }
+    if (n === 1) { const s = await p.evaluate(IDLE); check(s.empty === 19 && !s.wrong.length, `${who}: the 19 empty cells of the heat map say so, and do not look like buttons`, `${s.empty} empty; ${s.wrong.length} wrong: ${s.wrong.slice(0, 3).join(' | ')}`); }
     if (n === 1 && !v[2]) { await p.locator('#official').click(); const off = misshown(await p.evaluate(WINDOW)); check(!off.length, `${who}: every official figure with its period and source`, off.slice(0, 4).join(' | ')); await p.locator('#ctx header button').click(); check(!(await p.evaluate(WINDOW)).open, `${who}: and its button closes the window`); }
     if (n === 1 && !v[2]) {
       // the window of all the events: under each search, and with the turning points alone
@@ -99,7 +101,7 @@ async function suite(browser, url, { views = VIEWS, boards = [1, 2, 3, 4, 5, 0 /
     if (shots && (bad.length > was || log.length || SHOTS)) await shot();
     await done(who);
   }));
-  if (boards.includes(0)) jobs.push(...PAPER({ open, check, kpi }));
+  if (boards.includes(0)) jobs.push(...PAPER({ open, check, kpi }), ...(acts ? NARROW({ open, check, calm }) : []));
   if (acts) jobs.push(...ACTS({ browser, open, check, looks, reads, kpi, dlg, calm }));
   // a few pages at a time: all at once would starve a small machine. A step that cannot be taken at all (a button that is not
   // there) is a failure of its own, and the rest still run
@@ -113,7 +115,7 @@ const ASKED = () => { window.__asked = 0; window.print = () => { window.__asked+
 const unlike = (a, b) => { const p = PNG.sync.read(a), q = PNG.sync.read(b); let n = 0; for (let i = 0; i < 1560 * 898 * 4; i += 4) if ([0, 1, 2].some(c => Math.abs(p.data[i + c] - q.data[i + c]) > 8)) n++; return n; };
 /* the page as the reader has it: the board on screen with its frame, what has the focus, the address, how far it is scrolled */
 const STANDING = () => {
-  const own = document.body.cloneNode(true); own.querySelectorAll('.board').forEach(s => { if (s.id !== 'b' + document.body.dataset.b) s.remove(); }); own.querySelectorAll('[style=""]').forEach(n => n.removeAttribute('style'));
+  const own = document.body.cloneNode(true); own.querySelectorAll('.board').forEach(s => { if (s.id !== 'b' + document.body.dataset.b) s.remove(); }); [own, ...own.querySelectorAll('[style=""]')].forEach(n => n.getAttribute('style') || n.removeAttribute('style'));
   return [own.outerHTML, document.activeElement.id, location.hash, scrollX, scrollY, document.documentElement.className, document.querySelectorAll('.sheets,article').length];
 };
 const PAPER = ({ open, check, kpi }) => [
@@ -142,6 +144,25 @@ const PAPER = ({ open, check, kpi }) => [
   const now = await p.evaluate(STANDING); check(now.join('\n') === was.join('\n'), `${who}: and then the page stands as it was`, now.map((x, i) => x === was[i] ? '' : i ? `${was[i]} -> ${x}` : 'the board').filter(Boolean).join(' | '));
   const one = pagesOf(await p.pdf({ preferCSSPageSize: true })); check(one.length === 1 && one[0].words === own[n - 1].pdf[0].words, `${who}: and Ctrl+P prints one page again`, one.length); await done(who);
 });
+
+/* Ctrl+P from a window that has the column: the paper is that of the stage, by its words in the PDF and by the size every drawing was made for (words alone
+   do not see a clock drawn small), and then the reader has the page as it was. Printed while the years play, nothing is caught fading in */
+const DRAWN = () => [...document.querySelectorAll(`#b${document.body.dataset.b} svg`)].map(s => { const r = s.getBoundingClientRect(), q = document.body.getBoundingClientRect(); return [s.id, s.getAttribute('viewBox'), ...[r.x - q.x, r.y - q.y, r.width, r.height].map(Math.round)].join(' '); }).join(' | ');
+const NARROW = ({ open, check, calm }) => [
+  ...[1, 2, 3, 4, 5].map(n => async () => {
+    const paper = async p => { await p.emulateMedia({ media: 'print' }); await calm(p); const d = await p.evaluate(DRAWN); await p.emulateMedia({ media: null }); await calm(p); return d; }, take = async view => {
+      const { p, done } = await open(n, view); if (n < 4) await p.selectOption('#topic', 'n'); await p.locator(n === 1 || n === 3 ? '#play' : `nav button:nth-child(${n})`).focus(); await p.evaluate(() => scrollTo(0, 300)); await calm(p);
+      const was = await p.evaluate(STANDING), pdf = pagesOf(await p.pdf({ preferCSSPageSize: true })), now = (await calm(p), await p.evaluate(STANDING)), drawn = await paper(p); await done(`board ${n} printed from ${view.join('x')}`); return { pdf, drawn, moved: now.map((x, i) => x === was[i] ? '' : i ? `${was[i]} -> ${x}` : 'the board').filter(Boolean).join(' | ') };
+    }, want = await take([1560, 900]);
+    for (const view of [[1000, 700], [390, 664]]) { const is = await take(view), who = `board ${n} printed from a window of ${view.join('x')}`;
+      check(is.pdf.length === 1 && is.pdf[0].size === PAGE && is.pdf[0].words === want.pdf[0].words && is.pdf[0].words.length > 800, `${who}: one page, with the words of the stage`, `${is.pdf.length} of ${is.pdf[0].size}, ${is.pdf[0].words.length} letters, not ${want.pdf[0].words.length}`);
+      check(is.drawn === want.drawn, `${who}: every drawing made for the stage`, `${is.drawn}, not ${want.drawn}`); check(!is.moved, `${who}: and then the page stands as it was`, is.moved); }
+  }),
+  async () => {
+    const { p, done } = await open(1, [1000, 700], { motion: 'no-preference', fake: true }); await p.locator('#play').click(); await p.clock.runFor(4000); await p.emulateMedia({ media: 'print' });
+    const is = await p.evaluate(() => [document.querySelectorAll('#clock .ring').length, document.getAnimations().filter(a => a.effect.target.matches('.ring')).length].join()); check(is === '12,0', 'printed while the years play: the new ring stands whole on the paper', is); await done('a narrow window printed while the years play');
+  },
+];
 
 /* what a reader does on the laptop stage; compare.mjs watched these against v1 before it left npm test */
 const LAPTOP = [1366, 768];
@@ -267,7 +288,14 @@ const ACTS = ({ browser, open, check, looks, reads, kpi, dlg, calm }) => [
   async () => {
     // an empty selection leaves no figure of the one before it
     const { p, done } = await open(2, LAPTOP), D = load(), [t, y] = Object.keys(D.names).flatMap(t => Object.keys(WANT[1].months).length ? Array.from({ length: 11 }, (_, i) => [t, 2016 + i]) : []).find(([t, y]) => !D.ev.some(e => e.t === t && e.y === y));
-    await p.selectOption('#topic', t); await p.locator(`.yrs button[data-v="${y}"]`).click(); const left = await p.evaluate(() => [document.querySelector('.kpi b').textContent, document.querySelectorAll('#rate button').length, document.querySelectorAll('#flow text').length].join()); check(left === '0,0,1', 'board 2 with no events left says so, and shows no figure', left); await done('board 2, empty');
+    await p.selectOption('#topic', t); await p.locator(`.yrs button[data-v="${y}"]`).click(); const left = await p.evaluate(() => [document.querySelector('.kpi b').textContent, document.querySelectorAll('#rate button').length, document.querySelectorAll('#flow text').length].join()); check(left === '0,0,1', 'board 2 with no events left says so, and shows no figure', left);
+    const list = () => p.evaluate(() => { const b = document.querySelector('#list'), s = getComputedStyle(b); return [b.disabled, s.cursor, s.opacity].join(); }), none = await list(); await p.locator('#clear').click(); check(none === 'true,default,0.55' && await list() === 'false,pointer,1', 'the button that lists the events is out of use while there are none', `${none}, then ${await list()}`); await done('board 2, empty');
+  },
+  async () => {
+    // an empty cell of the heat map: its tooltip, and nothing else, by the mouse and by the keyboard
+    const { p, done } = await open(1, LAPTOP), cell = p.locator('#heat button[aria-disabled=true]').first(), r = await cell.boundingBox(), says = () => p.evaluate(() => { const t = document.querySelector('#tip'); return t.style.display === 'block' ? t.textContent : ''; });
+    await p.mouse.move(r.x + r.width / 2, r.y + r.height / 2); const over = await says(); await p.mouse.down(); await p.mouse.up(); check(/20\d\dلا أحداث$/.test(over) && await dlg(p) === 0, 'an empty cell of the heat map says that it has no events, and opens nothing', `${over} ${await dlg(p)}`);
+    await p.mouse.move(5, 5); await p.locator('#topic').focus(); await cell.focus(); const by = await says(); await p.keyboard.press('Enter'); check(by === over && await dlg(p) === 0, 'and so by the keyboard', `${by} ${await dlg(p)}`); await done('an empty cell');
   },
   async () => {
     const { p, done } = await open(3, LAPTOP, { fake: true }); await p.locator('#play').click(); check((await kpi(p)).startsWith('8,'), 'board 3 plays from 2016', await kpi(p));
@@ -298,6 +326,10 @@ const ACTS = ({ browser, open, check, looks, reads, kpi, dlg, calm }) => [
     await p.keyboard.press('ArrowRight'); check(await at() === '#43', 'and the right arrow comes back', await at()); await done('the arrows');
   },
   async () => {
+    // the tab's icon is in the page itself, and is a picture that the browser can draw
+    const { p, done } = await open(1, LAPTOP), is = await p.evaluate(() => { const l = document.querySelectorAll('link'), i = new Image(); i.src = l[0]?.href; return i.decode().then(() => [l.length, l[0].rel, l[0].href.slice(0, 19), i.naturalWidth > 0].join(), e => String(e)); }); check(is === '1,icon,data:image/svg+xml,,true', 'the tab has an icon of its own, and nothing is fetched for it', is); await done('the icon');
+  },
+  async () => {
     const { p, done } = await open(1, [1920, 1080]), cell = p.locator('#heat button.c').nth(70); await cell.hover();
     const t = await p.evaluate(() => { const r = document.querySelector('#tip').getBoundingClientRect(); return { on: r.width > 0, in: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, x: r.left + r.width / 2, top: r.top, foot: r.bottom, says: document.querySelector('#tip').textContent }; }), c = await cell.boundingBox(), mid = [c.x + c.width / 2, c.y + c.height / 2];
     check(t.on && t.in && Math.abs(t.x - mid[0]) < 40 && Math.min(Math.abs(t.foot - mid[1]), Math.abs(t.top - mid[1])) < 30 && /20\d\d/.test(t.says), 'the tooltip stands beside the pointer, inside the window', JSON.stringify(t)); await done('the tooltip');
@@ -308,6 +340,12 @@ const ACTS = ({ browser, open, check, looks, reads, kpi, dlg, calm }) => [
     await p.setViewportSize({ width: 390, height: 844 }); await p.waitForSelector('.dock'); await p.selectOption('#topic', 'n'); await p.setViewportSize({ width: 1366, height: 768 }); await p.waitForSelector('.dock', { state: 'detached' }); await calm(p);
     check(await order() === was, 'out of the phone view, the bar has its controls in their order', await order()); await looks(p, 'board 1 out of the phone view');
     await p.locator('#clear').click(); await reads(p, 1, 'board 1 out of the phone view'); await done('the window that grows');
+  },
+  async () => {
+    // the width at which the stage gives way to the column: the scripts, the styles and all five boards agree on it, and neither side scrolls sideways
+    const { p, done } = await open(1, [1023, 700]), see = () => p.evaluate(() => { const d = document.documentElement; return [d.classList.contains('fit') ? 'stage' : 'column', getComputedStyle(document.querySelector('nav')).display === 'grid' ? 'column' : 'stage', document.querySelectorAll('.dock').length, d.scrollWidth > innerWidth ? 'sideways' : '', d.scrollHeight > innerHeight ? 'down' : ''].join(); });
+    for (const n of [1, 2, 3, 4, 5]) for (const [w, want] of [[1023, 'column,column,1,,down'], [1024, 'stage,stage,0,,']]) { await p.setViewportSize({ width: w, height: 700 }); await p.locator('nav button').nth(n - 1).click(); await p.waitForFunction(w => !!document.querySelector('.dock') === w < 1024, w); await calm(p); check(await see() === want, `board ${n} in a window ${w} px wide: the ${want.split(',')[0]}, by the scripts and the styles, and nothing to the side`, await see()); }
+    await done('the width of the two views');
   },
   ...[1, 2, 3].map(n => async () => {
     // with a selection the bar holds more; nothing below it may be pushed out
@@ -334,8 +372,8 @@ const ACTS = ({ browser, open, check, looks, reads, kpi, dlg, calm }) => [
   },
   async () => {
     // the reading card under every topic, lead, year, month and kind, and a topic with each of the others
-    const { p, done } = await open(1, [1560, 900]), list = selections(load()), wrong = misread(load(), list, await p.evaluate(CARDS, [list, copy.LEAD]), true);
-    check(list.length > 150 && !wrong.length, `the reading card under ${list.length} selections: the figures of the data, five lines at most, nothing cut off or pushed`, `${wrong.length}: ` + wrong.slice(0, 4).join(' | ')); await done('the reading card');
+    const { p, done } = await open(1, [1560, 900]), list = selections(load()); await p.evaluate(KIT); const wrong = misread(load(), list, await p.evaluate(CARDS, [list, copy.LEAD]), true);
+    check(list.length > 150 && !wrong.length, `the reading card under ${list.length} selections: the figures of the data, five lines at most, nothing cut off or pushed, and the words in the middle of the drawings`, `${wrong.length}: ` + wrong.slice(0, 4).join(' | ')); await done('the reading card');
   },
   async () => {
     // the window leads with the topic that is selected, by the topic list or by «the centre»; a topic with no figures of its own changes nothing
@@ -378,15 +416,32 @@ const ACTS = ({ browser, open, check, looks, reads, kpi, dlg, calm }) => [
   ...[
     ['#1:k=c,y=2021-2026', 1, { k: 'c', y: [2021, 2026] }], ['#1:k=x,t=b,mo=12,l=em,y=2020-2025', 1, { k: 'x', t: 'b', mo: 12, l: 'em', y: [2020, 2025] }], ['#1%3Ak%3Dc%2Cy%3D2021-2026', 1, { k: 'c', y: [2021, 2026] }],
     ['#2:y=2023,lens=x', 2, { y: [2023, 2023] }, 'x'], ['#3:t=n', 3, { t: 'n' }], ['#1:k=m,y=2026-2021,t=zz', 1, { k: 'm' }],
+    ['#1:y=2017,mo=5', 1, { y: [2017, 2017], mo: 5 }, 'l', '2 حدثان'], ['#1:t=s,y=2024', 1, { t: 's', y: [2024, 2024] }, 'l', '4 نقاط فارقة'], ['#1:y=2017-2025', 1, { y: [2017, 2025] }, 'l', '200 حدث'], ['#1:l=em,y=2016-2025', 1, { l: 'em', y: [2016, 2025] }, 'l', '101 حدث'],
     ['#1:k=iso,t=zz,mo=13,l=constructor,y=1999-2050,lens=x,toString=1,%', 1, null], ['#1:', 1, null], ['#:k=', 1, null],
-  ].map(([hash, n, sel, lens = 'l']) => async () => {
+  ].map(([hash, n, sel, lens = 'l', says]) => async () => {
     const { p, done } = await open(n, LAPTOP, { hash, motion: sel ? 'no-preference' : 'reduce', before: [CLIPBOARD, 'api'] }), who = `the address ${hash}`; if (sel) await p.waitForTimeout(700);
     check(await kpi(p) === headline(sel || {}), `${who}: the numbers of its selection`, `${await kpi(p)}, not ${headline(sel || {})}`);
     check(await p.evaluate(() => location.hash) === '#' + n && await p.locator('#copy').isVisible() === !!sel, `${who}: the address goes back to the board's, and only a selection can be copied`, await p.evaluate(() => location.hash));
     check(await p.locator(`.lens button[data-v="${lens}"]`).getAttribute('aria-pressed') === 'true', `${who}: board 2's reading is «${lens}»`);
+    if (n === 1) { const is = await p.evaluate(MIDDLE), want = middle(load(), sel || {}); check(JSON.stringify(is) === JSON.stringify(want) && (!says || [is.clock, is.ring].includes(says)), `${who}: in the middle of the drawings «${says || want.clock}»`, JSON.stringify(is)); }
     if (sel) { await p.locator('#copy').click(); const got = await p.evaluate(() => __copied.join()), again = await open(n, LAPTOP, { hash: got.slice(got.indexOf('#')) }); check(await kpi(again.p) === await kpi(p) && await again.p.locator('.head p').innerHTML() === await p.locator('.head p').innerHTML(), `${who}: copied and opened again, the same selection`, got); await again.done(who + ' again'); }
     await done(who);
   }),
+  async () => {
+    // a link opened in a tab that has the page already: only the address changes, and the page follows, whatever the reader had chosen, opened or started
+    const { p, done } = await open(1, LAPTOP), base = p.url().split('#')[0], go = async h => { await p.goto(base + h); await calm(p); }, at = p => p.evaluate(() => location.hash + ' board ' + (+document.body.dataset.b + 1)), is = async (who, n, sel, q = p) => check(await kpi(q) === headline(sel) && await at(q) === `#${n} board ${n}` && await dlg(q) === 0, `a link in an open tab, ${who}`, `${await kpi(q)} at ${await at(q)}, not ${headline(sel)} at #${n}`);
+    const C = { k: 'c', y: [2021, 2026] }, LINK = '#1:k=c,y=2021-2026'; await go('#3'); await is('#3: the third board', 3, {}); await go(LINK); await is(LINK + ': the first, with its selection', 1, C); check((await kpi(p)).startsWith('30,'), 'and that is 30 events', await kpi(p));
+    await p.selectOption('#topic', 'n'); await go('#2'); await is('#2 after a topic was chosen: all the events', 2, {});
+    await p.locator('.lens button[data-v="x"]').click(); await go('#3'); await p.locator('#read button[data-v="npo"]').click(); await go('#4'); await p.locator('.age button[data-v="1"]').click(); await go('#5'); await p.locator('#lens rect[fill="transparent"]').nth(4).click();
+    await go('#3:t=n'); await is('#3:t=n over the associations: the events of its topic', 3, { t: 'n' }); const map = differ({ ...await p.evaluate(READ), kpi: 0, places: 0 }, spots(load(), copy, { t: 'n' })); check(!map.length, 'and the map shows them', map.join(' | '));
+    for (const n of [2, 4, 5]) { await go('#' + n); await reads(p, n, `a link in an open tab, #${n}: as the page opens it`); }
+    const ways = await p.evaluate(() => [...document.querySelectorAll('.lens,#read,.age')].map(s => s.querySelector('[aria-pressed=true]').dataset.v).join()); check(ways === 'l,0,n', 'and each board has its first way of reading again', ways);
+    await go('#2'); await p.locator('#flow [role=button]').first().click(); const lit = () => p.evaluate(() => [!document.querySelector('#pin').hidden, document.querySelector('#flow').matches('.on')].join()), held = await lit(); await go('#2:y=2020-2026'); await is('#2:y=2020-2026 over a pinned path', 2, { y: [2020, 2026] }); check(held === 'true,true' && await lit() === 'false,false', 'and the path that was pinned is let go', `${held}, then ${await lit()}`);
+    await go('#1'); await p.locator('#list').click(); await go('#3:t=n'); await is('#3:t=n over the open window: it is closed', 3, { t: 'n' });
+    await go(LINK); await p.goBack(); await calm(p); await is('Back from it: the board that was there', 3, {}); await p.goForward(); await calm(p); await is('Forward: its board, and all the events', 1, {}); await done('a link in an open tab');
+    // the clock of this page stands still between the steps, and with it its frames
+    const { p: q, done: over } = await open(1, LAPTOP, { fake: true }); await q.locator('#play').click(); await q.clock.runFor(1100 * 2 + 50); await q.goto(base + LINK); await q.clock.runFor(50); await is('while the years play: they stop', 1, C, q); await q.clock.runFor(1100 * 4); await is('and do not go on', 1, C, q); await over('a link while the years play');
+  },
   async () => {
     // the years played to their end over a chosen topic: it is still chosen, and the bar must say so again
     const { p, done } = await open(1, LAPTOP, { fake: true }), bar = () => p.evaluate(() => ['#clear', '#copy'].map(q => document.querySelector(q).hidden).join() + (document.querySelector('.head p').textContent.includes('لاختيارك') ? ',said' : ''));
@@ -398,8 +453,8 @@ const ACTS = ({ browser, open, check, looks, reads, kpi, dlg, calm }) => [
 
 /* one fault per rule, planted in the built page: [name, board, what is planted, the message that must name it] */
 const css = s => h => h.replace('</body>', () => `<style>${s}</style></body>`), once = (h, a, b) => { if (!h.includes(a)) throw new Error('self-test: nothing to change at ' + a); return h.replace(a, () => b); };
-/* the same by a pattern, where the built page has short names of its own */
-const swap = (h, re, to) => { if (!re.test(h)) throw new Error('self-test: nothing to change at ' + re); return h.replace(re, to); };
+/* the same by a pattern, where the built page has short names of its own: they change with every build, and may hold a $, which \w does not match */
+const swap = (h, pattern, to) => { const re = new RegExp(pattern.source.replace(/\[\\w\$\]|\\w/g, '[\\w$]')); if (!re.test(h)) throw new Error('self-test: nothing to change at ' + re); return h.replace(re, to); };
 const FAULTS = [
   ['a turning point lost from the data', 1, h => once(h, '"m":1', '"m":0'), 'the figures of the approved list'],
   ['the small text made smaller', 3, css('html.fit{--s:11px}'), 'no text under 12px on the stage'],
@@ -409,7 +464,10 @@ const FAULTS = [
   ['a pressed button in the old teal', 2, css('.seg button[aria-pressed=true]{background:var(--teal)!important;color:#FFF!important}'), 'every pressed button can be read'],
   ['an official figure without its source', 1, css('#ctx li:nth-child(2) .src{display:none}'), 'every official figure with its period and source'],
   ['a reading of six lines', 1, h => once(h, 'منذ 2019.', 'منذ 2019 في قطاع التنمية بالمنطقة كلها، بحسب السجل المعتمد.'), 'the reading card in five lines at most'],
+  ['one form of the word for one event and for two', 1, h => swap(h, /===2\?([\w$]+):([\w$]+)\}/, '===2?$2:$2}'), 'in the middle of the clock'],
+  ['an empty cell that looks like a button', 1, css('button[aria-disabled=true]{cursor:pointer!important}'), 'empty cells of the heat map'],
   ['bars of one thickness for all', 2, css('.bar{height:.8rem!important}'), 'a bar as thick as its group is large'],
+  ['a group whose name leaves its count out', 2, h => swap(h, /(`\$\{\w+\.o\[\w+\]\})، \$\{\w+\} من \$\{\w+\.length\}`/, '$1`'), 'name says the number it shows'],
   ['a lead moved to another body', 2, h => once(h, '"l":"em"', '"l":"ot"'), 'the figures of the approved list'],
   ['a place moved over the lip of the Sarat', 3, h => once(h, '19.7833', '19.9033'), 'every place inside its own band'],
   ['a stop of the caravan that no longer names its place', 3, h => once(h, 'قافلة نماء الباحة تصل محطتها الرابعة', 'القافلة تصل محطتها الرابعة'), 'the caravan joins its named stops'],
@@ -432,6 +490,9 @@ const FAULTS = [
   ['the bars of the classes all of one length', 5, css('.cl u{width:50%!important}'), 'classes «'],
   ['a button that counts every event of the year', 5, h => swap(h, /(\w+)\.y===(\w+)\.y&&\1\.x===1/, '$1.y===$2.y'), 'met: the page reads'],
   ['a search that minds the hamza', 1, h => once(h, '.replace(/[أإآ]/g,"ا")', ''), 'the window of events under'],
+  ['a search that minds the hamza of the ya', 1, h => once(h, '/[ىئ]/g', '/ى/g'), '«جايزة» finds'],
+  ['a search that minds the hamza of the waw', 1, h => once(h, '.replace(/ؤ/g,"و")', ''), '«موسسة» finds'],
+  ['a search that does not know the months', 1, h => swap(h, /\+" "\+\w+\[\w+\.mo-1\]/, ''), '«ديسمبر» finds'],
   ['an official source taken for another', 1, h => once(h, '"SPAregions","واس"', '"واس"'), 'the window of events under'],
   ['a year without its heading', 1, css('#dl h3:nth-of-type(4){display:none}'), 'the window of events under'],
   ['a printed map cut by the clip of the hidden page', 0, h => swap(h, /(\w+)\.id\+"-"\+\w+/, '$1.id'), 'px of page 3'],

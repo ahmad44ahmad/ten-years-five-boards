@@ -4,17 +4,18 @@ import { D } from './core/data.js';
 import { $, el, narrow } from './core/dom.js';
 import { cnt } from './core/format.js';
 import { sheet, show } from './core/sheet.js';
-import { FIND, OFFICIAL, SOURCE } from '../data/copy.js';
+import { FIND, MO, OFFICIAL, SOURCE } from '../data/copy.js';
 
-/* the search reads every word that stands on an event: its text, date, topic, partners, source and badge. What is typed in several ways
-   has one spelling: the forms of alef, ta marbuta and ha, alef maqsura and ya. Vowel marks and the lengthening stroke go, and the digits of
+/* the search reads every word that stands on an event: its text, date, topic, partners, source and badge; and the name of its month, which stands
+   there as a number. What is typed in several ways has one spelling: the forms of alef, ta marbuta and ha, alef maqsura and ya, a hamza on ya or on
+   waw and the letter that bears it. Vowel marks and the lengthening stroke go, and the digits of
    both keyboards are the same (the last four bits of each are its value) */
-const fold = s => s.normalize('NFC').toLowerCase().replace(/[\p{M}\p{Lm}]/gu, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\p{Nd}/gu, d => d.codePointAt(0) & 15);
+const fold = s => s.normalize('NFC').toLowerCase().replace(/[\p{M}\p{Lm}]/gu, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/[ىئ]/g, 'ي').replace(/ؤ/g, 'و').replace(/\p{Nd}/gu, d => d.codePointAt(0) & 15);
 
 const row = e => {
   const li = el('li', e.m ? 'm' : ''), own = +OFFICIAL.includes(e.s); li.append(el('p', '', e.e), el('p', '', [e.w, D.names[e.t], e.m ? 'نقطة فارقة' : '', e.n].filter(Boolean).join(' · ')));
   const p = el('p', '', 'المصدر: '); if (/^https?:/.test(e.u || '')) { const a = el('a'); a.href = e.u; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = e.s; p.append(a); } else p.append(e.s);
-  p.append(' ', el('span', own ? 'tag own' : 'tag', SOURCE[own])); li.append(p); return { li, m: e.m, text: fold([...li.children].map(n => n.textContent).join(' ')) };
+  p.append(' ', el('span', own ? 'tag own' : 'tag', SOURCE[own])); li.append(p); return { li, m: e.m, text: fold([...li.children].map(n => n.textContent).join(' ') + ' ' + MO[e.mo - 1]) };
 };
 /* the list on screen: its years, each with its heading (none for a single year) and its events */
 let years = [];

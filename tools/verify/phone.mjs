@@ -3,13 +3,15 @@
 // each other, no text under 12px, targets a finger can hit. Content: the figures of the approved list, computed in Node from
 // src/data/events.json (figures.mjs), and every sentence of src/data/copy.js and src/index.html in full. Behaviour, by touch: the
 // numbers filter, a month filters, the years slide, the events open as a sheet that Back closes and a search sifts, playback runs.
+// Window: a computer's narrow window has the same column, by the mouse and the keyboard, with its scrollbar and its height.
 // Framing: the chart that plays comes between the tabs and the dock before its years go on, and the first visit's opening waits
 // until the clock has been scrolled into view (src/scripts/core/frame.js).
-//   node tools/verify/phone.mjs [--new FILE|URL] [--engines chromium,webkit] [--shots DIR] [--only layout|content|touch|framing [--size 390x664]]
+//   node tools/verify/phone.mjs [--new FILE|URL] [--engines chromium,webkit] [--shots DIR] [--only layout|window|content|touch|framing [--size 390x664]]
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import * as pw from 'playwright';
+import { PNG } from 'pngjs';
 import { ROOT } from '../build.mjs';
 import * as copy from '../../src/data/copy.js';
 import { ARGS } from './compare.mjs';
@@ -19,16 +21,18 @@ const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--
 const file = opt('new', join(ROOT, 'dist', 'index.html')), URL_ = /^https?:/.test(file) ? file : pathToFileURL(resolve(file)).href;
 const ENGINES = opt('engines', process.env.PHONE_ENGINES || 'chromium').split(','), SHOTS = opt('shots', '');
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
-/* iPhone Pro Max, a common iPhone, a small Android, a phone on its side: the visible page, without the browser's bars */
-const SIZES = [[440, 780], [390, 664], [360, 600], [932, 380]];
+/* iPhone Pro Max, a common iPhone, a small Android, a phone on its side: the visible page, without the browser's bars. Then a computer's narrow
+   window, by the mouse: the widest that has the column, and a small one */
+const SIZES = [[440, 780], [390, 664], [360, 600], [932, 380], [1023, 700, 'mouse'], [560, 500, 'mouse']];
 let bad = 0, good = 0;
 const check = (ok, what, detail = '') => { if (ok) good++; else { bad++; console.log(`FAIL  ${what}${detail ? ': ' + detail : ''}`); } };
 
 /* n at a time, and never more than six windows in all: two parts of three windows each, or six of the framing. With more, Safari's engine stops
    drawing in some of them; and of some sixty opened at once, the last did not load within ten seconds on GitHub's small machines */
 const few = (n, jobs) => { const left = [...jobs]; return Promise.all(Array.from({ length: n }, async () => { while (left.length) await left.shift()(); })); };
-const phone = async (browser, [w, h], motion = 'reduce') => {
-  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: motion, locale: 'ar-SA', timezoneId: 'Asia/Riyadh' });
+const launch = (e, more = {}) => pw[e].launch({ ...(e === 'chromium' ? { channel: process.env.PW_CHANNEL || 'chromium', args: ARGS } : {}), ...more });
+const phone = async (browser, [w, h, mouse], motion = 'reduce') => {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, ...(mouse ? {} : { deviceScaleFactor: 2, isMobile: true, hasTouch: true }), reducedMotion: motion, locale: 'ar-SA', timezoneId: 'Asia/Riyadh' });
   ctx.setDefaultTimeout(10000);
   const log = []; ctx.on('page', p => { p.on('pageerror', e => log.push(e.message)); p.on('console', m => m.type() === 'error' && log.push(m.text())); });
   const origin = /^https?:/.test(URL_) ? new URL(URL_).origin : 'file:';
@@ -72,11 +76,11 @@ const LAYOUT = () => {
 };
 
 async function layout(browser, tag, size) {
-  const { ctx, at, log } = await phone(browser, size);
+  const { ctx, at, log } = await phone(browser, size), press = l => size[2] ? l.click() : l.tap();
   // each board as it opens, and boards 1 to 3 with a topic and a period chosen too: the dock then says so in a row of its own
   await few(3, [1, 2, 3, 4, 5, -1, -2, -3].map(k => async () => {
     const n = Math.abs(k), p = await at(n), who = `${tag} ${size.join('x')} board ${n}${k < 0 ? ' with a selection' : ''}`;
-    if (k < 0) { await p.selectOption('#topic', 'n'); await p.locator('.yrs button[data-v="2021"]').tap(); await p.locator('.yrs button[data-v="2024"]').tap(); await calm(p); check(await p.locator('.dock .sel').isVisible(), `${who}: the dock says what is selected`); }
+    if (k < 0) { await p.selectOption('#topic', 'n'); await press(p.locator('.yrs button[data-v="2021"]')); await press(p.locator('.yrs button[data-v="2024"]')); await calm(p); check(await p.locator('.dock .sel').isVisible(), `${who}: the dock says what is selected`); }
     const looks = async who => {
     const l = await p.evaluate(LAYOUT), faint = await p.evaluate(FAINT); check(!faint.length, `${who}: every pressed button can be read (4.5 or more)`, faint.join(' | '));
     check(l.page <= 0, `${who}: the page is no wider than the screen`, l.page + 'px over');
@@ -90,7 +94,7 @@ async function layout(browser, tag, size) {
     };
     await looks(who); if (n === 3) await p.evaluate(KIT);
     if (n === 3) { const off = misplaced(await p.evaluate(STANDS)); check(!off.length, `${who}: every place inside its own band`, off.join(' | ')); }
-    if (n === 3) { for (const [v, name] of copy.READS.slice(1)) { await p.locator(`#read button[data-v="${v}"]`).tap(); await looks(`${who}, read by «${name}»`); const c = await p.evaluate(() => window.__clear()); check(!c.hits.length && !c.out.length, `${who}, read by «${name}»: every word of the map clear of the rest and inside it`, [...c.hits, ...c.out].slice(0, 3).join(' | ')); } await p.locator('#read button').first().tap(); }
+    if (n === 3) { for (const [v, name] of copy.READS.slice(1)) { await press(p.locator(`#read button[data-v="${v}"]`)); await looks(`${who}, read by «${name}»`); const c = await p.evaluate(() => window.__clear()); check(!c.hits.length && !c.out.length, `${who}, read by «${name}»: every word of the map clear of the rest and inside it`, [...c.hits, ...c.out].slice(0, 3).join(' | ')); } await press(p.locator('#read button').first()); }
     if (n === 4) { const on = await p.evaluate(CROSSED); check(!on.length, `${who}: no word of the curve on its lines`, on.join(' | ')); }
     if (SHOTS) await p.screenshot({ path: join(SHOTS, `${tag}-${size[0]}-${n}${k < 0 ? '-selected' : ''}.png`) });
     await p.close();
@@ -110,12 +114,54 @@ async function content(browser, tag) {
   await ctx.close();
 }
 
+/* a computer's narrow window, by the keyboard: what has the focus is never behind the tabs, the years under them or the dock, down the board and back up; Tab along the dock's own
+   buttons leaves the page where it is; and a dialog moves nothing and gives the focus back. Playwright hides Chromium's scrollbars: here they are shown */
+async function keys(browser, tag, size) {
+  const own = tag === 'chromium' ? await launch(tag, { ignoreDefaultArgs: ['--hide-scrollbars'] }) : browser, { ctx, at, log } = await phone(own, size), who = n => `${tag} ${size.join('x')} board ${n} by the keyboard`;
+  const stop = p => p.evaluate(() => { const a = document.activeElement, r = a.getBoundingClientRect(), top = a.closest('.top,.dock,.hd'), lid = (a.closest('.hm')?.querySelector('.yl') || a.closest('.ln')?.querySelector('.hd') || document.querySelector('nav')).getBoundingClientRect().bottom, foot = document.querySelector('.dock').getClientRects()[0]?.top ?? innerHeight, seen = Math.min(r.bottom, foot) - Math.max(r.top, lid);
+    return { name: (a.getAttribute('aria-label') || a.textContent).trim().slice(0, 30), body: a === document.body, dock: !!a.closest('.dock'), y: Math.round(scrollY), hidden: !top && a !== document.body && seen < Math.min(r.height, 24) - 1 }; });
+  await few(3, [1, 2, 3, 4, 5].map(n => async () => {
+    const p = await at(n), hidden = [], jumps = []; let last = null, seen = 0;
+    for (const key of ['Tab', 'Shift+Tab']) for (let i = 0; i < 140; i++) { await p.keyboard.press(key); let s = await stop(p); if (s.hidden) { /* Safari's engine scrolls a moment later */ await p.waitForTimeout(300); s = await stop(p); } if (s.body) break; seen++; if (s.hidden) hidden.push(s.name); if (last?.dock && s.dock && s.y !== last.y) jumps.push(`${s.name} ${last.y} -> ${s.y}`); last = s; }
+    check(seen > 20 && !hidden.length, `${who(n)}: ${seen} stops, none behind the tabs or the dock`, `${hidden.length} are: ${hidden.slice(0, 4).join(' | ')}`); check(!jumps.length, `${who(n)}: Tab along the dock leaves the page where it is`, jumps.slice(0, 3).join(' | ')); await p.close();
+  }));
+  const p = await at(1), left = () => p.evaluate(() => document.querySelector('#clock').getBoundingClientRect().left); await p.locator('#heat button.c', { hasText: '4' }).first().focus(); const was = await left(); await p.keyboard.press('Enter'); await calm(p); const open = await left(); await p.keyboard.press('Escape'); await calm(p);
+  check(await p.evaluate(() => !document.querySelector('#dlg').open && document.activeElement.matches('#heat button.c')) && open === was && await left() === was, `${who(1)}: a dialog moves nothing, and its cell has the focus again`, `${was}, ${open}, ${await left()}`);
+  if (own !== browser) {
+    // the room kept for the scrollbar is dimmed with the page: the dialog's own backdrop does not reach it
+    check(await p.evaluate(() => innerWidth - document.documentElement.clientWidth) > 5, `${who(1)}: the page has a scrollbar`);
+    if (size[0] > 1000) for (const n of [1, 2, 3, 4, 5]) { await p.locator('nav button').nth(n - 1).click(); await p.evaluate(() => document.querySelector('#dlg').showModal()); await calm(p); const im = PNG.sync.read(await p.screenshot()), ink = x => [0, 1, 2].map(c => im.data[(300 * im.width + x) * 4 + c]), a = ink(im.width - 5), b = ink(im.width - 25); check(a.every((v, i) => Math.abs(v - b[i]) <= 8), `${who(n)}: under a dialog the room of the scrollbar is as dark as the page`, `${a} beside ${b}`); await p.evaluate(() => document.querySelector('#dlg').close()); await calm(p); }
+  }
+  check(!log.length, `${tag} ${size.join('x')} by the keyboard: no console errors`, log.join(' | ')); await ctx.close(); if (own !== browser) await own.close();
+}
+
+/* a low window of a computer, or a tablet held sideways: the chart that plays stands whole between the tabs and the dock, and one whose window is made lower
+   or higher is drawn anew for its size: scaled instead, its text would be smaller than its own font says. And a board that comes up is drawn once: drawn
+   again at once, the dots of the map would not be seen to come in */
+async function low(browser, tag, size, windows) {
+  // a slow machine draws the new size late (Safari's engine on GitHub's: more than 150 ms), so the drawing itself is waited for: one that never comes still fails
+  const { ctx, at, log } = await phone(browser, size), fits = async (p, q, w, h) => { const from = Date.now(); await p.setViewportSize({ width: w, height: h }); await p.waitForFunction(([q, h]) => { const s = document.querySelector(q); return innerHeight === h && Math.abs(s.getBoundingClientRect().width - s.viewBox.baseVal.width) <= 1; }, [q, h], { polling: 50, timeout: 3000 }).catch(() => {}); return Date.now() - from; }; tag += size[2] ? ' by the mouse,' : ' by touch,';
+  for (const [n, q] of [[1, '#clock'], [3, '#map']]) {
+    const p = await at(n), see = () => p.evaluate(q => { const s = document.querySelector(q), r = s.getBoundingClientRect(), nav = document.querySelector('nav').getBoundingClientRect().bottom, dock = document.querySelector('.dock').getBoundingClientRect().top; return { wide: Math.round(r.width), drawn: Math.round(s.viewBox.baseVal.width), whole: r.top >= nav && r.bottom <= dock }; }, q), sizes = [];
+    for (const h of size[2] ? [500, 700, 440, 600] : [560, 700, 520, 600]) { const ms = await fits(p, q, 1023, h), s = { ...await see(), ms }; sizes.push(s.wide); check(Math.abs(s.wide - s.drawn) <= 1, `${tag} board ${n} in a window made ${h} px high: drawn for its size`, JSON.stringify(s)); }
+    check(sizes[2] < sizes[0] && sizes[0] < sizes[1], `${tag} board ${n}: a lower window has a smaller chart`, sizes.join());
+    for (const [w, h] of windows) { await fits(p, q, w, h); await p.evaluate(() => scrollTo(0, 0)); await p.locator('#play').click(); const s = await see(); check(s.whole, `${tag} board ${n} in a window of ${w}x${h}: played, the whole chart is between the tabs and the dock`, JSON.stringify(s)); await p.locator('#play').click(); }
+    await p.close();
+  }
+  const p = await at(1); await fits(p, '#clock', 900, 800); await calm(p);
+  for (const n of [2, 3, 4, 5, 1]) {
+    const times = await p.evaluate(async n => { const s = document.querySelector(['#clock', '#flow', '#map', '#surv', '#lens'][n - 1]); let k = 0; const o = new MutationObserver(l => { k += l.length; }); o.observe(s, { attributes: true, attributeFilter: ['viewBox'] }); document.querySelectorAll('nav button')[n - 1].click(); await new Promise(r => setTimeout(r, 300)); k += o.takeRecords().length; o.disconnect(); return k; }, n);
+    check(times === 1, `${tag} board ${n} is drawn once when it comes up`, `${times} times`);
+  }
+  await p.close(); check(!log.length, `${tag} a low window: no console errors`, log.join(' | ')); await ctx.close();
+}
+
 /* board 1's reading card under every topic, lead, year, month and kind, and a topic with each of the others; shared out among a few
    pages, since every selection draws the board anew */
 async function cards(browser, tag, size) {
   const list = selections(load()), share = Array.from({ length: 3 }, (_, i) => list.filter((_, k) => k % 3 === i)), { ctx, at, log } = await phone(browser, size);
-  const wrong = (await Promise.all(share.map(async part => misread(load(), part, await (await at(1)).evaluate(CARDS, [part, copy.LEAD]))))).flat();
-  check(list.length > 150 && !wrong.length && !log.length, `${tag} ${size[0]} board 1: the reading card under ${list.length} selections, five lines at most, nothing cut off`, `${wrong.length}: ` + [...wrong.slice(0, 4), ...log].join(' | ')); await ctx.close();
+  const wrong = (await Promise.all(share.map(async part => { const p = await at(1); await p.evaluate(KIT); return misread(load(), part, await p.evaluate(CARDS, [part, copy.LEAD])); }))).flat();
+  check(list.length > 150 && !wrong.length && !log.length, `${tag} ${size[0]} board 1: the reading card under ${list.length} selections, five lines at most, nothing cut off, and the words in the middle of the clock and the ring`, `${wrong.length}: ` + [...wrong.slice(0, 4), ...log].join(' | ')); await ctx.close();
 }
 
 /* board 2 under its three lenses and the same selections, a page to each lens */
@@ -195,6 +241,20 @@ async function touch(browser, tag) {
       await p.selectOption('#topic', 'c'); off = await see(load().names.c); ok(!off, 'with the centre selected its own come first', off); await p.locator('#ctx header button').tap(); ok(await shut() && (await kpi(p)).startsWith('47,'), 'the button closes them too, the selection kept', await kpi(p)); await p.close();
     },
     async () => {
+      // what has nothing to open: an empty cell of the heat map says so at a tap; with no event left, the dock's button is out of use and has no arrow
+      const p = await at(1), cell = p.locator('#heat button.c:empty').first(); await cell.evaluate(n => n.scrollIntoView({ block: 'center' })); await calm(p); const r = await cell.boundingBox(); await p.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2);
+      ok(/20\d\dلا أحداث$/.test(await tip(p)) && await dlg(p) === 0, 'a tap on an empty cell of the heat map says that it has no events, and opens nothing', await tip(p));
+      const D = load(), T = Object.keys(D.names).find(t => !D.ev.some(e => e.t === t && e.y === 2016)), look = () => p.evaluate(() => { const b = document.querySelector('.dock .now'); return [b.disabled, getComputedStyle(b, '::after').content !== 'none', b.querySelector('b').textContent].join(); });
+      await p.selectOption('#topic', T); const some = await look(); await p.locator('.yrs button[data-v="2016"]').tap(); ok(/^false,true,/.test(some) && await look() === 'true,false,لا أحداث', 'with no event left, the dock says so, and its button is out of use', `${some}; ${await look()}`); await p.close();
+    },
+    async () => {
+      // a link opened in this tab, over an open sheet too: the page follows its address
+      const p = await at(1), go = async h => { await p.goto(URL_ + h); await calm(p); }, is = async () => [await kpi(p), await p.evaluate(() => location.hash + document.body.dataset.b), await dlg(p)].join(' ');
+      await go('#3'); ok(await is() === '242,54,64,47 #32 0', 'a link in an open tab, #3: the third board', await is()); await go('#1:k=c,y=2021-2026'); ok((await is()).startsWith('30,') && (await is()).endsWith(' #10 0') && /^30 /.test(await now(p)), 'then #1:k=c,y=2021-2026: the first with its 30 events, and the dock says so', await is());
+      await p.locator('.dock .now').tap(); ok(await dlg(p) === 30, 'its sheet opens', await dlg(p)); await go('#3:t=n'); ok((await is()).startsWith('51,') && (await is()).endsWith(' #32 0'), 'a link over the open sheet closes it and leads to its board', await is());
+      await p.locator('.dock .now').tap(); await p.goBack(); await p.waitForTimeout(200); ok((await is()).startsWith('51,') && (await is()).endsWith(' #32 0'), 'and Back still closes a sheet, the selection kept', await is()); await p.close();
+    },
+    async () => {
       // board 3's readings: a place's associations are read by a tap and open nothing; its events open in the reading of the rate
       const p = await at(3), read = v => p.locator(`#read button[data-v="${v}"]`), place = q => p.locator(`#map g[data-p="${q}"]`);
       await read('npo').tap(); await place('hj').tap(); ok(await tip(p) === 'الحجرة16 جمعية في نوفمبر 2026. 13.18 لكل 10 آلاف نسمة (السكان 12,136، تعداد 2022).' && await dlg(p) === 0, 'a tap on a place says its associations, and opens nothing', await tip(p));
@@ -234,6 +294,18 @@ async function touch(browser, tag) {
     },
     async () => {
       const p = await at(2); await p.locator('#flow g[role=button]', { hasText: 'مركز التأهيل' }).last().tap(); ok(await dlg(p) === 47 && await p.locator('#pin').isHidden() && !await p.locator('#flow [aria-pressed]').count(), 'board 2: one tap on a topic\'s label opens its 47 events, and pins nothing', await dlg(p));
+      // a touch beside a ribbon thinner than 4 px opens its events. The points are found apart from the page, on a grid of what lies under each: bare ground, 3 to 6 px from the
+      // ribbon and 4 px more from anything else (further off, near()'s sixteen directions may step over a ribbon of 2 px); and ground with nothing within 16 px. The click is sent to the point itself: the engine may move a tap to a target of its own choice
+      await p.goBack(); await p.waitForTimeout(200); const beside = await p.evaluate(async () => {
+        const s = document.querySelector('#flow'); scrollTo(0, scrollY + s.getBoundingClientRect().top - 70); const box = s.getBoundingClientRect(), G = 2, W = Math.floor(box.width / G), H = Math.floor((innerHeight - 130 - box.top) / G), at = (i, j) => [box.left + i * G + .5, box.top + j * G + .5];
+        const under = Array.from({ length: H }, (_, j) => Array.from({ length: W }, (_, i) => { const n = document.elementFromPoint(...at(i, j)); return n?.closest('.hit') || (n?.closest('svg') === s ? null : n); })), num = (d, re) => +d.match(re)[1];
+        const thin = [...s.querySelectorAll('path.hit')].filter(q => { const d = q.getAttribute('d'); return num(d, /V([\d.]+)/) - num(d, / ([\d.]+)V/) < 4; }), near = [], bare = [];
+        for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { if (under[j][i]) continue; const by = new Map(); for (let y = Math.max(0, j - 8); y < Math.min(H, j + 9); y++) for (let x = Math.max(0, i - 8); x < Math.min(W, i + 9); x++) { const n = under[y][x], d = G * Math.hypot(x - i, y - j); if (n && d < (by.get(n) ?? 99)) by.set(n, d); }
+          const [[n, d], [, other]] = [...[...by].sort((a, b) => a[1] - b[1]), [null, 99], [null, 99]]; if (d > 16 && bare.length < 5 && i > 8 && i < W - 8) bare.push(at(i, j)); else if (thin.includes(n) && d >= 3 && d <= 6 && other >= d + 4 && near.filter(a => a.n === n).length < 2) near.push({ at: at(i, j), n }); }
+        const dlg = document.querySelector('#dlg'), wait = ms => new Promise(r => setTimeout(r, ms)), press = async (n, x, y) => { n.dispatchEvent(new MouseEvent('click', { bubbles: x != null, clientX: x, clientY: y })); await wait(20); const was = dlg.open ? document.querySelector('#dt').textContent : ''; if (dlg.open) { dlg.close(); do await wait(20); while (history.state?.sheet); } return was; };
+        const wrong = [], here = q => [document.elementFromPoint(...q), ...q]; for (const { at: q, n } of near) { const want = await press(n), is = await press(...here(q)); if (!want || is !== want) wrong.push(`«${is}», not «${want}»`); } for (const q of bare) { const is = await press(...here(q)); if (is) wrong.push(`far from all: «${is}»`); }
+        return { thin: thin.length, near: near.length, bare: bare.length, wrong };
+      }); ok(beside.thin > 10 && beside.near >= 5 && beside.bare > 2 && !beside.wrong.length, 'board 2: a touch beside a thin ribbon opens its events, and one far from all opens nothing', JSON.stringify(beside).slice(0, 400));
       await p.close(); const m = await at(3); await m.locator('#map g[role=button]', { hasText: 'المخواة' }).tap(); ok(await dlg(m) === 9, 'board 3: a place opens its 9 events', await dlg(m)); await m.close();
     },
     async () => {
@@ -401,10 +473,10 @@ function framing(browser, tag, size) {
 }
 
 for (const e of ENGINES) {
-  const browser = await pw[e].launch(e === 'chromium' ? { channel: process.env.PW_CHANNEL || 'chromium', args: ARGS } : {});
+  const browser = await launch(e);
   const only = opt('only', ''), part = k => !only || only === k;
   const run = (f, ...s) => () => f(browser, e, ...s), two = SIZES.slice(1, 3);
-  await few(2, [...(part('layout') ? SIZES.map(s => run(layout, s)) : []), ...(part('content') ? [run(content), ...two.flatMap(s => [cards, flows, maps].map(f => run(f, s)))] : []), ...(part('touch') ? [run(touch), run(thumbs), ...two.map(s => run(sheet, s))] : [])]);
+  await few(2, [...(part('layout') ? SIZES.map(s => run(layout, s)) : []), ...(part('content') ? [run(content), ...two.flatMap(s => [cards, flows, maps].map(f => run(f, s)))] : []), ...(part('window') ? [...SIZES.filter(s => s[2]).map(s => run(keys, s)), run(low, [1023, 700, 'mouse'], [[560, 500], [1023, 500], [800, 600]]), run(low, [962, 601], [[962, 601], [841, 560], [1000, 700]])] : []), ...(part('touch') ? [run(touch), run(thumbs), ...two.map(s => run(sheet, s))] : [])]);
   await few(6, !part('framing') ? [] : FRAMES.filter(s => [s.join('x'), ''].includes(opt('size', ''))).flatMap(s => framing(browser, e, s)));
   await browser.close();
 }

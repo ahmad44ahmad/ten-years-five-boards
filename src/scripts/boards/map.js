@@ -90,7 +90,7 @@ export function map() {
   T(s, 1.2 * f, h - 1.2 * f, 'الحلقات بُعد مباشر عن مدينة الباحة', { at: 'right', c: C.b80 });
   // the side matrix: places by how often the whole register names them
   const ks = Object.keys(PL).sort((a, b) => EV.filter(e => e.p === b).length - EV.filter(e => e.p === a).length), o = [el('div'), ...YS.map(y => el('div', 'yl', String(y))), el('div')];
-  ks.forEach(p => { const v = es.filter(e => e.p === p), l = el('button', 'lb', p === 'ba' ? 'رغدان' : PL[p][0]); act(l, PL[p][0], () => v.length && open(PL[p][0], v)); o.push(l); YS.forEach(y => { const c = v.filter(e => e.y === y), b = el(c.length ? 'button' : 'div', 'c' + (c.length ? ' f' : '') + (sum(c, 'm') ? ' m' : ''), c.length || ''); if (c.length) { act(b, PL[p][0] + ' ' + y, () => open(PL[p][0] + ' ' + y, c)); hint(b, tipHtml(`${PL[p][0]}، ${y}`, cnt(c.length))); } o.push(b); }); o.push(el('div', '', String(v.length))); });
+  ks.forEach(p => { const v = es.filter(e => e.p === p), l = el('button', 'lb', p === 'ba' ? 'رغدان' : PL[p][0]); act(l, PL[p][0], () => v.length && open(PL[p][0], v)); o.push(l); YS.forEach(y => { const c = v.filter(e => e.y === y), b = el(c.length ? 'button' : 'div', 'c' + (c.length ? ' f' : '') + (sum(c, 'm') ? ' m' : ''), c.length || ''); if (c.length) { act(b, `${PL[p][0]} ${y}، ${cnt(c.length)}`, () => open(PL[p][0] + ' ' + y, c)); hint(b, tipHtml(`${PL[p][0]}، ${y}`, cnt(c.length))); } o.push(b); }); o.push(el('div', '', String(v.length))); });
   $('#pm').replaceChildren(...o);
   const nm = es.filter(e => e.p).length; $('#wh').textContent = `${nm} من ${cnt(es.length).replace('لا أحداث', '0').replace('حدثان', 'حدثين')} ذُكر ${['', 'فيه', 'فيهما'][es.length] || 'فيها'} المكان`;
   dots(es);

@@ -1,9 +1,16 @@
 /* the phone view: a scrolling column. The same query is in scripts/fit-stage.js, which decides it for the scripts */
-@media screen and (max-width:559px),screen and (orientation:portrait),screen and (max-height:500px) and (pointer:coarse){
+@media screen and (max-width:1023px),screen and (orientation:portrait),screen and (max-height:500px) and (pointer:coarse){
  :root{font-size:100%;--s:.875rem;--tabs:3.25rem;--pad:max(1rem,(100% - 40rem)/2)}
  html,body{height:auto}
  html{-webkit-text-size-adjust:100%;text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+ /* a computer's narrow window has a scrollbar, which an open dialog takes away: its room is kept, or the page would move and be drawn anew.
+    And what the Tab key reaches in the content stops clear of the tabs and the dock */
+ html{scrollbar-gutter:stable}
+ :is(.head,.ctl,.stage) :focus-visible,.next:focus-visible{scroll-margin-block:5.5rem 7.5rem}
  html:has(dialog[open]){overflow:hidden}
+ /* and that room is dimmed with the page, by the backdrop's own mixture (evidence.css), for the backdrop does not reach it */
+ @media (pointer:fine){html:has(dialog[open]){--under:#FFF;background:color-mix(in srgb,var(--navy) 55%,var(--under))}
+  html:has([data-b="0"] dialog[open]){--under:var(--navy)}html:has([data-b="2"] dialog[open]){--under:var(--t20)}html:has([data-b="3"] dialog[open]){--under:var(--soft)}}
  body{display:block;overflow:visible;min-height:100vh;min-height:100svh}
  button:active,.hit:active{opacity:.6}
 
@@ -34,7 +41,7 @@
  .ctl .kind,body[data-b="4"] .ctl{display:none}
  .ctl .lens,.ctl .age{grid-column:1/-1;display:grid;grid-auto-flow:column;grid-auto-columns:auto}
  .ctl .seg button{min-height:2.75rem;padding:.3rem .5rem;text-align:center;line-height:1.3}
- .ctl select{height:2.75rem;font-size:1rem;width:100%;color:var(--ink);-webkit-appearance:none;appearance:none;padding-inline:.85rem 2.2rem;background:linear-gradient(45deg,transparent 50%,currentColor 51%) 1rem 55%/.4rem .4rem no-repeat,linear-gradient(-45deg,transparent 50%,currentColor 51%) 1.4rem 55%/.4rem .4rem no-repeat,var(--ctl)}
+ .ctl select{height:2.75rem;font-size:1rem;width:100%;color:var(--ink);-webkit-appearance:none;appearance:none;padding-inline:.85rem 2.2rem;background:linear-gradient(45deg,transparent 50%,currentColor 51%) 16px 55%/7px 7px no-repeat,linear-gradient(-45deg,transparent 50%,currentColor 51%) 23px 55%/7px 7px no-repeat,var(--ctl)}
  .ctl .act{height:2.75rem;font-size:.9375rem}
 
  .stage{padding:0 var(--pad)}
@@ -69,6 +76,9 @@
 
  /* board 3: the map is 84 km by about 77 with its labels */
  #b2 .draw{flex:none;aspect-ratio:1/1;width:100%;max-width:34rem;margin-inline:auto}
+ /* a computer's window may be lower than a phone, and a tablet held sideways nearly so: the charts that play fit between the tabs and the dock (10.5rem with
+    their gaps). A phone on its side has no such room at all */
+ @media (pointer:fine),(min-height:501px){#b0 .draw,#b2 .draw{max-width:min(34rem,max(20rem,100vh - 10.5rem))}}
  .rd{position:static;order:1;flex-direction:column;width:auto;padding:0;background:none}
  #b2 .side{order:2}
  .rd .seg{flex-direction:row}
@@ -109,7 +119,7 @@
 
  /* a chevron, drawn: this row opens its events */
  .rate .n b,.ln button.nm{position:relative}
- .ln button.nm::after,.wk button:enabled::after,.dock .now::after,.next::after{content:"";flex:none;width:.45rem;height:.45rem;border:solid currentColor;border-width:0 0 2px 2px;transform:rotate(45deg);opacity:.55;margin-inline-end:.25rem}
+ .ln button.nm::after,.wk button:enabled::after,.dock .now:enabled::after,.next::after{content:"";flex:none;width:.45rem;height:.45rem;border:solid currentColor;border-width:0 0 2px 2px;transform:rotate(45deg);opacity:.55;margin-inline-end:.25rem}
 
  /* the next board */
  .next{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;width:calc(100% - 2*var(--pad));margin:1.25rem var(--pad) 0;padding:.9rem 1.1rem;border-radius:8px;background:var(--navy);color:#FFF}

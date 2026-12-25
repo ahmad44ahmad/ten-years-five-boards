@@ -23,7 +23,7 @@ npm test                    # build + check:copy + verify + verify:keys + verify
 The checks run in Playwright's full Chromium in the new headless mode (channel `chromium`): its default headless
 shell renders v1 against itself with pixel noise, the full browser does not. `PW_CHANNEL=chrome` uses an installed Chrome.
 `verify` takes `--new`, `--shots DIR` and `--self-test` (one planted fault per rule, each caught by its own message).
-`verify:phone` takes `--only layout|content|touch|framing`. `diff:v1` takes `--only <scenario>`, `--base`, `--new`,
+`verify:phone` takes `--only layout|window|content|touch|framing`. `diff:v1` takes `--only <scenario>`, `--base`, `--new`,
 `--allow-attrs a,b` and `--self-test`. A page that fails `verify`, and every difference of `diff:v1`, is a picture in `.verify/out/`.
 - `tools/verify/figures.mjs` holds what the checks share: the totals typed by hand (`TALLY`, `XL`, `REF`), the figures computed
   in Node from `events.json`, and the reader that takes them off the page by name. It imports nothing from `src/scripts`.
@@ -67,7 +67,9 @@ How `diff:v1` compares:
   third readings (`GOV`: people and associations of the ten governorates).
 - Board 1's reading card (`ins()` in decade.js, its sentences in `SAYS`, copy.js) has five lines at most. A share always comes with its
   count, and under ten events the counts stand alone. `reading()` in figures.mjs computes the same lines apart from the page, and `verify`
-  and `verify:phone` compare them under 174 selections: a new sentence changes both.
+  and `verify:phone` compare them under 174 selections, with the words in the middle of the clock and the ring (`noun()`): a new sentence changes both.
+- A cell of the heat map with no events stays a button (the checks read all 99) with `aria-disabled` and without `act()`: its class `.hit` would keep the tooltip
+  from a tap. Playwright's `click()` and `tap()` wait for such a button to be enabled: a check presses it by its place on the screen.
 - The heat map orders its topics by the whole decade's totals, whatever is selected or playing; `TP` keeps its own order for the rest.
   The dotted ring round the clock is the average month: absent while the years play, so board 1 is drawn once more when they end.
 - Board 2: `group()` in flow.js alone says which group an event belongs to; the laptop, the phone and the side card read it. The 163 events with
@@ -75,6 +77,8 @@ How `diff:v1` compares:
   lead 19 events with a role. Never call them independent: 7 are meetings of the emirate and the ministry.
 - Board 2's pin is the laptop's alone, and lives in flow.js (`tooltip.js` serves every board): the first press lights a path and shows `#pin`, the
   second opens its events, Escape lets go but only closes a dialog that is open. It is kept by name, so a redraw finds it again or drops it.
+- On the phone a touch beside board 2's ribbons opens the nearest target within 12 px (`near`, flow.js), which among packed ribbons is often a neighbour of the
+  thin one. A check of it sends the click to the point itself: Safari's engine moves a real tap to a target by itself, with or without `near`.
 - Board 2's side card: a bar's height goes by the square root of its group's events (.45 to 1.05rem); under ten events there is no percentage.
 - `paths()` in figures.mjs computes board 2 apart from the page, and `verify` and `verify:phone` read it under 174 selections in each of the three
   lenses: a new group or lens changes both. The group labels may be long; `spread()` keeps them off each other, and the checks look.
@@ -93,6 +97,8 @@ How `diff:v1` compares:
 - On the map every word is kept off the others, the discs and the key by measure, at 360, 390 and 1560 px: a longer label or a new line needs
   `verify` and `verify:phone`. Digits between brackets go in one left-to-right piece, or the halo of the digits covers a bracket.
 - `spots()` in figures.mjs computes board 3 apart from the page; a new group, reading or band changes both.
+- A button that shows a count says it in its name too (`#dleg`, `#rate`, `#pm`): `CALLED` compares the two. The legend's names begin with the lead's name and «،», by which
+  the checks find them.
 - Whatever has a tooltip and opens a dialog takes `hint()`, not `hov()`: the focus that the closed dialog gives back would leave the tooltip hanging.
 - Board 4's links: one between each two appearances, dotted at three years or more (11 of 61). A dotted link is a silence of the register, not of the
   programme: the footer says so, and no word on the board may say «stopped».
@@ -113,7 +119,8 @@ How `diff:v1` compares:
   names, each line with the register's rows that say the same.
 - The window of events (`evidence.js`): `#dl` holds an `<h3>` and an `<ol>` for each year. Only events are `li`, and an event's text is its first `p`: the checks count on
   both. What sifts it (`#find`) stands after `#dx`, for `sheet()` takes the header's first button as the closing one. Search and button start afresh at each opening.
-- The search reads every word that stands on an event, badge included. `fold()` gives several spellings one; `alike()` in figures.mjs does it apart from the page, by a table
+- The search reads every word that stands on an event, badge included, and the name of its month, which does not (`MO`; `MONTHS` in figures.mjs). A short word also finds
+  the inside of others: «مئة» is spelled like the end of «التنمية» there. «مسئول» and «مسؤول» stay two words. `fold()` gives several spellings one; `alike()` in figures.mjs does it apart from the page, by a table
   of its own: a new spelling changes both. On a phone `--tall` holds the sheet's height while it is sifted, or the field would sink under the keyboard.
 - The badge «مصدر رسمي» belongs to six names (`OFFICIAL`, copy.js, and typed again in figures.mjs): 159 events; the other 83 say «مصدر علني آخر», which is no judgement:
   a few of those accounts are of public bodies. A source new to the register is «آخر» until the owner of the page says otherwise.
@@ -121,6 +128,8 @@ How `diff:v1` compares:
   what then stands on the stage into an `article` of `.sheets`, beside the body. The order is the rule: the reader's board is put back first, the copies come in last, and
   nothing is drawn while they are there, for `$$()` would find them. So whatever styles the body for a board must serve the copy: `:is(body,article)[data-b…]`.
 - An id that a drawing refers to (`url(#…)`) must be renamed in the copy (`sheet()` does it for `clipPath`): found twice, the first counts, and that one is hidden.
+- On paper the page is always the stage at its own size (`paper` in fit-stage.js), also from a phone or a narrow window: `render()` runs at the
+  change of medium, both ways (`initControls`). What only the column has must be gone by then, and be back after it.
 - The copies leave at `afterprint`, or at the next press or key. Board 2's pin stays out of the five pages (`unpinned()`, flow.js), and is in Ctrl+P's.
 - In a frame the button is a link (`aim()` renews it at every `render()`): `print()` may be refused there without a word. It is why a link's selection is read on boards 4 and 5 too.
 - `verify` holds each of the five pages to what Ctrl+P prints of its board: the same words, read out of the two PDFs (`pagesOf()`, figures.mjs), and the same picture.
@@ -132,15 +141,17 @@ How `diff:v1` compares:
   Run it alone before believing a failure.
 - A pressed button takes `--on`, `--on-ink` and `--on-line` (layout.css): white on teal is 3.52 to 1, and the checks ask for 4.5.
 - The link to a selection (`src/scripts/share.js`): `#1:k=c,y=2021-2026` on the page's address, or on `og:url`
-  inside a frame, where the older `execCommand` goes first and nothing is awaited before it (`core/copy.js`). It is read once, at the opening,
-  by a list of allowed values; in use the address stays `#1` .. `#5`, and no filter changes it.
+  inside a frame, where the older `execCommand` goes first and nothing is awaited before it (`core/copy.js`). It is read at the opening and at
+  every `hashchange`, by a list of allowed values, and starts from what the page opens with, each board's own reading included (`READING`, controls.js);
+  in use the address stays `#1` .. `#5`, and no filter changes it. An open dialog is closed by then: `sheet.js` does it at `popstate`, which comes first.
 - Two views. Laptop: a fixed 1560x900 stage scaled by `transform` (`window.__K`); print at 1560x900. Phone (below
-  560 px wide, portrait, or a phone on its side): a scrolling column. The query is written twice, in `fit-stage.js`
-  and `styles/phone.css`: change both. Scripts ask `narrow()` (core/dom.js); what only the phone has (the dock, the
+  1024 px wide, portrait, or a phone on its side): a scrolling column, so a computer in a narrow window has it too, with a mouse and
+  a keyboard. The query is written twice, in `fit-stage.js` and `styles/phone.css`: change both. Scripts ask `narrow()` (core/dom.js); what only the phone has (the dock, the
   next-board button) is created there and removed on the way back, and the filter bar
   gets its controls back in their order (`home` in controls.js).
 - The years play on boards 1 and 3. On the first visit board 1 plays them once, fast (`intro()` in controls.js): this
-  is how a reader learns that the page moves, instead of a written instruction. Reduced motion turns it off.
+  is how a reader learns that the page moves, instead of a written instruction. Reduced motion turns it off. A board left while they play gives the decade
+  back (`go()`, not `stop()`, which the hold and the printing use too); a period that was held goes with the reader to the next board.
 - On the phone `#play` first draws the first year, then brings the chart into the band between the tabs and the dock, then
   lets the years go on (`core/frame.js`, the same file in the labour dashboard: change both). The opening waits until 70%
   of the clock has come to rest there, and never scrolls by itself. `phone.mjs` checks both (`--only framing`).
