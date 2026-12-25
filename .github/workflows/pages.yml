@@ -1,4 +1,4 @@
-# Builds dist/index.html, checks it against v1 (tag v1-single-file), and on main deploys it to GitHub Pages.
+# Builds dist/index.html, checks it (npm test), and on main deploys it to GitHub Pages.
 name: Build, verify, deploy
 
 on:
@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0 # the comparison reads v1 from the tag v1-single-file
+          fetch-depth: 0 # with the tag v1-single-file, which npm run diff:v1 reads; npm test does not
 
       - uses: actions/setup-node@v7
         with:
@@ -28,12 +28,12 @@ jobs:
 
       - run: npx playwright install --with-deps chromium webkit
 
-      - name: Build and check (copy figures, v1 comparison, keyboard, phone view)
+      - name: Build and check (figures, laptop stage and print, keyboard, phone view, the years played)
         run: npm test
         env:
           PHONE_ENGINES: chromium,webkit # Safari's engine too: most readers open the link on an iPhone
 
-      - name: Keep the comparison's diff images
+      - name: Keep the pictures of what failed
         if: failure()
         uses: actions/upload-artifact@v7
         with:

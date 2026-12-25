@@ -9,19 +9,26 @@ source of truth; `dist/` is built, never committed. The repository is public: no
 npm ci                      # once; then `npx playwright install chromium` for the checks
 npm run build               # dist/index.html, minified   (node tools/build.mjs --no-minify for a readable build)
 npm run dev                 # rebuild on change, serve at http://localhost:4173
-npm run check:copy          # the 22 figures written in the prose, recomputed from src/data/events.json
-npm run verify              # against v1 (tag v1-single-file), the laptop stage and print: pixels + DOM + console + requests
-npm run verify:phone        # the phone view: layout, figures against v1, touch (PHONE_ENGINES=chromium,webkit for Safari's engine)
+npm run check:copy          # events.json against the register's totals; the figures in the prose and src/data/context.js, recomputed
+npm run verify              # the laptop stage and print by rules of their own: figures, overlaps, cuts, scroll, contrast, interactions
+npm run verify:phone        # the phone view: layout, figures, touch (PHONE_ENGINES=chromium,webkit for Safari's engine)
 npm run verify:play         # the years on board 1: play, hold, go on, the opening, a period by drag; the navy bar's edges
-npm run verify:keys         # keyboard reach and names on every board (new behaviour, no v1 to compare)
+npm run verify:keys         # keyboard reach and names on every board
+npm run diff:v1             # NOT a gate: what changed on the laptop since v1 (tag v1-single-file), pixels + DOM; read it at each stage's end
 npm run og                  # redraw src/assets/og.jpg, the link-preview picture, from the built page (build first)
 npm run perf                # render time per board, v1 against the build (a measurement, not a gate)
 npm test                    # build + check:copy + verify + verify:keys + verify:phone + verify:play
 ```
 The checks run in Playwright's full Chromium in the new headless mode (channel `chromium`): its default headless
 shell renders v1 against itself with pixel noise, the full browser does not. `PW_CHANNEL=chrome` uses an installed Chrome.
-`verify` takes `--only <scenario>`, `--base`, `--new`, `--allow-attrs a,b` and `--self-test` (v1 against itself,
-plus three deliberate mutants that must fail: a colour, a number, and a corner radius only pixels can see).
+`verify` takes `--new`, `--shots DIR` and `--self-test` (one planted fault per rule, each caught by its own message).
+`verify:phone` takes `--only layout|content|touch|framing`. `diff:v1` takes `--only <scenario>`, `--base`, `--new`,
+`--allow-attrs a,b` and `--self-test`. A page that fails `verify`, and every difference of `diff:v1`, is a picture in `.verify/out/`.
+- `tools/verify/figures.mjs` holds what the checks share: the totals typed by hand (`TALLY`, `XL`, `REF`), the figures computed
+  in Node from `events.json`, and the reader that takes them off the page by name. It imports nothing from `src/scripts`.
+- A check that presses «نسخ رابط العرض» first installs `CLIPBOARD` (figures.mjs): the machine's own clipboard is never touched.
+
+How `diff:v1` compares:
 - Colours are compared exactly: every element's computed colours, opacity and font are part of the DOM comparison.
 - A pixel counts as different when a channel moves by more than 8 levels (`--tolerance N`, env `VERIFY_TOLERANCE`).
   On Windows the pixels are exact; on GitHub's Linux runners Chromium draws the same page with up to 6 levels of noise.
@@ -47,24 +54,30 @@ plus three deliberate mutants that must fail: a colour, a number, and a corner r
   unresolved build marker; `</script` or `<!--` inside an inlined script or the data.
 
 ## Rules for changes
-- The content is fixed: no text, number, colour or order changes unless that is the task. Board 1's reference
-  KPIs: 242 events, 54 turning points, 64 emirate-ministry meetings, 47 about the rehabilitation centre.
+- Version 3 changes texts and drawings on purpose, stage by stage. Outside the stage's task no text, number, colour or order
+  changes. Board 1's reference KPIs: 242 events, 54 turning points, 64 emirate-ministry meetings, 47 about the rehabilitation centre.
 - `src/data/events.json` is exported from the register's approved list by the register's own script and checked against its
   workbook there. Never edit an event here by hand: correct it in the register and export again. Board 5 (`xl`) is a count of its own.
 - Keep RTL, the identity tokens in `:root` (navy #0F3144, teal #269798, orange #F7941D, ...) and HRSD Gov.
+- `src/data/context.js` holds official figures for context, each with its period and source. They are never added to the counts of
+  events, and nothing is compared across two `series`. `show: false` stays unshown.
+- A pressed button takes `--on`, `--on-ink` and `--on-line` (layout.css): white on teal is 3.52 to 1, and the checks ask for 4.5.
+- The link to a selection (`src/scripts/share.js`): `#1:k=c,y=2021-2026` on the address in `og:url`. It is read once, at the opening,
+  by a list of allowed values; in use the address stays `#1` .. `#5`, and no filter changes it.
 - Two views. Laptop: a fixed 1560x900 stage scaled by `transform` (`window.__K`); print at 1560x900. Phone (below
   560 px wide, portrait, or a phone on its side): a scrolling column. The query is written twice, in `fit-stage.js`
   and `styles/phone.css`: change both. Scripts ask `narrow()` (core/dom.js); what only the phone has (the dock, the
-  next-board button, the numbers as filters) is created there and removed on the way back, so the laptop DOM stays v1's.
+  next-board button) is created there and removed on the way back, and the filter bar
+  gets its controls back in their order (`home` in controls.js).
 - The years play on boards 1 and 3. On the first visit board 1 plays them once, fast (`intro()` in controls.js): this
   is how a reader learns that the page moves, instead of a written instruction. Reduced motion turns it off.
 - On the phone `#play` first draws the first year, then brings the chart into the band between the tabs and the dock, then
   lets the years go on (`core/frame.js`, the same file in the labour dashboard: change both). The opening waits until 70%
   of the clock has come to rest there, and never scrolls by itself. `phone.mjs` checks both (`--only framing`).
-- `compare.mjs` leaves out what the laptop stage gained after v1: board 1's filter bar and the navy bar's run to the
-  window's edges (`SHOT`, `DOM`). `play.mjs` checks both. Name any further exception there; never widen the tolerance.
-- The phone view is judged by `phone.mjs`, not by v1: no sideways scroll, no label on another, no text under 12 px,
-  the same figures as v1. Look at it in WebKit too: most readers open the link on an iPhone.
+- `compare.mjs` leaves out by name what the laptop stage gained after v1 (`SHOT`, `DOM`): the filter bar's pixels, the pressed
+  buttons' colours, the numbers as buttons, `#copy`, the navy bar's run to the window's edges. Never widen the tolerance.
+- The phone view is judged by `phone.mjs`: no sideways scroll, no label on another, no text under 12 px, every figure
+  as computed from the data, every sentence as the copy has it. Look at it in WebKit too: most readers open the link on an iPhone.
 - `box()` divides measured sizes by `__K`; `#tip` lives outside the body.
 - No CDN, no runtime request outside the file.
 - A new text or number in the copy: add it to `tools/verify/check-copy.mjs` if it is derived from the data.
@@ -72,11 +85,11 @@ plus three deliberate mutants that must fail: a colour, a number, and a corner r
   `uv run --no-project --with fonttools==4.69.1 --with brotli==1.2.1 python -I tools/fonts/subset.py`
   It reads the original fonts from the tag `v1-single-file`; keep that tag.
 - New Arabic text in docs: formal language; «التمكين/التأهيل/الحقوق», not «الرعاية».
-- An intended visual change will fail `verify` by design: review the diff images in `.verify/out/`, then say
-  so in the PR; the comparison baseline is v1 and stays v1.
+- An intended visual change shows in `diff:v1` by design: review its pictures in `.verify/out/`, then say what changed. The
+  baseline is v1 and stays v1. `verify` cannot see a change of look that breaks no rule, so this review is not optional.
 - A correction of fact in the content is named in `corrected()` in `compare.mjs`, which applies it to the copy of v1 that
   the build is compared with. Nothing else goes there. Since 2026-12-22 it carries the approved list of 242 events: the data
-  come from `src/data`, held to the totals written out by hand in `TALLY`, and each sentence the list changed stands in `PROSE`.
+  come from `src/data`, held to the totals written out by hand in `TALLY` (figures.mjs), and each sentence the list changed stands in `PROSE`.
 
 ## Deploy
 `.github/workflows/pages.yml`: every PR and push builds and runs `npm test`; a push to `main` deploys `dist/` to
