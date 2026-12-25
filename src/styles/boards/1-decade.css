@@ -13,7 +13,8 @@ body[data-b="0"] #b0{display:grid;grid-template-columns:minmax(0,41fr) minmax(0,
 .hm .c:hover{outline:2px solid #FFF}
 .hm .c.m::after{content:"";position:absolute;inset-block-start:15%;inset-inline-start:9%;width:.5rem;height:.5rem;border-radius:50%;background:var(--or);box-shadow:0 0 0 1.5px var(--navy)}
 .ring{animation:pop .45s}
-.hm .tt{font-weight:600}
+.hm .tt{font-weight:600;position:relative;z-index:0}
+.hm .tt::before{content:"";position:absolute;z-index:-1;inset-block:12%;inset-inline-start:0;width:var(--w);border-radius:3px;background:var(--navy3)}
 .hm .off,.off{opacity:.28}
 .low{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:1.2rem}
 .dn{display:grid;grid-template-columns:11rem minmax(0,1fr);gap:1.3rem;align-items:center}

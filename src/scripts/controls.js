@@ -75,7 +75,7 @@ function numbers(es) {
   rows.forEach(([n], i) => { const d = $('.kpi').children[i], b = d.firstChild; if (b.textContent !== String(n)) b.textContent = n; if (tap) d.setAttribute('aria-pressed', st.k === KINDS[i][0]); });
 }
 /* what says that something is selected: the lead paragraph, "clear", "copy the link" and the dock's line. On its own because
-   the years, once played to their end, leave the drawing as it is but may leave a topic chosen */
+   the years, once played to their end, need no whole render() but may leave a topic chosen */
 function marks() {
   const still = st.run && !st.b; // board 1 while it plays: nobody has selected anything
   $('.head p').innerHTML = !narrow() && !still && st.b < 3 && desc() !== ALL_EVENTS ? 'العنوان يصف العقد كله، والأرقام الآن لاختيارك: ' + desc() + '.' : B[st.b].p;
@@ -129,7 +129,7 @@ function play(by, tick = TICK) {
   if (st.grow && !allYears()) st.y1++; else { st.y0 = 2016; st.y1 = 2016; resetSeen(); }
   // aria-busy: a screen reader is told the numbers once the years stop, not at every step
   st.grow = st.run = true; render(); $('#play').textContent = STOP; $('#play').classList.toggle('run', narrow()); $('.kpi').setAttribute('aria-busy', 'true');
-  const run = () => { wait = null; timer = setInterval(() => { if (st.y1 >= 2026) { stop(); return marks(); } st.y1++; render(); }, tick); };
+  const run = () => { wait = null; timer = setInterval(() => { if (st.y1 >= 2026) { stop(); if (!st.b) DRAW[0](); /* what the clock leaves out while they play comes back */ return marks(); } st.y1++; render(); }, tick); };
   // on a phone the first year is drawn at once, then the chart is brought between the tabs and the dock, then the years go on
   if (by && narrow()) wait = frame(FRAME[st.b], run); else run();
 }

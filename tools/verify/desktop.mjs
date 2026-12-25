@@ -14,7 +14,7 @@ import { chromium } from 'playwright';
 import { ROOT } from '../build.mjs';
 import * as copy from '../../src/data/copy.js';
 import { ARGS } from './compare.mjs';
-import { CLIPBOARD, FAINT, PUBLISHED, READ, REF, SAID, differ, expected, headline, load } from './figures.mjs';
+import { CLIPBOARD, FAINT, MEAN, ORDER, PUBLISHED, READ, REF, SAID, differ, expected, headline, load, topicOrder } from './figures.mjs';
 
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : args[i + 1]; };
 const file = opt('new', join(ROOT, 'dist', 'index.html')), href = f => /^https?:/.test(f) ? f : pathToFileURL(resolve(f)).href;
@@ -147,6 +147,17 @@ const ACTS = ({ browser, open, check, looks, reads, kpi, dlg, calm }) => [
     for (const [i, k] of ['m', 'x', 'c'].entries()) { await b.nth(i + 1).click(); check(await kpi(p) === headline({ k }) && await b.nth(i + 1).getAttribute('aria-pressed') === 'true' && await on() === 1, `a headline number keeps its own events (${k})`, await kpi(p)); }
     await b.nth(3).click(); check(await kpi(p) === REF[1] && await b.nth(0).getAttribute('aria-pressed') === 'true', 'the same number again brings all of them back', await kpi(p));
     for (const [n, w] of [[2, 4], [3, 4], [4, 0], [5, 0]]) { await p.locator('nav button').nth(n - 1).click(); check(await b.count() === w, `board ${n}: ${w} of the headline numbers are buttons`, await b.count()); } await done('the headline numbers');
+  },
+  async () => {
+    // the topics keep the decade's order whatever is chosen; the average month stands on the bars' scale, and is away while the years play
+    const { p, done } = await open(1, LAPTOP, { fake: true }), want = topicOrder(load()).join(), same = async who => check((await p.evaluate(ORDER)).join() === want, `board 1 ${who}: the topics in the decade's order`, (await p.evaluate(ORDER)).join());
+    await same('at the opening'); check(await p.evaluate(MEAN) === +(242 / 12 / 50).toFixed(3), 'the average month is 20.2 on the scale of the bars, where December is 50', await p.evaluate(MEAN));
+    const tip = async () => { await p.locator('#clock [fill="transparent"]').nth(11).dispatchEvent('pointerenter', { pointerType: 'mouse' }); return p.locator('#tip').textContent(); };
+    check(await tip() === 'ديسمبر50 حدثاً، منها 8 نقاط فارقة (16%). بقية الأشهر: 46 من 192 (24%). متوسط الشهر 20.2. ديسمبر 2026 غير مكتمل.', 'December says its share, the other months\' and that 2026 is not over', await tip());
+    await p.locator('.yrs button[data-v="2020"]').click(); await same('in 2020'); check(await tip() === 'ديسمبر6 أحداث. بقية الأشهر: 4 من 19 (21%). متوسط الشهر 2.1.', 'in 2020 December gives its six events and no share', await tip());
+    await p.locator('#clear').click(); await p.locator('#dleg button').nth(1).click(); await same('by the branch'); await p.locator('#clear').click();
+    await p.locator('#play').click(); await p.clock.runFor(1100 * 2 + 50); await same('while the years play'); check(await p.evaluate(MEAN) === null, 'no average while the years play', await p.evaluate(MEAN));
+    await p.clock.runFor(1100 * 11); check(await p.evaluate(MEAN) === +(242 / 12 / 50).toFixed(3), 'and it is back when they have played to their end', await p.evaluate(MEAN)); await done('the clock and the topics');
   },
   /* the link, made in a tab of its own: by the newer way, by the older one, and where neither works */
   ...['api', 'hand', 'none'].map(mode => async () => {

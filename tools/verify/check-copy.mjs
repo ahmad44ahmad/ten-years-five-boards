@@ -30,6 +30,8 @@ const checks = [
   [B[0].h, 'وديسمبر وحده يحمل خُمسها', Math.abs(EV.filter(e => e.mo === 12).length / EV.length - .2) < .025, true],
   [B[0].p, 'من نحو 10 أحداث في السنة قبل 2019', Math.round(years(2016, 2018)), 10],
   [B[0].p, 'إلى نحو 26 بعدها', Math.round(years(2019, 2026)), 26],
+  [HTML, 'متوسط الشهر (20.2 للعقد كله)', (EV.length / 12).toFixed(1), '20.2'],
+  [HTML, 'ديسمبر 2026 غير مكتمل', EV.map(e => e.iso).sort().at(-1) < '2026-12-31', true],
   [LENS.l.h, 'الوزارة تتصدر 11 حدثاً فقط', mi.length, 11],
   [LENS.l.h, 'لكن 8 منها نقاط فارقة', sum(mi, 'm'), 8],
   [LENS.x.h, 'النقاط الفارقة ' + pc(sum(cross, 'm'), cross.length) + ' من لقاءات الإمارة بالوزارة', sum(cross, 'm') + ':' + cross.length, '23:64'],

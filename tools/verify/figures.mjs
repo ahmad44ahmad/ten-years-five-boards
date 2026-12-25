@@ -36,6 +36,9 @@ export function drift(D) {
   return out;
 }
 
+/* the topics by their events over the whole decade, largest first; of two alike, the one the topic list names first */
+export const topicOrder = D => Object.keys(D.names).map(t => [D.names[t], D.ev.filter(e => e.t === t).length, 'cnbdsgeof'.indexOf(t)]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).map(a => a[0]);
+
 const YEARS = Array.from({ length: 11 }, (_, i) => 2016 + i), n = a => a.length, m = a => a.filter(e => e.m).length, pct = (a, b) => Math.round(100 * a / b);
 /* the most frequent value, or null when two share the first place (the page then says nothing) */
 const top = (ev, k) => { const c = {}; ev.forEach(e => { c[e[k]] = (c[e[k]] || 0) + 1; }); const r = Object.entries(c).sort((a, b) => b[1] - a[1]); return r[1] && r[0][1] === r[1][1] ? null : r[0]; };
@@ -57,7 +60,7 @@ export function expected(D, copy) {
       heat: map(group(D.names, 't'), v => [...byYear(v), n(v)]),
       years: byYear(EV),
       months: Object.fromEntries(MO.map((name, i) => [name, n(EV.filter(e => e.mo === i + 1))])),
-      lead: map(group(LEAD, 'l'), v => [n(v), m(v)]),
+      lead: map(group(LEAD, 'l'), v => [n(v), m(v), ...(n(v) < 10 ? [] : [pct(m(v), n(v))])]),
       says: [T && [T[1], pct(T[1], n(EV))], M && [M[1], pct(M[1], n(EV))], Y && [+Y[0], Y[1]], [pct(m(EV), n(EV)), pct(m(EV), n(EV))]].filter(Boolean).slice(0, 4),
     },
     2: { kpi, rates: rates(group(LEAD, 'l')) },
@@ -89,6 +92,10 @@ export const READ = () => {
     return { kpi, lanes, matrix: Object.fromEntries(Object.entries(rows('#co', 11)).map(([k, v]) => [k.slice(0, 4), v])), curve: all('#surv [fill="transparent"]').map(x => nums(x.getAttribute('aria-label').split('، ')[1]).slice(0, 2)) }; }
   return { kpi, posts: Object.fromEntries(all('#lens > g').map(g => [...g.querySelectorAll('text')].map(txt)).filter(a => a.length === 2).map(([p, y]) => [y, +p])), card: all('#yc dd').map(x => +txt(x)) };
 };
+
+/* runs inside the page: board 1's topics from the top down, and the average month as the ring draws it, measured against December's bar */
+export const ORDER = () => [...document.querySelectorAll('#heat button.lb')].map(n => [n.getBoundingClientRect().top, n.textContent]).sort((a, b) => a[0] - b[0]).map(a => a[1]);
+export const MEAN = () => { const ring = document.querySelector('#clock .mean'); if (!ring) return null; const arcs = f => [...document.querySelector(`#clock > g:nth-of-type(12) > path[fill="${f}"]:not([fill-opacity])`).getAttribute('d').matchAll(/A([\d.]+)/g)].map(m => +m[1]), foot = arcs('#F7941D')[1], head = arcs('#CFD6DB')[0]; return +((+ring.getAttribute('r') - foot) / (head - foot)).toFixed(3); };
 
 /* runs inside the page: the pressed buttons whose words are too faint on what lies behind them (WCAG AA asks for 4.5) */
 export const FAINT = () => {

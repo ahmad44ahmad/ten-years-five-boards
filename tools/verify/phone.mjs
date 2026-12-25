@@ -13,7 +13,7 @@ import * as pw from 'playwright';
 import { ROOT } from '../build.mjs';
 import * as copy from '../../src/data/copy.js';
 import { ARGS } from './compare.mjs';
-import { CLIPBOARD, FAINT, READ, SAID, differ, expected, load } from './figures.mjs';
+import { CLIPBOARD, FAINT, MEAN, ORDER, READ, SAID, differ, expected, load, topicOrder } from './figures.mjs';
 
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : args[i + 1]; };
 const file = opt('new', join(ROOT, 'dist', 'index.html')), URL_ = /^https?:/.test(file) ? file : pathToFileURL(resolve(file)).href;
@@ -125,8 +125,9 @@ async function touch(browser, tag) {
     })(),
     (async () => {
       // the years played to their end over a chosen topic: the dock says again what is selected
-      const p = await at(1), sel = p.locator('.dock .sel'); await p.selectOption('#topic', 'n'); ok(await sel.isVisible(), 'a chosen topic is named in the dock');
-      await p.locator('#play').tap(); await p.waitForFunction(() => document.querySelector('.kpi').hasAttribute('aria-busy')); ok(await sel.isHidden(), 'not while the years play');
+      const p = await at(1), sel = p.locator('.dock .sel'); const row = topicOrder(load()).join(), order = async w => ok((await p.evaluate(ORDER)).join() === row, `the topics in the decade's order ${w}`, (await p.evaluate(ORDER)).join()); await order('at the opening'); ok(await p.evaluate(MEAN) === .403, 'the average month is a ring on the scale of the bars', await p.evaluate(MEAN));
+      await p.selectOption('#topic', 'n'); ok(await sel.isVisible(), 'a chosen topic is named in the dock'); await order('with a topic chosen');
+      await p.locator('#play').tap(); await p.waitForFunction(() => document.querySelector('.kpi').hasAttribute('aria-busy')); ok(await sel.isHidden(), 'not while the years play'); await order('while the years play');
       await p.waitForFunction(() => !document.querySelector('.kpi').hasAttribute('aria-busy'), null, { timeout: 25000 }); ok(await sel.isVisible() && (await kpi(p)).startsWith('51,') && await p.locator('#copy').isVisible(), 'and again once they end', await kpi(p)); await p.close();
     })(),
     (async () => {
