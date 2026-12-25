@@ -13,7 +13,7 @@ import * as pw from 'playwright';
 import { ROOT } from '../build.mjs';
 import * as copy from '../../src/data/copy.js';
 import { ARGS } from './compare.mjs';
-import { CARDS, CLIPBOARD, FAINT, FLOWS, MEAN, ORDER, READ, SAID, THICK, WINDOW, differ, expected, load, misflow, misread, misshown, selections, topicOrder } from './figures.mjs';
+import { CARDS, CLIPBOARD, FAINT, FLOWS, MEAN, ORDER, READ, SAID, STANDS, THICK, WINDOW, differ, expected, load, misflow, misplaced, misread, misshown, selections, topicOrder } from './figures.mjs';
 
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : args[i + 1]; };
 const file = opt('new', join(ROOT, 'dist', 'index.html')), URL_ = /^https?:/.test(file) ? file : pathToFileURL(resolve(file)).href;
@@ -74,6 +74,7 @@ async function layout(browser, tag, size) {
     const n = Math.abs(k), p = await at(n), who = `${tag} ${size.join('x')} board ${n}${k < 0 ? ' with a selection' : ''}`;
     if (k < 0) { await p.selectOption('#topic', 'n'); await p.locator('.yrs button[data-v="2021"]').tap(); await p.locator('.yrs button[data-v="2024"]').tap(); await calm(p); check(await p.locator('.dock .sel').isVisible(), `${who}: the dock says what is selected`); }
     const l = await p.evaluate(LAYOUT), faint = await p.evaluate(FAINT); check(!faint.length, `${who}: every pressed button can be read (4.5 or more)`, faint.join(' | '));
+    if (n === 3) { const off = misplaced(await p.evaluate(STANDS)); check(!off.length, `${who}: every place inside its own band`, off.join(' | ')); }
     check(l.page <= 0, `${who}: the page is no wider than the screen`, l.page + 'px over');
     check(!l.sideways.length, `${who}: nothing scrolls sideways`, l.sideways.join(' | '));
     check(!l.out.length, `${who}: nothing is cut off at the screen's edge`, l.out.join(' | '));

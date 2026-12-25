@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CONTEXT, LINE } from '../../src/data/context.js';
+import { CONTEXT, GOV, LINE } from '../../src/data/context.js';
 
 const DATA = join(fileURLToPath(new URL('../..', import.meta.url)), 'src', 'data', 'events.json');
 export const load = () => JSON.parse(readFileSync(DATA, 'utf8'));
@@ -120,6 +120,13 @@ export const PINNED = () => {
     under: r.width ? all('text,rect,path').filter(n => { const q = n.getBoundingClientRect(); return [...bar.children].map(b => b.getBoundingClientRect()).some(r => Math.min(r.right, q.right) - Math.max(r.left, q.left) > K && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > K); }).map(n => label(n) || n.textContent) : [], dlg: document.querySelector('#dlg').open ? document.querySelectorAll('#dl li').length : 0 };
 };
 
+/* board 3: the events of each band, by the governorates it holds (GOV) */
+const inBands = ev => Object.fromEntries([...new Set(Object.values(GOV).map(g => g.band))].map(b => [b, n(ev.filter(e => e.p && GOV[e.p].band === b))]));
+/* runs inside the page: the band whose drawn shape holds each place's own point */
+export const STANDS = () => Object.fromEntries([...document.querySelectorAll('#map g[data-p]')].map(g => { const c = g.querySelector('circle'), q = c.ownerSVGElement.createSVGPoint(); q.x = +c.getAttribute('cx'); q.y = +c.getAttribute('cy'); return [g.dataset.p, [...document.querySelectorAll('#map [data-band]')].filter(b => b.isPointInFill(q)).map(b => b.dataset.band).join(' and ')]; }));
+/* the places that stand elsewhere than GOV puts them, a line each */
+export const misplaced = is => Object.entries(GOV).filter(([p, g]) => is[p] !== g.band).map(([p, g]) => `${g.name} is drawn in «${is[p] || 'no band'}», not in ${g.band}`);
+
 /* names the page gives the groups; copy = src/data/copy.js, which is data, not drawing */
 export function expected(D, copy) {
   const EV = D.ev.filter(e => e.t), BY = new Map(D.ev.map(e => [e.i, e])), { LEAD, PL, MO } = copy;
@@ -141,7 +148,7 @@ export function expected(D, copy) {
       says: reading(D),
     },
     2: { kpi, ...paths(D, copy) },
-    3: { kpi, places: map(place, v => [...byYear(v), n(v)]), named: [n(EV.filter(e => e.p)), n(EV)], dots: [n(EV.filter(e => e.p)), n(EV)] },
+    3: { kpi, places: map(place, v => [...byYear(v), n(v)]), named: [n(EV.filter(e => e.p)), n(EV)], dots: [n(EV.filter(e => e.p)), n(EV)], bands: inBands(EV) },
     4: {
       kpi: [n(TH), n(TH.filter(t => t.z >= 2025)), n(TH.filter(t => t.z < 2025))],
       lanes: Object.fromEntries(TH.map(t => [t.n, t.c])),
@@ -166,7 +173,7 @@ export const READ = () => {
   if (b === 2) return { kpi, rates: Object.fromEntries(all('#rate button').map(x => [txt(x.querySelector('.n span')), [...nums(txt(x.querySelector('b'))), ...nums(txt(x.querySelector('.note')))]])),
     // the nodes by their colour: groups navy, topics teal; on a phone the name is on the node and its label together
     nodes: Object.fromEntries([['groups', '#0F3144'], ['topics', '#269798']].map(([k, c]) => [k, Object.fromEntries(all(`#flow rect[fill="${c}"]`).map(x => (x.closest('[aria-label][role=button]')).getAttribute('aria-label').match(/^(.+?) (\d+ [^ ،]+|حدث واحد|حدثان)(،.*)?$/)).map(a => [a[1], num(a[2])]))])) };
-  if (b === 3) return { kpi, places: rows('#pm', 12), named: nums(txt(document.querySelector('#wh'))), dots: [all('#wf i.f').length, all('#wf i').length] };
+  if (b === 3) return { kpi, places: rows('#pm', 12), named: nums(txt(document.querySelector('#wh'))), dots: [all('#wf i.f').length, all('#wf i').length], bands: Object.fromEntries(all('#map [data-of]').map(x => [x.dataset.of, num(txt(x))])) };
   if (b === 4) { const lanes = {}; all('#ln .r:not(.hd)').forEach(r => { const o = lanes[txt(r.querySelector('.nm'))] = {}; r.querySelectorAll('.tk b').forEach(c => { o[c.getAttribute('aria-label').slice(-4)] = +txt(c); }); });
     return { kpi, lanes, matrix: Object.fromEntries(Object.entries(rows('#co', 11)).map(([k, v]) => [k.slice(0, 4), v])), curve: all('#surv [fill="transparent"]').map(x => nums(x.getAttribute('aria-label').split('، ')[1]).slice(0, 2)) }; }
   return { kpi, posts: Object.fromEntries(all('#lens > g').map(g => [...g.querySelectorAll('text')].map(txt)).filter(a => a.length === 2).map(([p, y]) => [y, +p])), card: all('#yc dd').map(x => +txt(x)) };

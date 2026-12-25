@@ -39,6 +39,7 @@ const checks = [
   [LENS.r.h, 'ما تطلقه الإمارة أو تشارك فيه يتحول أكثر مما ترعاه', Math.min(role('r1'), role('r2')) > role('r3'), true],
   [B[2].h, 'المخواة أكثر المحافظات ذكراً', ['ba', 'bj', 'qu', 'hj', 'aq', 'ql', 'md', 'bh', 'gz'].every(p => place(p) < place('mk')), true],
   [B[2].h, 'وغامد الزناد أقلها: حدث واحد باسمها', place('gz') + ':' + ['ba', 'mk', 'bj', 'qu', 'hj', 'aq', 'ql', 'md', 'bh'].every(p => place(p) > 1), '1:true'],
+  [FT[2], 'والنطاقات الثلاثة تقريبية للعرض', new Set(Object.values(GOV).map(g => g.band)).size, 3],
   [HTML, 'إلا 4 منها: المندق والعقيق وقلوة والحجرة', EV.filter(e => e.e.includes('قافلة نماء الباحة') && e.p).map(e => e.p).join(), 'md,aq,ql,hj'],
   [B[3].h, 'فوج 2019 هو الأكبر: 8 برامج وشراكات', cohort[0][0] + ':' + cohort[0][1] + (cohort[1][1] < cohort[0][1] ? '' : ' (tied)'), '2019:8'],
   [B[3].h, 'ظهرت 5 منها مجدداً في 2025 أو 2026', TH.filter(t => t.a === 2019 && (t.ys.has(2025) || t.ys.has(2026))).length, 5],
@@ -112,6 +113,13 @@ const lens = [
   ['the six groups and their sum', ['r1', 'r2', 'r3', 'r4'].map(r => EV.filter(e => e.r === r).length).concat(own.length, others.length).join('+') + '=' + EV.length + ':' + Object.keys(ROLE).join(), '20+12+37+10+59+104=242:r1,r2,r3,r4,r0e,r0o'],
 ];
 
+/* board 3: what the map counts and computes while the page runs, held to figures typed by hand */
+const named = EV.filter(e => e.p), band = b => named.filter(e => GOV[e.p].band === b).length;
+const map = [
+  ['the events of the three bands, and their sum', ['السراة', 'تهامة', 'شرق السراة'].map(band).join('+') + '=' + named.length, '26+24+6=56'],
+  ['the places of each band', ['السراة', 'تهامة', 'شرق السراة'].map(b => Object.keys(GOV).filter(p => GOV[p].band === b).sort().join()).join(' '), 'ba,bh,bj,md,qu gz,hj,mk,ql aq'],
+];
+
 let bad = slips.length;
 console.log(slips.length ? 'FAIL  the data part from the approved register: ' + slips.join('; ') : 'ok    the data meet the totals of the approved register, group by group and year by year');
 for (const [copy, says, is, want] of checks) {
@@ -122,7 +130,8 @@ for (const [copy, says, is, want] of checks) {
 for (const [what, is, want] of rules) { const ok = is === want; if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'}  context: ${what}${ok ? '' : `: ${is}, not ${want}`}`); }
 for (const [what, is, want] of card) { const ok = is === want; if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'}  reading card: ${what}${ok ? '' : `: ${is}, not ${want}`}`); }
 for (const [what, is, want] of lens) { const ok = is === want; if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'}  the emirate's role: ${what}${ok ? '' : `: ${is}, not ${want}`}`); }
+for (const [what, is, want] of map) { const ok = is === want; if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'}  the map: ${what}${ok ? '' : `: ${is}, not ${want}`}`); }
 const wrong = checks.filter(([copy, says, is, want]) => !copy.includes(says) || is !== want).length;
-console.log(`\n${bad ? 'FAIL' : 'PASS'}: ${checks.length - wrong} of ${checks.length} quoted figures agree with the data, and ${rules.length} rules of the context figures, ${card.length} of the reading card and ${lens.length} of the emirate's role were read.`);
+console.log(`\n${bad ? 'FAIL' : 'PASS'}: ${checks.length - wrong} of ${checks.length} quoted figures agree with the data, and ${rules.length} rules of the context figures, ${card.length} of the reading card, ${lens.length} of the emirate's role and ${map.length} of the map were read.`);
 console.log('Not checkable from the data: the caravan\'s eighth stop (board 3 note), the cover\'s 3,428 posts and the plans on board 5.');
 process.exit(bad ? 1 : 0);
