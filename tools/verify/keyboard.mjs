@@ -62,6 +62,12 @@ check(await page.evaluate(said => document.activeElement.id === 'copy' && docume
 await press('.kpi button:nth-child(2)', ' ');
 check(await page.evaluate(() => document.querySelector('.kpi b').textContent === '242' && document.querySelector('#copy').hidden), 'Space on the same number brings the decade back');
 
+/* the printing: a stand-in for the printer, and the copies are nowhere on the way of Tab */
+await page.evaluate(() => { window.__asked = 0; window.print = () => { window.__asked++; }; });
+for (const key of ['Enter', ' ']) { await press('body #print', key); check(await page.evaluate(() => document.activeElement.id === 'print' && document.activeElement.textContent === 'طباعة اللوحات الخمس' && document.querySelectorAll('.sheets article').length === 5), `${key === ' ' ? 'Space' : key} prints the five boards, and the button keeps the focus`); }
+check(await page.evaluate(() => window.__asked) === 2, 'the printer is asked once for each press'); await page.keyboard.press('Tab');
+check(await page.evaluate(() => document.activeElement === document.querySelector('nav button') && !document.querySelector('.sheets')), 'Tab goes on from it to the boards, and the copies are gone');
+
 await ready(1);
 await press('#official', 'Enter');
 check(await page.evaluate(() => document.querySelector('#ctx').open && document.querySelector('#ctx').contains(document.activeElement) && document.querySelectorAll('#ctx li').length > 0), 'the official figures open by Enter, and take the focus');

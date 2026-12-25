@@ -159,6 +159,7 @@ async function touch(browser, tag) {
       const p = await at(1);
       ok(await kpi(p) === '242,54,64,47', 'board 1 opens with the reference figures', await kpi(p));
       ok(await p.locator('.dock .sel').isHidden(), 'nothing is announced as selected at first');
+      ok(await p.locator('#print').count() === 1 && await p.locator('#print').isHidden(), 'the printing of the five boards is the laptop\'s alone');
       await p.locator('.kpi button').nth(1).tap(); ok((await kpi(p)).startsWith('54,54,'), 'a number filters to its events', await kpi(p));
       await p.locator('.kpi button').nth(1).tap(); ok(await kpi(p) === '242,54,64,47', 'the same number again shows all', await kpi(p));
       // December: a tap in the middle of its rings, where a finger lands

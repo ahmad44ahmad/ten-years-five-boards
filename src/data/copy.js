@@ -113,6 +113,9 @@ export const CLASSES = 'أبرز التصنيفات';
 export const FIND = { find: 'ابحث في الأحداث', points: n => `النقاط الفارقة (${n})`, shown: (k, n) => `المعروض: ${k} من ${n}`, none: 'لا حدث يطابق البحث' };
 export const OFFICIAL = ['Emara_Albaha', 'HRSD_SA', 'SPAregions', 'واس', 'hrsd.gov.sa', 'Ahmed_S_Alrajhi'], SOURCE = ['مصدر علني آخر', 'مصدر رسمي'];
 
+/* the printing of the five boards (print.js): the button in the top bar, and the link that stands in its place inside a frame */
+export const PRINT = { all: 'طباعة اللوحات الخمس', open: 'افتح الصفحة للطباعة' };
+
 /* board 5: the emirate's published plans. Units are drawn one square each. These figures come from the analysis workbook that the board's
    footer names (its sheet «المؤشرات الاستراتيجية»), and the register holds each of them among the rows outside the approved list of 242, but for
    the forum's two, which are in it. check-copy.mjs holds them to a table typed by hand, each with its rows */

@@ -2,7 +2,7 @@
    Inside a frame the older method goes first: the Google Sites embed is given no "clipboard-write" permission, so there
    navigator.clipboard always refuses and Chrome logs a message each time. It also has to run before any await: Safari
    allows it only while the tap itself is being handled. */
-const framed = () => { try { return window.self !== window.top; } catch { return true; } };
+export const framed = () => { try { return window.self !== window.top; } catch { return true; } };
 
 function legacy(text) {
   const back = document.activeElement, t = document.createElement('textarea');

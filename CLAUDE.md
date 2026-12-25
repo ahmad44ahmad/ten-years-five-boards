@@ -10,7 +10,7 @@ npm ci                      # once; then `npx playwright install chromium` for t
 npm run build               # dist/index.html, minified   (node tools/build.mjs --no-minify for a readable build)
 npm run dev                 # rebuild on change, serve at http://localhost:4173
 npm run check:copy          # events.json against the register's totals; the figures in the prose and src/data/context.js, recomputed
-npm run verify              # the laptop stage and print by rules of their own: figures, overlaps, cuts, scroll, contrast, interactions
+npm run verify              # the laptop stage and print by rules of their own: figures, overlaps, cuts, scroll, contrast, interactions, the five printed pages
 npm run verify:phone        # the phone view: layout, figures, touch (PHONE_ENGINES=chromium,webkit for Safari's engine)
 npm run verify:play         # the years on board 1: play, hold, go on, the opening, a period by drag; the navy bar's edges
 npm run verify:keys         # keyboard reach and names on every board
@@ -117,6 +117,13 @@ How `diff:v1` compares:
   of its own: a new spelling changes both. On a phone `--tall` holds the sheet's height while it is sifted, or the field would sink under the keyboard.
 - The badge «مصدر رسمي» belongs to six names (`OFFICIAL`, copy.js, and typed again in figures.mjs): 159 events; the other 83 say «مصدر علني آخر», which is no judgement:
   a few of those accounts are of public bodies. A source new to the register is «آخر» until the owner of the page says otherwise.
+- The printing (`print.js`): Ctrl+P prints the board on screen. The button prints five pages: `each()` (controls.js) draws the boards in turn, `sheet()` copies
+  what then stands on the stage into an `article` of `.sheets`, beside the body. The order is the rule: the reader's board is put back first, the copies come in last, and
+  nothing is drawn while they are there, for `$$()` would find them. So whatever styles the body for a board must serve the copy: `:is(body,article)[data-b…]`.
+- An id that a drawing refers to (`url(#…)`) must be renamed in the copy (`sheet()` does it for `clipPath`): found twice, the first counts, and that one is hidden.
+- The copies leave at `afterprint`, or at the next press or key. Board 2's pin stays out of the five pages (`unpinned()`, flow.js), and is in Ctrl+P's.
+- In a frame the button is a link (`aim()` renews it at every `render()`): `print()` may be refused there without a word. It is why a link's selection is read on boards 4 and 5 too.
+- `verify` holds each of the five pages to what Ctrl+P prints of its board: the same words, read out of the two PDFs (`pagesOf()`, figures.mjs), and the same picture.
 - A dialog opens and closes through `core/sheet.js` (Back on the phone, the click beside it). The arrow keys rest while any is open.
 - HRSD Gov draws «·» on the baseline, where it reads as a decimal point: never put it between two numbers. Its «²» is an empty glyph
   in all three weights, which the build's guard (is the character in the font?) does not see: write «متر مربع».
@@ -138,7 +145,7 @@ How `diff:v1` compares:
   of the clock has come to rest there, and never scrolls by itself. `phone.mjs` checks both (`--only framing`).
   It reads where the page stands only in a drawn frame: a busy phone tells an old place, and Chromium adds what it has glided since to a jump.
 - `compare.mjs` leaves out by name what the laptop stage gained after v1 (`SHOT`, `DOM`): the filter bar's pixels, the pressed
-  buttons' colours, the numbers as buttons, `#copy`, `#ctx`, `#find` (and `#dl` is read as v1's one list), `#pin` with `aria-pressed` in the chart of board 2, the navy bar's run to the window's edges. Never widen the tolerance.
+  buttons' colours, the numbers as buttons, `#copy`, `#ctx`, `#find` (and `#dl` is read as v1's one list), `#pin` with `aria-pressed` in the chart of board 2, `#print` (unseen in the picture, its room kept), the navy bar's run to the window's edges. Never widen the tolerance.
   The filter bar's mask lies over an open dialog too: in that strip a change shows in the DOM alone.
 - The phone view is judged by `phone.mjs`: no sideways scroll, no label on another, no text under 12 px, every figure
   as computed from the data, every sentence as the copy has it. Look at it in WebKit too: most readers open the link on an iPhone.

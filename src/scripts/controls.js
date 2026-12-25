@@ -6,9 +6,10 @@ import { sum, nf, cnt } from './core/format.js';
 import { frame, whenSeen } from './core/frame.js';
 import { open } from './evidence.js';
 import { chosen, readLink, copyLink } from './share.js';
+import { aim, initPrint } from './print.js';
 import { B, FT, LENS, LEAD, MO, KINDS, AGES, KPI, READS, NPO_LEAD, ALL_TOPICS, ALL_EVENTS, NEXT } from '../data/copy.js';
 import { decade } from './boards/decade.js';
-import { flow } from './boards/flow.js';
+import { flow, unpinned } from './boards/flow.js';
 import { map, resetSeen } from './boards/map.js';
 import { cohort, TH } from './boards/cohorts.js';
 import { lens } from './boards/emirate.js';
@@ -90,8 +91,10 @@ function render() {
   press('.lens', v => v === st.lens); press('#read', v => v === st.read); press('.age', v => (v === '1') === st.age); press('.kind', v => v === st.k); press('.yrs', v => +v >= st.y0 && +v <= st.y1); $('.yrs').classList.toggle('all', allYears()); $('#topic').value = st.t;
   $('#list').textContent = 'اعرض الأحداث (' + es.length + ')';
   numbers(es); marks(); if (narrow()) phoneRender(es);
-  DRAW[st.b]();
+  DRAW[st.b](); aim();
 }
+/* the five boards drawn in turn for the printer, each handed over as it stands on the stage, then the reader's own again. The address stays */
+const each = take => { stop(); const own = st.b, show = i => { st.b = i; document.body.dataset.b = i; render(); }; try { unpinned(() => B.forEach((_, i) => { show(i); take(i); })); } finally { show(own); } };
 /* a year button: from the whole decade it picks one year; a second year makes a range; the same year again resets */
 function pickYear(y) {
   taken(); stop(); st.grow = false;
@@ -175,7 +178,7 @@ export function initControls() {
   $('#topic').append(...[['', ALL_TOPICS], ...TP.map(t => [t, D.names[t]])].map(([v, l]) => new Option(l, v))); $('#topic').onchange = ev => { st.t = ev.target.value; render(); };
   $('#list').onclick = () => open(desc(), F());
   $('#clear').onclick = () => { stop(); Object.assign(st, { grow: false, y0: 2016, y1: 2026, t: '', k: 'all', mo: 0, l: '' }); render(); };
-  $('#copy').onclick = copyLink; $('#play').onclick = play; dragYears();
+  $('#copy').onclick = copyLink; $('#play').onclick = play; dragYears(); initPrint(each);
   // arrows move between boards (in RTL, left is next); not while a dialog or a select has the keys
   addEventListener('keydown', ev => { if ($('dialog[open]') || /SELECT|INPUT/.test(ev.target.tagName)) return; const d = { ArrowLeft: 1, ArrowRight: -1 }[ev.key]; if (d && B[st.b + d]) go(st.b + d); });
   // the stage's size changes with the frame (and with portrait/landscape): redraw the board on screen once a frame

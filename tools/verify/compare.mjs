@@ -124,8 +124,8 @@ const DOM = () => {
     if (n.nodeType !== 1 || n.tagName === 'SCRIPT') return null;
     // a board that is not on screen is not compared: v1 itself sometimes draws board 1 there before the first go()
     if (n.matches('section.board') && n.id !== 'b' + document.body.dataset.b) return { t: 'SECTION', a: { id: n.id }, c: [] };
-    // since version 3: "copy the link" and the window of official figures, each with the space before it, board 2's pin, and what sifts the window of events are new
-    if (['copy', 'ctx', 'pin', 'find'].includes(n.id)) return null;
+    // since version 3: "copy the link" and the window of official figures, each with the space before it, board 2's pin, what sifts the window of events and the printing of the five boards are new
+    if (['copy', 'ctx', 'pin', 'find', 'print'].includes(n.id)) return null;
     const o = { t: n.tagName, a: {} }, cs = getComputedStyle(n);
     for (const at of n.attributes) if (!(n.id === 'play' && (at.name === 'data-on' || (at.name === 'style' && document.body.dataset.b === '0')))) o.a[at.name] = at.value;
     // the drawn colours, opacity and type of every element, exact: what pixels compared with a tolerance cannot prove
@@ -148,8 +148,9 @@ const DOM = () => {
    board 1, which moves its neighbours, readable pressed buttons and "copy the link": its pixels are masked, its DOM is still
    compared but for the exceptions named in DOM above. The headline numbers are buttons, compared as they were but for the
    line under the pressed one, which is switched off here. The navy bar runs on beside the stage: that is switched off here, with the body's clipping put back, which
-   draws the one column of pixels where they meet as v1 does. play.mjs checks both. */
-const SHOT = p => ({ animations: 'disabled', caret: 'hide', mask: [p.locator('.ctl')], style: 'html.fit .kpi>::after{display:none!important}html.fit body{overflow:hidden!important}html.fit .top{border-image:none!important}' });
+   draws the one column of pixels where they meet as v1 does. play.mjs checks both. The button that prints the five boards stands in that bar, between the
+   logo and the tabs: it is unseen here, and keeps its room, so a tab that it moved would still show. */
+const SHOT = p => ({ animations: 'disabled', caret: 'hide', mask: [p.locator('.ctl')], style: '#print{visibility:hidden!important}html.fit .kpi>::after{display:none!important}html.fit body{overflow:hidden!important}html.fit .top{border-image:none!important}' });
 
 async function run(browser, url, sc) {
   const ctx = await browser.newContext({ viewport: { width: sc.vp[0], height: sc.vp[1] }, deviceScaleFactor: 1, reducedMotion: 'reduce', locale: 'ar-SA', timezoneId: 'Asia/Riyadh' });

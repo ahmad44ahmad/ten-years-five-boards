@@ -11,6 +11,7 @@
  .top{display:block;position:sticky;top:-3.75rem;z-index:5;padding:0}
  .top .logo{height:3.75rem;padding:.75rem var(--pad) 0}
  .top .logo svg{height:2.6rem}
+ .print{display:none}
  nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;margin:0;padding:0 max(.375rem,(100% - 40rem)/2)}
  nav button{display:grid;place-content:center;text-align:center;height:var(--tabs);padding:0;border-radius:0;font-size:.8125rem;line-height:1.3;border-block-end:3px solid transparent}
  nav button:hover{background:none}

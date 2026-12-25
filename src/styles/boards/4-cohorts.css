@@ -1,5 +1,5 @@
 /* 4 */
-body[data-b="3"] #b3{display:grid;grid-template-columns:minmax(0,60fr) minmax(0,40fr)}
+:is(body,article)[data-b="3"] #b3{display:grid;grid-template-columns:minmax(0,60fr) minmax(0,40fr)}
 #b3 .side{display:grid;grid-template-rows:minmax(0,1.25fr) minmax(0,1fr);gap:1.2rem;min-height:0}
 .ln{flex:1;display:grid;grid-template-rows:auto repeat(21,minmax(0,1fr));min-height:0}
 .ln .r{display:grid;grid-template-columns:3.4rem 18rem minmax(0,1fr);align-items:center;border-block-start:1px solid transparent}

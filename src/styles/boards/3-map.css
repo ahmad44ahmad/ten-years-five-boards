@@ -1,5 +1,5 @@
 /* 3 */
-body[data-b="2"] #b2{display:grid;grid-template-columns:minmax(0,57fr) minmax(0,43fr)}
+:is(body,article)[data-b="2"] #b2{display:grid;grid-template-columns:minmax(0,57fr) minmax(0,43fr)}
 /* the map's key, over its empty corner to the right of the last places (map.js). Its words stand over its buttons and grow upwards: a button
    stays under the pointer that pressed it */
 #b2{position:relative}

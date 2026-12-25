@@ -5,6 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { inflateSync } from 'node:zlib';
 import { CONTEXT, GOV, LINE } from '../../src/data/context.js';
 
 const DATA = join(fileURLToPath(new URL('../..', import.meta.url)), 'src', 'data', 'events.json');
@@ -340,6 +341,14 @@ export const CLIPBOARD = mode => {
   window.__copied = [];
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { if (mode !== 'api') throw new DOMException('refused', 'NotAllowedError'); window.__copied.push('api ' + t); } } });
   document.execCommand = c => { const a = document.activeElement; if (c !== 'copy' || mode === 'none') return false; window.__copied.push('hand ' + String(a.value).slice(a.selectionStart, a.selectionEnd)); return true; };
+};
+/* what stands on each page of a PDF: the glyphs of its words, in the order in which Chromium draws them. Two pages with the same words read the same */
+export const pagesOf = pdf => {
+  const s = pdf.toString('latin1'), all = new Map([...s.matchAll(/(?:^|\n)(\d+) 0 obj\n?([\s\S]*?)endobj/g)].map(m => [m[1], { text: m[2], at: m.index + m[0].indexOf(m[2]) }]));
+  return [...all.values()].filter(o => /\/Type\s*\/Page\b/.test(o.text)).map(o => {
+    const c = all.get(/\/Contents (\d+) 0 R/.exec(o.text)[1]), from = c.at + c.text.indexOf('stream') + 7, own = inflateSync(pdf.subarray(from, from + +/\/Length (\d+)/.exec(c.text)[1])).toString('latin1');
+    return { size: /\/MediaBox \[([^\]]+)\]/.exec(o.text)[1], words: [...own.matchAll(/<([0-9A-F]+)>/gi)].map(m => m[1]).join('') };
+  });
 };
 export const PUBLISHED = 'https://ahmad44ahmad.github.io/ten-years-five-boards/', SAID = { done: 'نُسخ رابط العرض', failed: 'تعذّر نسخ الرابط' };
 /* the four headline numbers of a selection, from the data: { t, mo, l, k, y: [from, to] } */

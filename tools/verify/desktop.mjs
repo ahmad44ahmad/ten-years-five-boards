@@ -3,7 +3,8 @@
 // chart label on another, no text under 12px on the stage, nothing cut off by its card or the stage, every pressed button
 // readable, and the figures of the approved list. Then what a reader does there: the events' dialog and what sifts it, board 5's years, the lenses, board 3's
 // years, the order by age, the arrows between boards, the tooltip, a window that grows out of the phone view, the headline
-// numbers as filters, and the link to a selection: made, copied (never to the machine's own clipboard) and opened again.
+// numbers as filters, and the link to a selection: made, copied (never to the machine's own clipboard) and opened again. And the
+// five boards on five pages: each page against what Ctrl+P prints of its board, by its words in the two PDFs and by its picture.
 //   node tools/verify/desktop.mjs [--new FILE|URL] [--self-test] [--shots DIR]
 // --self-test plants one fault per rule in a copy of the built page; each must be caught by its own message.
 // A page that fails is saved as a picture in .verify/out/.
@@ -11,10 +12,11 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
+import { PNG } from 'pngjs';
 import { ROOT } from '../build.mjs';
 import * as copy from '../../src/data/copy.js';
 import { ARGS } from './compare.mjs';
-import { CARDS, CLIPBOARD, CROSSED, FAINT, FEW, FLOWS, KIT, LISTED, MAPS, MEAN, OPENS, ORDER, PINNED, PUBLISHED, READ, REF, SAID, SEARCHES, SIFT, STANDS, THICK, WINDOW, differ, expected, headline, load, meets, misflow, mislisted, mismap, misopened, misplaced, misread, misshown, selections, spots, topicOrder, uneven, yearCard } from './figures.mjs';
+import { CARDS, CLIPBOARD, CROSSED, FAINT, FEW, FLOWS, KIT, LISTED, MAPS, MEAN, OPENS, ORDER, PINNED, PUBLISHED, READ, REF, SAID, SEARCHES, SIFT, STANDS, THICK, WINDOW, differ, expected, headline, load, meets, misflow, mislisted, mismap, misopened, misplaced, misread, misshown, pagesOf, selections, spots, topicOrder, uneven, yearCard } from './figures.mjs';
 
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : args[i + 1]; };
 const file = opt('new', join(ROOT, 'dist', 'index.html')), href = f => /^https?:/.test(f) ? f : pathToFileURL(resolve(f)).href;
@@ -47,7 +49,7 @@ const LAYOUT = () => {
 };
 
 /* one run over one built file: every failure is a line, and the caller decides what a failure means */
-async function suite(browser, url, { views = VIEWS, boards = [1, 2, 3, 4, 5], acts = true, shots = true } = {}) {
+async function suite(browser, url, { views = VIEWS, boards = [1, 2, 3, 4, 5, 0 /* the five on paper */], acts = true, shots = true } = {}) {
   const bad = []; let good = 0;
   const check = (ok, what, detail = '') => { if (ok) good++; else bad.push(what + (detail === '' ? '' : ': ' + detail)); return !!ok; };
   const origin = /^https?:/.test(url) ? new URL(url).origin : 'file:';
@@ -76,7 +78,7 @@ async function suite(browser, url, { views = VIEWS, boards = [1, 2, 3, 4, 5], ac
   const kpi = p => p.locator('.kpi b').allTextContents().then(a => a.join()), dlg = p => p.evaluate(() => document.querySelector('#dlg').open ? document.querySelectorAll('#dl li').length : 0);
   const reads = async (p, n, who, want = WANT[n]) => { const d = differ(await p.evaluate(READ), want); return check(!d.length, `${who}: the figures of the approved list`, d.join(' | ')); };
 
-  const jobs = views.flatMap(v => boards.map(n => async () => {
+  const jobs = views.flatMap(v => boards.filter(Boolean).map(n => async () => {
     const who = `board ${n} at ${v[0]}x${v[1]}${v[2] ? ' in print' : ''}`, { p, log, done } = await open(n, v), was = bad.length;
     check(await kpi(p) === REF[n], `${who}: the headline numbers read ${REF[n]}`, await kpi(p));
     await reads(p, n, who); await looks(p, who);
@@ -97,12 +99,49 @@ async function suite(browser, url, { views = VIEWS, boards = [1, 2, 3, 4, 5], ac
     if (shots && (bad.length > was || log.length || SHOTS)) await shot();
     await done(who);
   }));
+  if (boards.includes(0)) jobs.push(...PAPER({ open, check, kpi }));
   if (acts) jobs.push(...ACTS({ browser, open, check, looks, reads, kpi, dlg, calm }));
   // a few pages at a time: all at once would starve a small machine. A step that cannot be taken at all (a button that is not
   // there) is a failure of its own, and the rest still run
   await Promise.all(Array.from({ length: 6 }, async () => { while (jobs.length) try { await jobs.shift()(); } catch (e) { check(false, 'a step could not be taken', e.message.split('\n').slice(0, 3).join(' ')); } }));
   return { bad, good };
 }
+
+/* The five boards on five pages. The page for a board must be what Ctrl+P would print of it: the same words, read out of the two PDFs, and in print
+   the same picture. Twice: the decade as it opens, and with everything chosen that can be. window.print is a stand-in: no printer is asked */
+const ASKED = () => { window.__asked = 0; window.print = () => { window.__asked++; }; }, PAGE = '0 0 1170 675.12';
+const unlike = (a, b) => { const p = PNG.sync.read(a), q = PNG.sync.read(b); let n = 0; for (let i = 0; i < 1560 * 898 * 4; i += 4) if ([0, 1, 2].some(c => Math.abs(p.data[i + c] - q.data[i + c]) > 8)) n++; return n; };
+/* the page as the reader has it: the board on screen with its frame, what has the focus, the address, how far it is scrolled */
+const STANDING = () => {
+  const own = document.body.cloneNode(true); own.querySelectorAll('.board').forEach(s => { if (s.id !== 'b' + document.body.dataset.b) s.remove(); }); own.querySelectorAll('[style=""]').forEach(n => n.removeAttribute('style'));
+  return [own.outerHTML, document.activeElement.id, location.hash, scrollX, scrollY, document.documentElement.className, document.querySelectorAll('.sheets,article').length];
+};
+const PAPER = ({ open, check, kpi }) => [
+  ['the decade', 1, [1366, 768], async () => {}],
+  ['everything chosen', 2, [1560, 900], async (p, to) => {
+    await p.locator('.kind button[data-v="m"]').click(); await p.locator('.yrs button[data-v="2019"]').click(); await p.locator('.yrs button[data-v="2025"]').click();
+    await to(2); await p.locator('.lens button[data-v="x"]').click(); await to(3); await p.locator('#read button[data-v="npo"]').click(); await to(4); await p.locator('.age button[data-v="1"]').click(); await to(5); await p.locator('#lens rect[fill="transparent"]').nth(4).click();
+  }],
+].map(([name, n, view, choose]) => async () => {
+  const { p, done } = await open(n, view, { before: [ASKED] }), to = i => p.locator('nav button').nth(i - 1).click(), who = `the five boards on paper, ${name}`, exact = view[0] === 1560, paper = f => p.emulateMedia({ media: 'print' }).then(f).then(async x => (await p.emulateMedia({ media: null }), x));
+  await choose(p, to); const own = [], heads = [];
+  for (const i of [1, 2, 3, 4, 5]) { await to(i); await p.mouse.move(700, 4); heads.push(await p.locator('h1').textContent() + ' ' + await kpi(p)); own.push({ pdf: pagesOf(await p.pdf({ preferCSSPageSize: true })), png: exact && await paper(() => p.screenshot({ animations: 'disabled' })) }); }
+  check(own.every(o => o.pdf.length === 1 && o.pdf[0].size === PAGE), `${who}: Ctrl+P prints the board on screen, on one page`, own.map(o => o.pdf.length + ' of ' + o.pdf[0].size).join(' | '));
+  await to(n); if (n === 2) await p.locator('#flow rect.hit').first().click();
+  await p.locator('#print').focus(); const was = await p.evaluate(STANDING); await p.locator('#print').click(); const got = await p.evaluate(() => [window.__asked, document.querySelectorAll('.sheets article').length, document.querySelector('.sheets').getClientRects().length].join()); check(got === '1,5,0', `${who}: five copies are made, unseen on the screen, and the printer is asked once`, got);
+  const said = await p.evaluate(() => [...document.querySelectorAll('.sheets article')].map(a => a.querySelector('h1').textContent + ' ' + [...a.querySelectorAll('.kpi b')].map(b => b.textContent).join())); check(said.join('|') === heads.join('|'), `${who}: each with its own headline and numbers`, said.join(' | '));
+  if (exact) {
+    // each alone, at the top of the page: further down, the edges of the curves fall otherwise on the pixels
+    const pics = await paper(async () => { const a = []; for (let i = 0; i < 5; i++) { await p.evaluate(i => document.querySelectorAll('.sheets article').forEach((n, j) => { n.style.display = j === i ? '' : 'none'; }), i); a.push(await p.screenshot({ animations: 'disabled' })); } return a; }), off = pics.map((x, i) => [i + 1, unlike(x, own[i].png)]).filter(x => x[1]);
+    check(!off.length, `${who}: each page is drawn as Ctrl+P draws its board`, off.map(([i, k]) => `${k} px of page ${i}`).join(' | ')); if (off.length) off.forEach(([i]) => { writeFileSync(join(OUT, `paper-${i}.png`), pics[i - 1]); writeFileSync(join(OUT, `paper-${i}-own.png`), own[i - 1].png); });
+  }
+  const shown = await paper(() => p.evaluate(() => [...document.querySelectorAll('.print')].filter(b => getComputedStyle(b).visibility !== 'hidden').length + ',' + getComputedStyle(document.documentElement).backgroundColor)); check(shown === '0,rgba(0, 0, 0, 0)', `${who}: the button is not printed, and nothing lies behind the pages`, shown);
+  // pressed again, for the PDF: that medium, when it is put on the screen as above, takes the focus from the button that it hides
+  await p.keyboard.press('Shift'); await p.locator('#print').focus(); await p.locator('#print').click(); const five = pagesOf(await p.pdf({ preferCSSPageSize: true })), wrong = own.map((o, i) => five[i]?.size === PAGE && five[i].words === o.pdf[0].words && o.pdf[0].words.length > 800 ? 0 : i + 1).filter(Boolean);
+  check(five.length === 5 && !wrong.length, `${who}: five pages, each with the words of its own board, from the headline to the footer`, `${five.length} pages; other words on ${wrong.join()}`);
+  const now = await p.evaluate(STANDING); check(now.join('\n') === was.join('\n'), `${who}: and then the page stands as it was`, now.map((x, i) => x === was[i] ? '' : i ? `${was[i]} -> ${x}` : 'the board').filter(Boolean).join(' | '));
+  const one = pagesOf(await p.pdf({ preferCSSPageSize: true })); check(one.length === 1 && one[0].words === own[n - 1].pdf[0].words, `${who}: and Ctrl+P prints one page again`, one.length); await done(who);
+});
 
 /* what a reader does on the laptop stage; compare.mjs watched these against v1 before it left npm test */
 const LAPTOP = [1366, 768];
@@ -321,7 +360,19 @@ const ACTS = ({ browser, open, check, looks, reads, kpi, dlg, calm }) => [
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce' }), p = await ctx.newPage(), html = readFileSync(file, 'utf8'); ctx.setDefaultTimeout(10000);
     await ctx.route('**/*', r => r.fulfill({ contentType: 'text/html; charset=utf-8', body: r.request().url().startsWith('https://site.test') ? '<!doctype html><body style="margin:0"><iframe style="border:0;width:100vw;height:100vh;display:block" src="https://embed.test/x"></iframe>' : html }));
     await p.addInitScript(CLIPBOARD, 'api'); await p.goto('https://site.test/'); const f = p.frameLocator('iframe'); await f.locator('.kpi button').nth(3).click(); await f.locator('#copy').click();
-    const got = await f.locator('body').evaluate(() => __copied.join()); check(got === `hand ${PUBLISHED}#1:k=c`, 'the link in a frame: the published address, and nothing asked of the clipboard the frame is refused', got); await ctx.close();
+    const got = await f.locator('body').evaluate(() => __copied.join()); check(got === `hand ${PUBLISHED}#1:k=c`, 'the link in a frame: the published address, and nothing asked of the clipboard the frame is refused', got);
+    // and there the printing is a link to the published page with the same selection, from every board
+    const link = () => f.locator('#print').evaluate(a => [a.tagName, a.textContent, a.target, a.rel, a.href].join(' ')), says = h => `A ${copy.PRINT.open} _blank noopener ${PUBLISHED}${h}`; await f.locator('nav button').nth(4).click(); const five = await link();
+    await f.locator('nav button').nth(1).click(); await f.locator('.lens button').nth(1).click(); const two = await link(); await f.locator('#clear').click(); await f.locator('nav button').nth(0).click(); const bare = await link(); await ctx.close();
+    check(five === says('#5:k=c') && two === says('#2:k=c,lens=x') && bare === says('#1'), 'the printing in a frame: a link that opens the published page on the same selection', [five, two, bare].join(' | '));
+    const { p: q, done } = await open(5, LAPTOP, { hash: '#5:k=c', before: [ASKED] }); check(await kpi(q) === REF[5], 'the address #5:k=c: board 5 has numbers of its own', await kpi(q)); await q.locator('#print').click();
+    const all = await q.evaluate(() => [...document.querySelectorAll('.sheets article')].slice(0, 3).map(a => [...a.querySelectorAll('.kpi b')].map(b => b.textContent).join()).join(' ')); check(all === Array(3).fill(headline({ k: 'c' })).join(' '), 'and the first three boards are printed with its selection', all); await done('the printing in a frame');
+  },
+  async () => {
+    // pressed while the years play: they hold, what stands there is printed, nothing is drawn while the copies wait, and a key takes them away
+    const { p, done } = await open(3, LAPTOP, { fake: true, before: [ASKED] }), see = () => p.evaluate(() => [document.querySelector('.kpi b').textContent, document.querySelector('.sheets article:nth-child(3) .kpi b')?.textContent, document.querySelector('#play').textContent].join()), want = headline({ y: [2016, 2019] }).split(',')[0];
+    await p.locator('#play').click(); await p.clock.runFor(1100 * 3 + 50); await p.locator('#print').click(); check(await see() === `${want},${want},تشغيل السنوات`, 'printed while the years play, they hold where they are', await see());
+    await p.clock.runFor(3000); check(await see() === `${want},${want},تشغيل السنوات`, 'and nothing moves behind the printing', await see()); await p.keyboard.press('Shift'); check(!await p.locator('.sheets').count() && await p.evaluate(() => document.documentElement.className) === 'fit', 'where a browser does not say that it has printed, the next key takes the copies away'); await done('printed while the years play');
   },
   /* the link, opened: what it selects, and what the page passes over. The opening is allowed to play, and must not */
   ...[
@@ -383,6 +434,11 @@ const FAULTS = [
   ['a search that minds the hamza', 1, h => once(h, '.replace(/[أإآ]/g,"ا")', ''), 'the window of events under'],
   ['an official source taken for another', 1, h => once(h, '"SPAregions","واس"', '"واس"'), 'the window of events under'],
   ['a year without its heading', 1, css('#dl h3:nth-of-type(4){display:none}'), 'the window of events under'],
+  ['a printed map cut by the clip of the hidden page', 0, h => swap(h, /(\w+)\.id\+"-"\+\w+/, '$1.id'), 'px of page 3'],
+  ['a pin on the printed page', 0, h => swap(h, /(=(\w+);)\2="";(try\{\w+\(\)\}finally)/, '$1$3'), 'px of page 2'],
+  ['five boards that share the page of one', 0, css('.sheets article{break-after:auto!important;height:440px!important}'), 'five pages, each with the words'],
+  ['a selection that the printing leaves behind', 0, h => swap(h, /finally\{(\w+)\(\w+\)\}/, 'finally{$1(0)}'), 'the page stands as it was'],
+  ['a button on the paper', 0, css('@media print{.print{visibility:visible!important}}'), 'the button is not printed'],
   ['a picture asked from outside', 4, h => h.replace('</body>', '<img alt="" src="https://example.invalid/x.png"></body>'), 'no console errors or outside requests'],
 ];
 

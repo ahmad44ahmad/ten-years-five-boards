@@ -1,5 +1,5 @@
 /* 2 */
-body[data-b="1"] #b1{display:grid;grid-template-columns:minmax(0,74fr) minmax(0,26fr)}
+:is(body,article)[data-b="1"] #b1{display:grid;grid-template-columns:minmax(0,74fr) minmax(0,26fr)}
 #b1 .draw{height:100%}
 .flow path{transition:opacity .2s}
 .flow.on path:not(.hi){opacity:.07}

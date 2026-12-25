@@ -1,5 +1,5 @@
 /* 5 */
-body[data-b="4"] #b4{display:grid;grid-template-columns:minmax(0,1fr) 19rem;grid-template-rows:minmax(0,1fr) auto}
+:is(body,article)[data-b="4"] #b4{display:grid;grid-template-columns:minmax(0,1fr) 19rem;grid-template-rows:minmax(0,1fr) auto}
 #b4 .big{background:var(--navy);color:#FFF;--ink:#FFF;--mut:var(--b20)}
 .yc{gap:.5rem}
 .yc .hd{display:flex;justify-content:space-between;align-items:baseline;gap:.6rem}
