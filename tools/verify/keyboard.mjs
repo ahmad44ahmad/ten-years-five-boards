@@ -62,6 +62,12 @@ check(await page.evaluate(said => document.activeElement.id === 'copy' && docume
 await press('.kpi button:nth-child(2)', ' ');
 check(await page.evaluate(() => document.querySelector('.kpi b').textContent === '242' && document.querySelector('#copy').hidden), 'Space on the same number brings the decade back');
 
+await ready(1);
+await press('#official', 'Enter');
+check(await page.evaluate(() => document.querySelector('#ctx').open && document.querySelector('#ctx').contains(document.activeElement) && document.querySelectorAll('#ctx li').length > 0), 'the official figures open by Enter, and take the focus');
+await page.keyboard.press('Escape');
+check(await page.evaluate(() => !document.querySelector('#ctx').open && document.activeElement.id === 'official'), 'Escape closes them and gives the focus back to their button');
+
 await ready(2);
 check(await tabTo('flow', 'button'), 'board 2: Tab reaches the ribbons');
 const rib = await focused();

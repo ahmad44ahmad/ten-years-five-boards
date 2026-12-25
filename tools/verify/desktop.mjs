@@ -14,7 +14,7 @@ import { chromium } from 'playwright';
 import { ROOT } from '../build.mjs';
 import * as copy from '../../src/data/copy.js';
 import { ARGS } from './compare.mjs';
-import { CARDS, CLIPBOARD, FAINT, MEAN, ORDER, PUBLISHED, READ, REF, SAID, differ, expected, headline, load, misread, selections, topicOrder } from './figures.mjs';
+import { CARDS, CLIPBOARD, FAINT, MEAN, ORDER, PUBLISHED, READ, REF, SAID, WINDOW, differ, expected, headline, load, misread, misshown, selections, topicOrder } from './figures.mjs';
 
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : args[i + 1]; };
 const file = opt('new', join(ROOT, 'dist', 'index.html')), href = f => /^https?:/.test(f) ? f : pathToFileURL(resolve(f)).href;
@@ -80,6 +80,7 @@ async function suite(browser, url, { views = VIEWS, boards = [1, 2, 3, 4, 5], ac
     const who = `board ${n} at ${v[0]}x${v[1]}${v[2] ? ' in print' : ''}`, { p, log, done } = await open(n, v), was = bad.length;
     check(await kpi(p) === REF[n], `${who}: the headline numbers read ${REF[n]}`, await kpi(p));
     await reads(p, n, who); await looks(p, who);
+    if (n === 1 && !v[2]) { await p.locator('#official').click(); const off = misshown(await p.evaluate(WINDOW)); check(!off.length, `${who}: every official figure with its period and source`, off.slice(0, 4).join(' | ')); await p.locator('#ctx header button').click(); check(!(await p.evaluate(WINDOW)).open, `${who}: and its button closes the window`); }
     const shot = () => p.screenshot({ path: join(shots && bad.length > was || log.length ? OUT : SHOTS, `desktop-${n}@${v.join('x')}.png`) });
     if (shots && (bad.length > was || log.length || SHOTS)) await shot();
     await done(who);
@@ -164,6 +165,13 @@ const ACTS = ({ browser, open, check, looks, reads, kpi, dlg, calm }) => [
     const { p, done } = await open(1, [1560, 900]), list = selections(load()), wrong = misread(load(), list, await p.evaluate(CARDS, [list, copy.LEAD]), true);
     check(list.length > 150 && !wrong.length, `the reading card under ${list.length} selections: the figures of the data, five lines at most, nothing cut off or pushed`, `${wrong.length}: ` + wrong.slice(0, 4).join(' | ')); await done('the reading card');
   },
+  async () => {
+    // the window leads with the topic that is selected, by the topic list or by «the centre»; a topic with no figures of its own changes nothing
+    const { p, done } = await open(1, LAPTOP), names = load().names, see = async first => { await p.locator('#official').click(); const off = misshown(await p.evaluate(WINDOW), first); await p.keyboard.press('ArrowLeft'); if (!/#1$/.test(p.url())) off.push('the arrows change the board behind it'); await p.keyboard.press('Escape'); return off.join(' | '); };
+    for (const [t, first] of [['n', names.n], ['s', names.s], ['e', undefined]]) { await p.selectOption('#topic', t); const off = await see(first); check(!off, `the official figures with «${names[t]}» selected`, off); }
+    await p.locator('#clear').click(); await p.locator('.kpi button').nth(3).click(); const off = await see(names.c); check(!off, 'the official figures with the centre\'s events alone', off);
+    await p.locator('#official').click(); await p.mouse.click(1340, 400); check(!(await p.evaluate(WINDOW)).open, 'a click beside the window closes it'); await done('the official figures');
+  },
   /* the link, made in a tab of its own: by the newer way, by the older one, and where neither works */
   ...['api', 'hand', 'none'].map(mode => async () => {
     const { p, done } = await open(1, LAPTOP, { before: [CLIPBOARD, mode] }), who = `the link (${mode})`, copy = p.locator('#copy');
@@ -213,6 +221,8 @@ const FAULTS = [
   ['chart labels grown into each other', 5, css('#lens text{font-size:72px}'), 'no chart label sits on another'],
   ['a stage wider than itself', 2, css('html.fit .foot{width:1700px}'), 'nothing scrolls'],
   ['a pressed button in the old teal', 2, css('.seg button[aria-pressed=true]{background:var(--teal)!important;color:#FFF!important}'), 'every pressed button can be read'],
+  ['an official figure without its source', 1, css('#ctx li:nth-child(2) .src{display:none}'), 'every official figure with its period and source'],
+  ['a reading of six lines', 1, h => once(h, 'منذ 2019.', 'منذ 2019 في قطاع التنمية بالمنطقة كلها، بحسب السجل المعتمد.'), 'nothing is cut off by its card'],
   ['a picture asked from outside', 4, h => h.replace('</body>', '<img alt="" src="https://example.invalid/x.png"></body>'), 'no console errors or outside requests'],
 ];
 

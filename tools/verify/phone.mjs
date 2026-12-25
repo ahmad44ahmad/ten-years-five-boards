@@ -13,7 +13,7 @@ import * as pw from 'playwright';
 import { ROOT } from '../build.mjs';
 import * as copy from '../../src/data/copy.js';
 import { ARGS } from './compare.mjs';
-import { CARDS, CLIPBOARD, FAINT, MEAN, ORDER, READ, SAID, differ, expected, load, misread, selections, topicOrder } from './figures.mjs';
+import { CARDS, CLIPBOARD, FAINT, MEAN, ORDER, READ, SAID, WINDOW, differ, expected, load, misread, misshown, selections, topicOrder } from './figures.mjs';
 
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : args[i + 1]; };
 const file = opt('new', join(ROOT, 'dist', 'index.html')), URL_ = /^https?:/.test(file) ? file : pathToFileURL(resolve(file)).href;
@@ -133,6 +133,12 @@ async function touch(browser, tag) {
       await p.selectOption('#topic', 'n'); ok(await sel.isVisible(), 'a chosen topic is named in the dock'); await order('with a topic chosen');
       await p.locator('#play').tap(); await p.waitForFunction(() => document.querySelector('.kpi').hasAttribute('aria-busy')); ok(await sel.isHidden(), 'not while the years play'); await order('while the years play');
       await p.waitForFunction(() => !document.querySelector('.kpi').hasAttribute('aria-busy'), null, { timeout: 25000 }); ok(await sel.isVisible() && (await kpi(p)).startsWith('51,') && await p.locator('#copy').isVisible(), 'and again once they end', await kpi(p)); await p.close();
+    })(),
+    (async () => {
+      // the official figures: a sheet like the events', led by the selected topic, closed by Back or by its button
+      const p = await at(1), see = async first => { await p.locator('#official').tap(); return misshown(await p.evaluate(WINDOW), first).join(' | '); }, shut = async () => { await p.waitForTimeout(200); return !(await p.evaluate(WINDOW)).open && /#1$/.test(p.url()); };
+      let off = await see(); ok(!off, 'the official figures open as a sheet, each with its period and source', off); await p.goBack(); ok(await shut(), 'Back closes them and stays on the board', p.url());
+      await p.selectOption('#topic', 'c'); off = await see(load().names.c); ok(!off, 'with the centre selected its own come first', off); await p.locator('#ctx header button').tap(); ok(await shut() && (await kpi(p)).startsWith('47,'), 'the button closes them too, the selection kept', await kpi(p)); await p.close();
     })(),
     (async () => {
       // the years, by a finger drawn along them

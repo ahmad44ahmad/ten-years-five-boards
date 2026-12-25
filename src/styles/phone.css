@@ -58,6 +58,7 @@
  .dn{grid-template-columns:minmax(0,1fr);justify-items:stretch;gap:.6rem}
  .dn svg{height:11rem}
  .dn li button{min-height:2.5rem}
+ #official{min-height:2.75rem;margin-block:-.6rem}
 
  /* board 2 */
  #b1 .draw{flex:none;height:42rem;margin-block-end:.25rem}
@@ -140,7 +141,8 @@
  dialog header{padding:.8rem 1rem;align-items:center;z-index:1}
  dialog header button{flex:none;min-height:2.5rem;padding:.3rem 1rem}
  dialog li{padding:.9rem 1rem}
- dialog ol{padding-block-end:env(safe-area-inset-bottom)}
+ #ctx .lead,#ctx h3{padding-inline:1rem}
+ dialog ol,#cl{padding-block-end:env(safe-area-inset-bottom)}
 }
 /* small phones: every other year is named over the narrow columns of board 3 */
 @media screen and (max-width:409px){.pm .yl:nth-child(odd){visibility:hidden}}

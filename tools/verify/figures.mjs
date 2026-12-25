@@ -139,6 +139,19 @@ export const READ = () => {
 export const ORDER = () => [...document.querySelectorAll('#heat button.lb')].map(n => [n.getBoundingClientRect().top, n.textContent]).sort((a, b) => a[0] - b[0]).map(a => a[1]);
 export const MEAN = () => { const ring = document.querySelector('#clock .mean'); if (!ring) return null; const arcs = f => [...document.querySelector(`#clock > g:nth-of-type(12) > path[fill="${f}"]:not([fill-opacity])`).getAttribute('d').matchAll(/A([\d.]+)/g)].map(m => +m[1]), foot = arcs('#F7941D')[1], head = arcs('#CFD6DB')[0]; return +((+ring.getAttribute('r') - foot) / (head - foot)).toFixed(3); };
 
+/* runs inside the page: the window of official figures as a reader sees it (innerText leaves out what is hidden) */
+export const WINDOW = () => { const d = document.querySelector('#ctx'), t = n => n.innerText.replace(/\s+/g, ' ').trim(); return { open: d.open, holds: d.contains(document.activeElement), lead: t(d.querySelector('.lead')), groups: [...d.querySelectorAll('h3')].map(t), rows: [...d.querySelectorAll('li')].map(t),
+  wide: d.scrollWidth - d.clientWidth, small: [...d.querySelectorAll('*')].filter(n => [...n.childNodes].some(c => c.nodeType === 3 && c.data.trim()) && parseFloat(getComputedStyle(n).fontSize) < 12).length }; };
+/* what is wrong in it, a line each. first = the group that must lead, the selected topic's */
+export function misshown(is, first = 'منطقة الباحة') {
+  const bad = [], want = CONTEXT.filter(r => r.show), hidden = CONTEXT.filter(r => !r.show), fmt = v => v.toLocaleString('en-US');
+  if (!is.open || !is.holds) bad.push('it is not open, or does not hold the focus'); if (is.lead !== 'أرقام رسمية مستقلة، لا تُجمع مع أعداد الأحداث.') bad.push(`it begins with «${is.lead}»`); if (is.wide > 0) bad.push(`it scrolls sideways, ${is.wide}px`); if (is.small) bad.push(`${is.small} texts under 12px`);
+  if (is.groups[0] !== first || is.groups.length !== new Set(want.map(r => r.topic)).size) bad.push('its groups: ' + is.groups.join()); if (is.rows.length !== want.length) bad.push(`${is.rows.length} figures, not ${want.length}`);
+  const left = [...is.rows]; for (const r of want) { const parts = [r.label, r.period, r.source, r.ref, r.note, r.value == null ? '' : fmt(r.value) + (r.unit === '%' ? '%' : ' ' + r.unit)], i = left.findIndex(s => parts.every(p => s.includes(p))); if (i < 0) bad.push(`«${r.label}» (${r.period}) is not there with its value, period and source`); else left.splice(i, 1); }
+  for (const r of hidden) if (is.rows.some(s => s.includes(r.label) || s.includes(fmt(r.value) + '%'))) bad.push(`${r.id} is shown`);
+  return bad;
+}
+
 /* runs inside the page: the pressed buttons whose words are too faint on what lies behind them (WCAG AA asks for 4.5) */
 export const FAINT = () => {
   const rgb = s => s.match(/[\d.]+/g).map(Number), lum = c => { const [r, g, b] = c.map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };

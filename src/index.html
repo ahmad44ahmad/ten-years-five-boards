@@ -55,7 +55,7 @@
    <div class="card"><div class="hh"><h2>حرارة الموضوعات: أين تركّز العمل ومتى</h2><ul class="key"><li><i style="--k:rgba(38,151,152,.5)"></i>حدث واحد</li><li><i style="--k:var(--teal)"></i>حدثان</li><li><i style="--k:var(--t40)"></i>3 أو 4</li><li><i style="--k:#FFF"></i>5 فأكثر</li><li><i class="d" style="--k:var(--or)"></i>فيها نقطة فارقة</li></ul></div><div class="hm" id="heat"></div></div>
    <div class="low">
     <div class="card"><div class="hh"><h2>من يتصدر الحدث</h2><p class="note">عدد الأحداث، ومنها النقاط الفارقة ونصيبها</p></div><div class="dn"><svg id="donut" role="group" aria-label="من يتصدر الحدث"></svg><ul id="dleg"></ul></div></div>
-    <div class="card"><h2>ما تقوله الأرقام المعروضة</h2><ul class="ins" id="ins"></ul></div>
+    <div class="card"><div class="hh"><h2>ما تقوله الأرقام المعروضة</h2><button class="clr" id="official" aria-haspopup="dialog">أرقام رسمية للسياق</button></div><ul class="ins" id="ins"></ul></div>
    </div>
   </div>
  </section>
@@ -86,6 +86,7 @@
 <div class="foot"></div>
 <div id="tip" role="status"></div>
 <dialog id="dlg" aria-labelledby="dt"><header><h2 id="dt"></h2><button id="dx">إغلاق</button></header><ol id="dl"></ol></dialog>
+<dialog id="ctx" aria-labelledby="ct"><header><h2 id="ct">أرقام رسمية للسياق</h2><button>إغلاق</button></header><p class="lead">أرقام رسمية مستقلة، لا تُجمع مع أعداد الأحداث.</p><div id="cl"></div></dialog>
 <script id="data" type="application/json" data-src="data/events.json"></script>
 <script data-src="scripts/fit-stage.js"></script>
 <script data-src="scripts/main.js"></script>

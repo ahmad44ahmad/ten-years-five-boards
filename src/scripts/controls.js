@@ -174,8 +174,8 @@ export function initControls() {
   $('#list').onclick = () => open(desc(), F());
   $('#clear').onclick = () => { stop(); Object.assign(st, { grow: false, y0: 2016, y1: 2026, t: '', k: 'all', mo: 0, l: '' }); render(); };
   $('#copy').onclick = copyLink; $('#play').onclick = play; dragYears();
-  // arrows move between boards (in RTL, left is next); not while the dialog or a select has the keys
-  addEventListener('keydown', ev => { if ($('#dlg').open || /SELECT|INPUT/.test(ev.target.tagName)) return; const d = { ArrowLeft: 1, ArrowRight: -1 }[ev.key]; if (d && B[st.b + d]) go(st.b + d); });
+  // arrows move between boards (in RTL, left is next); not while a dialog or a select has the keys
+  addEventListener('keydown', ev => { if ($('dialog[open]') || /SELECT|INPUT/.test(ev.target.tagName)) return; const d = { ArrowLeft: 1, ArrowRight: -1 }[ev.key]; if (d && B[st.b + d]) go(st.b + d); });
   // the stage's size changes with the frame (and with portrait/landscape): redraw the board on screen once a frame
   // on a phone only the width counts: the height is the drawing's own
   let rs = 0, size = ''; const watch = new ResizeObserver(([{ contentRect: r }]) => { const now = narrow() ? 'w' + r.width : r.width + 'x' + r.height; if (now === size) return; size = now; cancelAnimationFrame(rs); rs = requestAnimationFrame(() => narrow() === !!dock ? DRAW[st.b]() : render()); });

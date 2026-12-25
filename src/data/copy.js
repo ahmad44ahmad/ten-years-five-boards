@@ -58,6 +58,9 @@ export const SAYS = {
   official: r => r.label + (r.value == null ? '' : ': ' + ltr(nf(r.value) + (r.unit === '%' ? '%' : ''))) + ` (${r.source}، ${runs(r.period)}).`,
 };
 
+/* the window of official figures: the name of the group that belongs to no one topic */
+export const REGION = 'منطقة الباحة';
+
 /* board 2: the three reading lenses */
 export const LENS = { l: { n: 'من يتصدر الحدث', o: LEAD, h: 'الوزارة تتصدر 11 حدثاً فقط، لكن 8 منها نقاط فارقة', r: 'نسبة النقاط الفارقة بحسب المتصدر' },
  x: { n: 'التقاء الإمارة بالوزارة', o: CROSS, ord: ['1', '0'], h: 'النقاط الفارقة ' + pc(23, 64) + ' من لقاءات الإمارة بالوزارة، و' + pc(31, 178) + ' من بقية الأحداث', r: 'نسبة النقاط الفارقة بحسب الالتقاء' },

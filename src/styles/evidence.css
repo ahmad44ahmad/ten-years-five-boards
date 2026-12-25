@@ -6,4 +6,9 @@ dialog header button{padding:.3rem .8rem;border-radius:6px;background:#FFF;color
 dialog li{padding:.85rem 1.4rem;border-block-end:1px solid var(--line);line-height:1.6}
 dialog li p+p{color:var(--fg2);font-size:var(--s)}
 dialog li.m{border-inline-start:6px solid var(--or)}
+/* the official figures */
+#ctx .lead{padding:.85rem 1.4rem;font-weight:600}
+#ctx h3{margin:0;padding:.55rem 1.4rem;font-size:1rem;font-weight:600;background:var(--t20)}
+#ctx .fig{display:flex;justify-content:space-between;align-items:baseline;gap:1rem}
+#ctx .fig b{flex:none;font-weight:800;font-size:1.15rem}
 dialog a{color:var(--navy);text-underline-offset:.25em}

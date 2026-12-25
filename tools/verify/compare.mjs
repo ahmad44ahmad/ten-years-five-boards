@@ -120,12 +120,12 @@ async function settle(p, fake) {
 }
 const DOM = () => {
   const ser = n => {
-    if (n.nodeType === 3) return n.nextSibling?.id === 'copy' ? null : n.data;
+    if (n.nodeType === 3) return ['copy', 'ctx'].includes(n.nextSibling?.id) ? null : n.data;
     if (n.nodeType !== 1 || n.tagName === 'SCRIPT') return null;
     // a board that is not on screen is not compared: v1 itself sometimes draws board 1 there before the first go()
     if (n.matches('section.board') && n.id !== 'b' + document.body.dataset.b) return { t: 'SECTION', a: { id: n.id }, c: [] };
-    // since version 3: "copy the link", with the space before it, is new
-    if (n.id === 'copy') return null;
+    // since version 3: "copy the link" and the window of official figures, each with the space before it, are new
+    if (n.id === 'copy' || n.id === 'ctx') return null;
     const o = { t: n.tagName, a: {} }, cs = getComputedStyle(n);
     for (const at of n.attributes) if (!(n.id === 'play' && (at.name === 'data-on' || (at.name === 'style' && document.body.dataset.b === '0')))) o.a[at.name] = at.value;
     // the drawn colours, opacity and type of every element, exact: what pixels compared with a tolerance cannot prove
