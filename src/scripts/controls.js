@@ -9,7 +9,7 @@ import { chosen, readLink, copyLink } from './share.js';
 import { aim, initPrint } from './print.js';
 import { B, FT, LENS, LEAD, MO, KINDS, AGES, KPI, READS, NPO_LEAD, ALL_TOPICS, ALL_EVENTS, NEXT } from '../data/copy.js';
 import { decade } from './boards/decade.js';
-import { flow, unpinned } from './boards/flow.js';
+import { flow, unpin, unpinned } from './boards/flow.js';
 import { map, resetSeen } from './boards/map.js';
 import { cohort, TH } from './boards/cohorts.js';
 import { lens } from './boards/emirate.js';
@@ -189,7 +189,7 @@ export function initControls() {
   $('#clear').onclick = () => { stop(); whole(); render(); };
   $('#copy').onclick = copyLink; $('#play').onclick = play; dragYears(); initPrint(each);
   // a link opened in this very tab: only the part after # is new, and nothing is loaded. go() puts the board's own address back without another such event
-  addEventListener('hashchange', () => { taken(); stop(); whole(); Object.assign(st, READING); go(readLink()); });
+  addEventListener('hashchange', () => { taken(); stop(); whole(); Object.assign(st, READING); unpin(); go(readLink()); });
   // arrows move between boards (in RTL, left is next); not while a dialog or a select has the keys
   addEventListener('keydown', ev => { if ($('dialog[open]') || /SELECT|INPUT/.test(ev.target.tagName)) return; const d = { ArrowLeft: 1, ArrowRight: -1 }[ev.key]; if (d && B[st.b + d]) go(st.b + d); });
   // printed from a phone or a narrow window: fit-stage.js puts the stage up for the paper, and the boards are drawn for it; then the column is

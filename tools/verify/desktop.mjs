@@ -151,7 +151,7 @@ const DRAWN = () => [...document.querySelectorAll(`#b${document.body.dataset.b} 
 const NARROW = ({ open, check, calm }) => [
   ...[1, 2, 3, 4, 5].map(n => async () => {
     const paper = async p => { await p.emulateMedia({ media: 'print' }); await calm(p); const d = await p.evaluate(DRAWN); await p.emulateMedia({ media: null }); await calm(p); return d; }, take = async view => {
-      const { p, done } = await open(n, view); if (n < 4) await p.selectOption('#topic', 'n'); await p.locator('nav button').nth(n - 1).focus(); await p.evaluate(() => scrollTo(0, 300)); await calm(p);
+      const { p, done } = await open(n, view); if (n < 4) await p.selectOption('#topic', 'n'); await p.locator(n === 1 || n === 3 ? '#play' : `nav button:nth-child(${n})`).focus(); await p.evaluate(() => scrollTo(0, 300)); await calm(p);
       const was = await p.evaluate(STANDING), pdf = pagesOf(await p.pdf({ preferCSSPageSize: true })), now = (await calm(p), await p.evaluate(STANDING)), drawn = await paper(p); await done(`board ${n} printed from ${view.join('x')}`); return { pdf, drawn, moved: now.map((x, i) => x === was[i] ? '' : i ? `${was[i]} -> ${x}` : 'the board').filter(Boolean).join(' | ') };
     }, want = await take([1560, 900]);
     for (const view of [[1000, 700], [390, 664]]) { const is = await take(view), who = `board ${n} printed from a window of ${view.join('x')}`;
@@ -436,6 +436,7 @@ const ACTS = ({ browser, open, check, looks, reads, kpi, dlg, calm }) => [
     await go('#3:t=n'); await is('#3:t=n over the associations: the events of its topic', 3, { t: 'n' }); const map = differ({ ...await p.evaluate(READ), kpi: 0, places: 0 }, spots(load(), copy, { t: 'n' })); check(!map.length, 'and the map shows them', map.join(' | '));
     for (const n of [2, 4, 5]) { await go('#' + n); await reads(p, n, `a link in an open tab, #${n}: as the page opens it`); }
     const ways = await p.evaluate(() => [...document.querySelectorAll('.lens,#read,.age')].map(s => s.querySelector('[aria-pressed=true]').dataset.v).join()); check(ways === 'l,0,n', 'and each board has its first way of reading again', ways);
+    await go('#2'); await p.locator('#flow [role=button]').first().click(); const lit = () => p.evaluate(() => [!document.querySelector('#pin').hidden, document.querySelector('#flow').matches('.on')].join()), held = await lit(); await go('#2:y=2020-2026'); await is('#2:y=2020-2026 over a pinned path', 2, { y: [2020, 2026] }); check(held === 'true,true' && await lit() === 'false,false', 'and the path that was pinned is let go', `${held}, then ${await lit()}`);
     await go('#1'); await p.locator('#list').click(); await go('#3:t=n'); await is('#3:t=n over the open window: it is closed', 3, { t: 'n' });
     await go(LINK); await p.goBack(); await calm(p); await is('Back from it: the board that was there', 3, {}); await p.goForward(); await calm(p); await is('Forward: its board, and all the events', 1, {}); await done('a link in an open tab');
     // the clock of this page stands still between the steps, and with it its frames

@@ -67,6 +67,8 @@ const bar = (is, back) => {
   const n = $('#pin'), [see, off] = n.children; n.hidden = !is; if (!is) return;
   see.textContent = 'اعرض الأحداث (' + is.v.length + ')'; see.setAttribute('aria-label', see.textContent + ': ' + is.title); see.onclick = () => open(is.title, is.v); off.onclick = back;
 };
+/* a link starts from what the page opens with: no path is lit */
+export const unpin = () => { pin = ''; };
 /* the five printed boards leave the pin out: a path that is lit would stand there with nothing to say why. It is back when f has run */
 export const unpinned = f => { const was = pin; pin = ''; try { f(); } finally { pin = was; } };
 addEventListener('keydown', ev => { if (ev.key === 'Escape' && pin && st.b === 1 && !$('dialog[open]')) hold('', true); });
