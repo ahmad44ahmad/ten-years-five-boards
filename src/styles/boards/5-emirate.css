@@ -1,11 +1,22 @@
 /* 5 */
-body[data-b="4"] #b4{display:grid;grid-template-columns:minmax(0,1fr) 19rem;grid-template-rows:minmax(0,1fr) auto}
+:is(body,article)[data-b="4"] #b4{display:grid;grid-template-columns:minmax(0,1fr) 19rem;grid-template-rows:minmax(0,1fr) auto}
 #b4 .big{background:var(--navy);color:#FFF;--ink:#FFF;--mut:var(--b20)}
 .yc{gap:.5rem}
+.yc .hd{display:flex;justify-content:space-between;align-items:baseline;gap:.6rem}
 .yc .yy{font-size:2.6rem;font-weight:800;line-height:1.1}
 .yc dl{margin:0;display:grid;gap:.45rem}
 .yc dl div{display:flex;justify-content:space-between;align-items:baseline;gap:.6rem;border-block-start:1px solid var(--b20);padding-block-start:.4rem}
 .yc dd{margin:0;font-weight:800;font-size:1.35rem;line-height:1.2}
+/* the year's leading classes, on one scale for all the years; then the ring of its share, beside the way to the register's own events */
+.cl{display:grid;gap:.15rem}
+.cl li{display:grid;grid-template-columns:5.2rem minmax(0,1fr) 1rem;align-items:center;gap:.5rem;font-size:var(--s);line-height:1.4}
+.cl i{height:.5rem;border-radius:2px;background:var(--line)}
+.cl u{display:block;height:100%;border-radius:2px;background:var(--teal)}
+.cl b{font-weight:800;text-align:end}
+.yc .ft{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);grid-template-rows:minmax(0,1fr);align-items:center;gap:.8rem}
+.yc .ft .yd{height:100%}
+.yc .ft .clr{font-size:var(--s);line-height:1.45}
+#b4 .key .col{width:.6rem;height:.9rem;border-radius:0;border-block-start:2px solid var(--b40)}
 .st{grid-column:1/-1;display:grid;grid-template-columns:1.25fr 1.35fr .9fr 1.15fr;gap:2rem;border-block-start:2px solid var(--navy);padding-block:.7rem .2rem}
 .us{display:flex;gap:1.1rem;margin-block-start:.4rem}
 .us>div{flex:var(--f)}

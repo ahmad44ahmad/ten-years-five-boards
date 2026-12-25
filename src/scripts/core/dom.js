@@ -6,7 +6,7 @@ export const R = () => parseFloat(getComputedStyle(document.documentElement).fon
 export const el = (tag, cls, html) => { const n = document.createElement(tag); if (cls) n.className = cls; if (html != null) n.innerHTML = html; return n; };
 export const S = (p, tag, a, text) => { const n = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in a) n.setAttribute(k, a[k]); if (text != null) n.textContent = text; p.append(n); return n; };
 /* text: rtl words or ltr numbers; at = which side of x the text sits on */
-export const T = (p, x, y, text, o = {}) => { const num = /^[\d,.%+\s]+$/.test(text), d = num ? 'ltr' : 'rtl', at = o.at || 'mid';
+export const T = (p, x, y, text, o = {}) => { const num = /^[\d,.%+()\s]+$/.test(text), d = num ? 'ltr' : 'rtl', at = o.at || 'mid';
   const anchor = at === 'mid' ? 'middle' : (at === 'left') === (d === 'rtl') ? 'start' : 'end';
   return S(p, 'text', { x, y, direction: d, 'text-anchor': anchor, 'dominant-baseline': 'central', 'font-size': o.s || Math.max(13, .9 * R()), 'font-weight': o.w || 400, style: 'fill:' + (o.c || 'var(--ink)') + (o.halo ? ';paint-order:stroke;stroke:' + o.halo + ';stroke-width:5px;stroke-linejoin:round' : '') + (o.st || '') }, text); };
 /* an svg's drawing size in stage pixels: the fit-stage scale __K is divided out */

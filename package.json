@@ -1,7 +1,7 @@
 {
   "name": "ten-years-five-boards",
   "private": true,
-  "version": "2.0.0",
+  "version": "3.0.0",
   "description": "عشر سنوات في خمس لوحات تفاعلية — لوحة قطاع التنمية بالباحة 2016–2026",
   "type": "module",
   "engines": {
@@ -10,14 +10,16 @@
   "scripts": {
     "build": "node tools/build.mjs",
     "dev": "node tools/dev.mjs",
-    "verify": "node tools/verify/compare.mjs --allow-attrs tabindex,role,aria-label,aria-controls,aria-busy",
+    "verify": "node tools/verify/desktop.mjs",
+    "diff:v1": "node tools/verify/compare.mjs --allow-attrs tabindex,role,aria-label,aria-controls,aria-busy",
     "verify:keys": "node tools/verify/keyboard.mjs",
     "verify:phone": "node tools/verify/phone.mjs",
     "verify:play": "node tools/verify/play.mjs",
+    "verify:clipboard": "node tools/verify/check-clipboard.mjs",
     "check:copy": "node tools/verify/check-copy.mjs",
     "og": "node tools/og.mjs",
     "perf": "node tools/verify/perf.mjs",
-    "test": "npm run build && npm run check:copy && npm run verify && npm run verify:keys && npm run verify:phone && npm run verify:play"
+    "test": "npm run build && npm run check:copy && npm run verify && npm run verify:keys && npm run verify:phone && npm run verify:play && npm run verify:clipboard"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

@@ -1,14 +1,19 @@
-// The phone view (scrolling column, see src/styles/phone.css), which v1 cannot be compared with picture for picture.
+// The phone view (scrolling column, see src/styles/phone.css), judged by rules of its own.
 // Layout: nothing wider than the screen, nothing scrolls sideways, the five tabs in view, no two chart labels on top of
-// each other, no text under 12px, targets a finger can hit. Content: the same figures as v1. Behaviour, by touch: the
-// numbers filter, a month filters, the years slide, the events open as a sheet that Back closes, playback runs.
-//   node tools/verify/phone.mjs [--new FILE|URL] [--engines chromium,webkit] [--shots DIR]
-import { mkdirSync } from 'node:fs';
+// each other, no text under 12px, targets a finger can hit. Content: the figures of the approved list, computed in Node from
+// src/data/events.json (figures.mjs), and every sentence of src/data/copy.js and src/index.html in full. Behaviour, by touch: the
+// numbers filter, a month filters, the years slide, the events open as a sheet that Back closes and a search sifts, playback runs.
+// Framing: the chart that plays comes between the tabs and the dock before its years go on, and the first visit's opening waits
+// until the clock has been scrolled into view (src/scripts/core/frame.js).
+//   node tools/verify/phone.mjs [--new FILE|URL] [--engines chromium,webkit] [--shots DIR] [--only layout|content|touch|framing [--size 390x664]]
+import { mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import * as pw from 'playwright';
 import { ROOT } from '../build.mjs';
-import { ARGS, baseline } from './compare.mjs';
+import * as copy from '../../src/data/copy.js';
+import { ARGS } from './compare.mjs';
+import { CARDS, CLIPBOARD, CROSSED, FAINT, FEW, FLOWS, KIT, LISTED, LISTS, MAPS, MEAN, ORDER, READ, SAID, SEARCHES, SIFT, STANDS, WINDOW, cells, differ, expected, load, meets, misflow, mislisted, mismap, misplaced, misread, misshown, selections, topicOrder, yearCard } from './figures.mjs';
 
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : args[i + 1]; };
 const file = opt('new', join(ROOT, 'dist', 'index.html')), URL_ = /^https?:/.test(file) ? file : pathToFileURL(resolve(file)).href;
@@ -19,6 +24,9 @@ const SIZES = [[440, 780], [390, 664], [360, 600], [932, 380]];
 let bad = 0, good = 0;
 const check = (ok, what, detail = '') => { if (ok) good++; else { bad++; console.log(`FAIL  ${what}${detail ? ': ' + detail : ''}`); } };
 
+/* n at a time, and never more than six windows in all: two parts of three windows each, or six of the framing. With more, Safari's engine stops
+   drawing in some of them; and of some sixty opened at once, the last did not load within ten seconds on GitHub's small machines */
+const few = (n, jobs) => { const left = [...jobs]; return Promise.all(Array.from({ length: n }, async () => { while (left.length) await left.shift()(); })); };
 const phone = async (browser, [w, h], motion = 'reduce') => {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: motion, locale: 'ar-SA', timezoneId: 'Asia/Riyadh' });
   ctx.setDefaultTimeout(10000);
@@ -30,10 +38,20 @@ const phone = async (browser, [w, h], motion = 'reduce') => {
 };
 const calm = p => p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r)))));
 
-/* every figure and sentence a board shows, by the element that holds it: read the same way from v1 and from the build */
-const FIGURES = () => {
+/* the sentences a board shows, by the element that holds them */
+const WORDS = () => {
   const t = q => [...document.querySelectorAll(`#b${document.body.dataset.b} ${q}`)].map(n => n.textContent.trim()).filter(Boolean), top = q => [...document.querySelectorAll(q)].map(n => n.textContent.trim());
-  return { h1: top('h1'), lead: top('.head p'), foot: top('.foot'), kpi: top('.kpi b'), kpiNames: top('.kpi span'), h2: t('h2'), notes: t('p.note'), cells: t('.hm .c'), totals: t('.hm .tt'), years: t('.hm .yb'), lead2: t('#dleg li'), says: t('#ins li'), rate: t('#rate button'), places: t('.pm .c.f'), names: t('.pm .lb'), dots: [t('#wf i').length], programmes: t('.ln .nm'), lanes: t('.ln .tk b'), matrix: t('#co>div:not(.note)'), year: t('#yc dd'), plans: t('#st li,#st .us b') };
+  return { h1: top('h1'), lead: top('.head p'), foot: top('.foot'), kpiNames: top('.kpi span'), h2: t('h2'), notes: t('p.note'), keys: t('.key li'), plans: t('#st li,#st .us>div') };
+};
+/* and what they must be, from the copy itself: this proves that the phone leaves nothing out, not that a sentence is true */
+const plain = s => s.replace(/<[^>]+>/g, '').trim(), HTML = readFileSync(join(ROOT, 'src', 'index.html'), 'utf8');
+const words = n => {
+  const { B, FT, KPI, LENS, PLANS } = copy, part = HTML.match(new RegExp(`<section class="board" id="b${n - 1}">([\\s\\S]*?)</section>`))[1], own = re => [...part.matchAll(re)].map(m => plain(m[1])).filter(Boolean), five = n === 5;
+  return { h1: [plain(n === 2 ? LENS.l.h : B[n - 1].h)], lead: [plain(B[n - 1].p)], foot: [plain(FT[n - 1])], kpiNames: (n === 4 ? KPI.cohorts : five ? KPI.emirate : KPI.events).map(k => k[0]),
+    h2: [...own(/<h2[^>]*>([\s\S]*?)<\/h2>/g), ...(n === 2 ? [LENS.l.r] : []), ...(five ? [...PLANS.units, ...PLANS.figures].map(p => p[0]) : [])],
+    notes: [...own(/<p class="note">([\s\S]*?)<\/p>/g), ...(five ? [...PLANS.units, ...PLANS.figures].map(p => p[1]).concat(copy.CLASSES, copy.MEET.note) : [])],
+    keys: own(/<li>([\s\S]*?)<\/li>/g),
+    plans: five ? [...PLANS.units.flatMap(p => p[2].map(([k, l]) => `${k} ${l}`)), ...PLANS.figures.flatMap(p => p[2].map(([k, l]) => k + l))] : [] };
 };
 const LAYOUT = () => {
   const W = document.documentElement.clientWidth, seen = n => { const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(n).visibility !== 'hidden'; }, name = n => (n.getAttribute('aria-label') || n.textContent || n.className?.baseVal || n.className).trim().slice(0, 30);
@@ -55,8 +73,12 @@ const LAYOUT = () => {
 
 async function layout(browser, tag, size) {
   const { ctx, at, log } = await phone(browser, size);
-  await Promise.all([1, 2, 3, 4, 5].map(async n => {
-    const p = await at(n), l = await p.evaluate(LAYOUT), who = `${tag} ${size.join('x')} board ${n}`;
+  // each board as it opens, and boards 1 to 3 with a topic and a period chosen too: the dock then says so in a row of its own
+  await few(3, [1, 2, 3, 4, 5, -1, -2, -3].map(k => async () => {
+    const n = Math.abs(k), p = await at(n), who = `${tag} ${size.join('x')} board ${n}${k < 0 ? ' with a selection' : ''}`;
+    if (k < 0) { await p.selectOption('#topic', 'n'); await p.locator('.yrs button[data-v="2021"]').tap(); await p.locator('.yrs button[data-v="2024"]').tap(); await calm(p); check(await p.locator('.dock .sel').isVisible(), `${who}: the dock says what is selected`); }
+    const looks = async who => {
+    const l = await p.evaluate(LAYOUT), faint = await p.evaluate(FAINT); check(!faint.length, `${who}: every pressed button can be read (4.5 or more)`, faint.join(' | '));
     check(l.page <= 0, `${who}: the page is no wider than the screen`, l.page + 'px over');
     check(!l.sideways.length, `${who}: nothing scrolls sideways`, l.sideways.join(' | '));
     check(!l.out.length, `${who}: nothing is cut off at the screen's edge`, l.out.join(' | '));
@@ -65,31 +87,84 @@ async function layout(browser, tag, size) {
     check(!l.hits.length, `${who}: no chart label sits on another`, l.hits.join(' | '));
     check(!l.small.length, `${who}: no text under 12px`, l.small.join(' | '));
     check(!l.thumbs.length, `${who}: every button is at least 24px`, l.thumbs.join(' | '));
-    if (SHOTS) await p.screenshot({ path: join(SHOTS, `${tag}-${size[0]}-${n}.png`) });
+    };
+    await looks(who); if (n === 3) await p.evaluate(KIT);
+    if (n === 3) { const off = misplaced(await p.evaluate(STANDS)); check(!off.length, `${who}: every place inside its own band`, off.join(' | ')); }
+    if (n === 3) { for (const [v, name] of copy.READS.slice(1)) { await p.locator(`#read button[data-v="${v}"]`).tap(); await looks(`${who}, read by «${name}»`); const c = await p.evaluate(() => window.__clear()); check(!c.hits.length && !c.out.length, `${who}, read by «${name}»: every word of the map clear of the rest and inside it`, [...c.hits, ...c.out].slice(0, 3).join(' | ')); } await p.locator('#read button').first().tap(); }
+    if (n === 4) { const on = await p.evaluate(CROSSED); check(!on.length, `${who}: no word of the curve on its lines`, on.join(' | ')); }
+    if (SHOTS) await p.screenshot({ path: join(SHOTS, `${tag}-${size[0]}-${n}${k < 0 ? '-selected' : ''}.png`) });
+    await p.close();
   }));
   check(!log.length, `${tag} ${size.join('x')}: no console errors or outside requests`, log.join(' | '));
   await ctx.close();
 }
 
 async function content(browser, tag) {
-  const { ctx, at } = await phone(browser, [390, 664]), v1 = pathToFileURL(baseline()).href;
-  await Promise.all([1, 2, 3, 4, 5].map(async n => {
-    const [a, b] = await Promise.all([at(n, v1), at(n)]), [x, y] = [await a.evaluate(FIGURES), await b.evaluate(FIGURES)];
-    if (n === 4) x.matrix = x.matrix.filter(t => t !== 'البداية');
-    for (const k in x) check(JSON.stringify(x[k]) === JSON.stringify(y[k]), `${tag} board ${n}: «${k}» reads as in v1`, `${JSON.stringify(x[k]).slice(0, 160)} vs ${JSON.stringify(y[k]).slice(0, 160)}`);
+  const { ctx, at } = await phone(browser, [390, 664]), want = expected(load(), copy);
+  await few(3, [1, 2, 3, 4, 5].map(n => async () => {
+    const p = await at(n), off = differ(await p.evaluate(READ), want[n]), is = await p.evaluate(WORDS), must = words(n);
+    check(!off.length, `${tag} board ${n}: the figures of the approved list`, off.join(' | '));
+    for (const k in must) { const lost = must[k].filter(s => !is[k].includes(s)); check(!lost.length, `${tag} board ${n}: «${k}» in full, as the copy has it`, lost.map(s => s.slice(0, 90)).join(' | ')); }
+    await p.close();
   }));
   await ctx.close();
+}
+
+/* board 1's reading card under every topic, lead, year, month and kind, and a topic with each of the others; shared out among a few
+   pages, since every selection draws the board anew */
+async function cards(browser, tag, size) {
+  const list = selections(load()), share = Array.from({ length: 3 }, (_, i) => list.filter((_, k) => k % 3 === i)), { ctx, at, log } = await phone(browser, size);
+  const wrong = (await Promise.all(share.map(async part => misread(load(), part, await (await at(1)).evaluate(CARDS, [part, copy.LEAD]))))).flat();
+  check(list.length > 150 && !wrong.length && !log.length, `${tag} ${size[0]} board 1: the reading card under ${list.length} selections, five lines at most, nothing cut off`, `${wrong.length}: ` + [...wrong.slice(0, 4), ...log].join(' | ')); await ctx.close();
+}
+
+/* board 2 under its three lenses and the same selections, a page to each lens */
+async function flows(browser, tag, size) {
+  const list = selections(load()), { ctx, at, log } = await phone(browser, size);
+  const wrong = (await Promise.all(['l', 'x', 'r'].map(async v => { const p = await at(2); await p.evaluate(KIT); return misflow(load(), copy, v, list, await p.evaluate(FLOWS, [list, v, copy.LEAD])); }))).flat();
+  check(list.length > 150 && !wrong.length && !log.length, `${tag} ${size[0]} board 2: its three lenses under ${list.length} selections, the figures of the data, no label on another or out of the drawing`, `${wrong.length}: ` + [...wrong.slice(0, 4), ...log].join(' | ')); await ctx.close();
+}
+
+/* board 3 under the same selections, shared out among three pages */
+async function maps(browser, tag, size) {
+  const list = selections(load()), share = Array.from({ length: 3 }, (_, i) => list.filter((_, k) => k % 3 === i)), { ctx, at, log } = await phone(browser, size);
+  const wrong = (await Promise.all(share.map(async part => { const p = await at(3); await p.evaluate(KIT); return mismap(load(), copy, part, await p.evaluate(MAPS, [part, copy.LEAD])); }))).flat(), p = await at(3); await p.evaluate(KIT);
+  for (const [r] of copy.READS.slice(1)) wrong.push(...mismap(load(), copy, FEW, await p.evaluate(MAPS, [FEW, copy.LEAD, r]), r).map(w => r + ' ' + w));
+  check(list.length > 150 && !wrong.length && !log.length, `${tag} ${size[0]} board 3: the map under ${list.length} selections, and its two other readings, the figures of the data, and every word clear of the rest`, `${wrong.length}: ` + [...wrong.slice(0, 4), ...log].join(' | ')); await ctx.close();
+}
+
+/* the window of events as a sheet: every search and the turning points alone; the field where the keyboard leaves it in sight, whatever is left of the
+   list; and its buttons as tall as a finger needs */
+async function sheet(browser, tag, size) {
+  const { ctx, at, log } = await phone(browser, size), D = load(), p = await at(1), who = `${tag} ${size.join('x')} the events' sheet`, box = q => p.evaluate(q => { const r = document.querySelector(q).getBoundingClientRect(); return { top: Math.round(r.top), foot: Math.round(r.bottom), high: Math.round(r.height) }; }, q);
+  const up = async () => { await p.waitForTimeout(320); return box('#dlg'); }, wrong = [];
+  await p.locator('#list').tap(); await up();
+  for (const [find, only] of SEARCHES.flatMap(q => [[q, false], [q, true]])) { await p.evaluate(SIFT, [find, only]); wrong.push(...mislisted(D, D.ev, await p.evaluate(LISTED), find, only)); }
+  check(!wrong.length, `${who} under ${SEARCHES.length} searches: by year, each event with its badge`, `${wrong.length}: ` + wrong.slice(0, 3).join(' | '));
+  const faint = await p.evaluate(FAINT); check(!faint.length, `${who}: the pressed button can be read`, faint.join(' | '));
+  const low = await p.evaluate(() => [...document.querySelectorAll('#dlg header button,#dq')].filter(n => n.getClientRects().length && n.getBoundingClientRect().height < 40).map(n => n.id)), type = await p.evaluate(() => parseFloat(getComputedStyle(document.querySelector('#dq')).fontSize));
+  check(!low.length && type >= 16, `${who}: its field and buttons are 40px tall or more, and the field's type 16px, or Safari would zoom in`, `${low.join()} ${type}`); if (SHOTS) await p.screenshot({ path: join(SHOTS, `${tag}-${size[0]}-sheet.png`) });
+  await p.goBack(); await p.waitForTimeout(200);
+  // a short list, sifted: the sheet hangs from the bottom, and must not shrink to its last event under the keyboard
+  await p.locator('.yrs button[data-v="2016"]').tap(); await p.locator('.dock .now').tap(); const was = await up(), m = await box('#dm'); await p.locator('#dm').tap(); const kept = await up(), same = await box('#dm');
+  check(Math.abs(kept.high - was.high) < 2 && Math.abs(same.top - m.top) < 2, `${who}: the turning points alone, and its button stays under the finger`, JSON.stringify([was, kept, m, same]));
+  await p.locator('#dq').tap(); await p.locator('#dq').fill('لا يوجد هذا'); const none = await up(), field = await box('#dq'); check(none.foot >= size[1] - 1 && field.foot < size[1] * .5, `${who}: with nothing left, the field is still in the upper half of the screen`, JSON.stringify([none, field]));
+  await p.locator('#dq').press('Enter'); check(await p.evaluate(() => document.querySelector('#dlg').open && document.activeElement.id !== 'dq'), `${who}: the keyboard's search key puts the keyboard away, and leaves the sheet open`);
+  await p.goBack(); await p.waitForTimeout(200); check(await p.evaluate(() => !document.querySelector('#dlg').open) && /#1$/.test(p.url()), `${who}: Back closes it from a search too`, p.url());
+  await p.locator('.dock .now').tap(); const again = await up(), s = await p.evaluate(LISTED); check(again.high === was.high && s.field === '' && !s.on && !mislisted(D, D.ev.filter(e => e.y === 2016), s).length, `${who}: opened again it is as tall as its list, with an empty field`, JSON.stringify([again, was, s.field]));
+  check(!log.length, `${who}: no console errors`, log.join(' | ')); await ctx.close();
 }
 
 async function touch(browser, tag) {
   const { ctx, at, log } = await phone(browser, [390, 664]), ok = (c, w, d) => check(c, `${tag} touch: ${w}`, d);
   const kpi = p => p.locator('.kpi b').allTextContents().then(a => a.join()), dlg = p => p.evaluate(() => document.querySelector('#dlg').open ? document.querySelectorAll('#dl li').length : 0);
   const now = p => p.locator('.dock .now').innerText().then(s => s.replace(/\s+/g, ' ')), tip = p => p.evaluate(() => { const t = document.querySelector('#tip'); return t.style.display === 'block' ? t.textContent : ''; });
-  await Promise.all([
-    (async () => {
+  await few(3, [
+    async () => {
       const p = await at(1);
       ok(await kpi(p) === '242,54,64,47', 'board 1 opens with the reference figures', await kpi(p));
       ok(await p.locator('.dock .sel').isHidden(), 'nothing is announced as selected at first');
+      ok(await p.locator('#print').count() === 1 && await p.locator('#print').isHidden(), 'the printing of the five boards is the laptop\'s alone');
       await p.locator('.kpi button').nth(1).tap(); ok((await kpi(p)).startsWith('54,54,'), 'a number filters to its events', await kpi(p));
       await p.locator('.kpi button').nth(1).tap(); ok(await kpi(p) === '242,54,64,47', 'the same number again shows all', await kpi(p));
       // December: a tap in the middle of its rings, where a finger lands
@@ -99,11 +174,33 @@ async function touch(browser, tag) {
       await p.locator('.dock .now').tap(); ok(await dlg(p) === 50, 'the dock opens the 50 events of December', await dlg(p));
       await p.goBack(); await p.waitForTimeout(200); ok(await dlg(p) === 0 && /#1$/.test(p.url()), 'Back closes the sheet and stays on the board', p.url());
       await p.locator('.dock .now').tap(); await p.locator('#dx').tap(); await p.waitForTimeout(200); ok(await dlg(p) === 0 && (await kpi(p)).startsWith('50,'), 'the button closes it too, the selection kept');
+      // the copy icon beside «clear», the newer way refused; the clipboard is a stand-in
+      await p.evaluate(CLIPBOARD, 'hand'); await p.locator('.dock #copy').tap(); await p.waitForFunction(s => document.querySelector('#tip').textContent === s, SAID.done);
+      ok(await p.evaluate(() => __copied.join()) === 'hand ' + p.url().split('#')[0] + '#1:mo=12' && await p.getByRole('button', { name: 'نسخ رابط العرض' }).count() === 1, 'the dock copies the link to December, by an icon with a name', await p.evaluate(() => __copied.join()));
       await p.locator('#clear').tap(); ok(await kpi(p) === '242,54,64,47', '«clear» brings back the decade', await kpi(p));
       await p.locator('.next').tap(); ok(/#2$/.test(p.url()) && await p.evaluate(() => document.querySelector('h1').getBoundingClientRect().top < innerHeight / 3 && document.querySelector('h1').getBoundingClientRect().top > 0), 'the last button leads to board 2, at its headline', p.url());
       await p.close();
-    })(),
-    (async () => {
+    },
+    async () => {
+      // the years played to their end over a chosen topic: the dock says again what is selected
+      const p = await at(1), sel = p.locator('.dock .sel'); const row = topicOrder(load()).join(), order = async w => ok((await p.evaluate(ORDER)).join() === row, `the topics in the decade's order ${w}`, (await p.evaluate(ORDER)).join()); await order('at the opening'); ok(await p.evaluate(MEAN) === .403, 'the average month is a ring on the scale of the bars', await p.evaluate(MEAN));
+      await p.selectOption('#topic', 'n'); ok(await sel.isVisible(), 'a chosen topic is named in the dock'); await order('with a topic chosen');
+      await p.locator('#play').tap(); await p.waitForFunction(() => document.querySelector('.kpi').hasAttribute('aria-busy')); ok(await sel.isHidden(), 'not while the years play'); await order('while the years play');
+      await p.waitForFunction(() => !document.querySelector('.kpi').hasAttribute('aria-busy'), null, { timeout: 25000 }); ok(await sel.isVisible() && (await kpi(p)).startsWith('51,') && await p.locator('#copy').isVisible(), 'and again once they end', await kpi(p)); await p.close();
+    },
+    async () => {
+      // the official figures: a sheet like the events', led by the selected topic, closed by Back or by its button
+      const p = await at(1), see = async first => { await p.locator('#official').tap(); return misshown(await p.evaluate(WINDOW), first).join(' | '); }, shut = async () => { await p.waitForTimeout(200); return !(await p.evaluate(WINDOW)).open && /#1$/.test(p.url()); };
+      let off = await see(); ok(!off, 'the official figures open as a sheet, each with its period and source', off); await p.goBack(); ok(await shut(), 'Back closes them and stays on the board', p.url());
+      await p.selectOption('#topic', 'c'); off = await see(load().names.c); ok(!off, 'with the centre selected its own come first', off); await p.locator('#ctx header button').tap(); ok(await shut() && (await kpi(p)).startsWith('47,'), 'the button closes them too, the selection kept', await kpi(p)); await p.close();
+    },
+    async () => {
+      // board 3's readings: a place's associations are read by a tap and open nothing; its events open in the reading of the rate
+      const p = await at(3), read = v => p.locator(`#read button[data-v="${v}"]`), place = q => p.locator(`#map g[data-p="${q}"]`);
+      await read('npo').tap(); await place('hj').tap(); ok(await tip(p) === 'الحجرة16 جمعية في نوفمبر 2026. 13.18 لكل 10 آلاف نسمة (السكان 12,136، تعداد 2022).' && await dlg(p) === 0, 'a tap on a place says its associations, and opens nothing', await tip(p));
+      await read('pop').tap(); ok(await tip(p) === '', 'another reading puts that away', await tip(p)); await place('hj').tap(); ok(await dlg(p) === 7 && await tip(p) === '', 'a tap on a place opens its events in the reading of the rate', await dlg(p)); await p.close();
+    },
+    async () => {
       // the years, by a finger drawn along them
       const p = await at(1), year = y => p.locator(`.yrs button[data-v="${y}"]`);
       const slide = async (a, b) => { const [r, q] = [await year(a).boundingBox(), await year(b).boundingBox()], X = t => r.x + r.width / 2 + (q.x + q.width / 2 - r.x - r.width / 2) * t, Y = r.y + r.height / 2;
@@ -134,24 +231,181 @@ async function touch(browser, tag) {
       await p.evaluate(() => document.querySelector('#clear').hidden || document.querySelector('#clear').click()); await year(2020).tap(); ok(await on() === '2020', 'a tap picks one year', await on());
       await year(2023).tap(); ok(await on() === '2020,2021,2022,2023', 'a second year makes a period', await on());
       await p.close();
-    })(),
-    (async () => {
-      const p = await at(2); await p.locator('#flow g[role=button]', { hasText: 'مركز التأهيل' }).last().tap(); ok(await dlg(p) === 47, 'board 2: a topic\'s label opens its 47 events', await dlg(p));
+    },
+    async () => {
+      const p = await at(2); await p.locator('#flow g[role=button]', { hasText: 'مركز التأهيل' }).last().tap(); ok(await dlg(p) === 47 && await p.locator('#pin').isHidden() && !await p.locator('#flow [aria-pressed]').count(), 'board 2: one tap on a topic\'s label opens its 47 events, and pins nothing', await dlg(p));
       await p.close(); const m = await at(3); await m.locator('#map g[role=button]', { hasText: 'المخواة' }).tap(); ok(await dlg(m) === 9, 'board 3: a place opens its 9 events', await dlg(m)); await m.close();
-    })(),
-    (async () => {
-      const p = await at(4); await p.locator('#co>div:not(.note)', { hasText: '8' }).first().tap(); ok(/فوج 2019/.test(await tip(p)), 'board 4: a tap on a matrix cell explains it, and the text stays', await tip(p));
-      await p.locator('#surv rect[fill="transparent"]').nth(7).tap(); ok(/7 من 13/.test(await tip(p)), 'board 4: a tap on the curve explains its point', await tip(p));
-      await p.close(); const e = await at(5); await e.locator('#lens rect[fill="transparent"]').nth(3).tap(); ok(await e.locator('#yc .yy').textContent() === '2019', 'board 5: a tap on a year opens its card'); ok(!(await tip(e)), 'and leaves no tooltip behind', await tip(e)); await e.close();
-    })(),
+    },
+    async () => {
+      const p = await at(4), title = () => p.locator('#dt').textContent(), back = async () => { await p.goBack(); await p.waitForTimeout(200); };
+      await p.locator('#co>button:not(.lb)', { hasText: '8' }).tap(); ok(await title() === 'فوج 2019، سنة 2019، ظهر 8 من 8: 9 أحداث' && await dlg(p) === 9 && !(await tip(p)), 'board 4: a tap on a matrix cell opens its events, and the title says what the cell counts', await title());
+      await back(); ok(await dlg(p) === 0 && /#4$/.test(p.url()), 'board 4: Back closes them and stays on the board', p.url());
+      await p.locator('#surv rect[fill="transparent"]').nth(7).tap(); ok(await title() === LISTS[7] && await dlg(p) === 74 && !(await tip(p)), 'board 4: a tap on the curve opens the events of its programmes, and the title says how many by both definitions', await title()); await back();
+      await p.locator('#co>div:not(.note)[style]').first().tap(); ok(/^فوج 2017، سنة 2018ظهر 0 من 2$/.test(await tip(p)) && await dlg(p) === 0, 'board 4: a tap on a grey cell explains it, and opens nothing', await tip(p));
+      await p.close(); const e = await at(5); await e.locator('#lens rect[fill="transparent"]').nth(3).tap(); ok(await e.locator('#yc .yy').textContent() === '2019', 'board 5: a tap on a year opens its card'); ok(!(await tip(e)), 'and leaves no tooltip behind', await tip(e));
+      // each year's card, and the button that leads to the register's own events
+      const D = load(), five = expected(D, copy)[5]; for (const [i, { y }] of D.xl.entries()) {
+        await e.locator('#lens rect[fill="transparent"]').nth(i).tap(); const off = differ(await e.evaluate(READ), { ...five, ...yearCard(D, y) }); await e.locator('#yc .clr').tap(); const s = await e.evaluate(LISTED), wrong = mislisted(D, meets(D, y), s);
+        ok(!off.length && !wrong.length && s.title.startsWith(`التقاء الإمارة بالوزارة في سجل القطاع، ${y}: `), `board 5, ${y}: its card, and the register's events that its button opens`, [...off, ...wrong, s.title].slice(0, 3).join(' | ')); await e.goBack(); await e.waitForTimeout(200); }
+      ok(/#5$/.test(e.url()), 'board 5: Back stays on it', e.url()); await e.close();
+    },
   ]);
   ok(!log.length, 'no console errors', log.join(' | '));
   await ctx.close();
 }
 
+/* board 4's cells on the narrowest phone, where they are 24 px wide: every one is hit by a finger 9 px off its middle, and opens its own events. Shared out among three pages */
+async function thumbs(browser, tag) {
+  const { ctx, at, log } = await phone(browser, [360, 600]), want = cells(load()), wrong = [], share = Array.from({ length: 3 }, (_, i) => want.map((c, k) => [c, k]).filter(([, k]) => k % 3 === i));
+  await Promise.all(share.map(async part => { const p = await at(4), all = p.locator('#co>button:not(.lb)');
+    for (const [c, k] of part) { const b = all.nth(k); await b.scrollIntoViewIfNeeded(); const r = await b.boundingBox(); await p.touchscreen.tap(r.x + r.width / 2 + (k % 2 ? 9 : -9), r.y + r.height / 2); const is = await p.waitForFunction(() => document.querySelector('#dlg').open && document.querySelector('#dt').textContent + '|' + document.querySelectorAll('#dl li').length, null, { timeout: 2000 }).then(h => h.jsonValue(), () => 'nothing');
+      if (!is.startsWith(`فوج ${c.c}، سنة ${c.y}، ظهر ${c.on} من ${c.of}: `) || !is.endsWith('|' + c.ev.length)) wrong.push(`${c.c}, ${c.y} opens ${is}`); await p.evaluate(() => document.querySelector('#dlg').close()); await p.waitForFunction(() => !history.state?.sheet); } }));
+  check(want.length === 45 && !wrong.length && !log.length, `${tag} 360 board 4: the 45 cells of the matrix, each hit 9 px off its middle, open their own events`, [...wrong.slice(0, 3), ...log].join(' | ')); await ctx.close();
+}
+
+/* iPhone Pro Max and a common iPhone, the whole screen and what Safari's bars leave of it; and one held on its side */
+const FRAMES = [[430, 932], [430, 740], [390, 844], [390, 664], [844, 340]];
+/* the boards that play: drawing, card, does the drawing count when the card is too tall, which way it leans; the first step's numbers; how long a step takes */
+const CHARTS = { 1: ['#clock', '#b0>.card', true, .5], 3: ['#map', '#b2>.draw', false, .5] }, TICKS = { 1: 1100, 3: 1100 }, KEY = 'ten-years-intro', ENDS = '.kpi button';
+const FIRST = { 1: '8 1 2 1', 3: '8 1 2 1' }, LAST = '242 54 64 47';
+/* what drops the opening: a press that leaves the whole decade on screen, or is followed by one that brings it back */
+const TAKEN = { 'a play to its end': p => p.locator('#play').tap().then(() => playing(p, true)).then(() => playing(p, false, 9000)), 'a year picked in the dock': p => p.locator('.yrs button').nth(3).tap().then(() => p.locator('#clear').dispatchEvent('click')) };
+
+/* The chart that plays, brought between the tabs and the dock. The page writes down every step it draws, and where the chart stood in that
+   very moment: a slow machine cannot make the check miss one, or see it late. Options: visited (the opening is spent), pace (the steps
+   faster or slower than they are), old (an older Safari: no scrollend, nothing that keeps the page in place when a line above it comes or
+   goes), stuck (a glide that stops after its first pixel), busy (a phone with its hands full: the glide starts 250 ms late, then one long frame
+   hides it until after the look at 420 ms; what fell due meanwhile runs first, and the next frame comes that many ms later. Chromium then adds
+   the way it has glided unseen to wherever a jump has put the page), past (the first jump lands that far beyond its place, in any engine),
+   grab (and a finger takes the page there) */
+const WATCH = ([svg, card, key, { visited = true, pace = 1, old, stuck, busy, past, grab }]) => {
+  if (location.protocol === 'about:') return;
+  const every = window.setInterval, to = window.scrollTo; window.setInterval = (f, ms) => every(f, ms / pace);
+  if (visited) sessionStorage.setItem(key, 1);
+  window.__glides = 0; window.scrollTo = (...a) => {
+    const glide = a[0]?.behavior === 'smooth'; if (glide) { __glides++; __aim = a[0].top; }
+    if (glide && stuck) to.call(window, 0, scrollY + 1); else if (!glide && __glides && past) { to.call(window, 0, a[1] + past); past = 0; if (grab) document.querySelector('.stage').dispatchEvent(new Event('touchstart', { bubbles: true })); } else to.apply(window, a);
+    if (glide && busy) hog();
+  };
+  /* __far: the furthest the page was seen before the years went on */
+  window.__aim = window.__far = 0; addEventListener('scroll', () => { if (__steps.length < 3) __far = Math.max(__far, Math.round(scrollY)); });
+  const due = new Map(), set = window.setTimeout, clear = window.clearTimeout, spin = until => { while (performance.now() < until); };
+  if (busy) { window.setTimeout = (f, ms = 0, ...a) => { const id = set(() => { due.delete(id); f(...a); }, ms); due.set(id, { at: performance.now() + ms, f: () => f(...a) }); return id; }; window.clearTimeout = id => { due.delete(id); clear(id); }; }
+  const hog = () => {
+    const t0 = performance.now(), { port1, port2 } = new MessageChannel(), overdue = () => { for (const [id, x] of [...due]) if (performance.now() >= x.at) { clearTimeout(id); x.f(); } };
+    port1.onmessage = () => { const end = performance.now() + busy; do overdue(); while (performance.now() < end); }; spin(t0 + 250); requestAnimationFrame(() => requestAnimationFrame(() => { port2.postMessage(0); spin(t0 + 440); }));
+  };
+  if (old) { addEventListener('scrollend', e => e.stopImmediatePropagation(), true); addEventListener('DOMContentLoaded', () => document.head.append(Object.assign(document.createElement('style'), { textContent: '*{overflow-anchor:none!important}' }))); }
+  window.__steps = []; window.__now = () => {
+    const q = s => document.querySelector(s).getBoundingClientRect(), s = q(svg), c = q(card), sticky = getComputedStyle(document.querySelector('.top')).position === 'sticky';
+    return { at: Math.round(performance.now()), y: Math.round(scrollY), top: Math.round(s.top), foot: Math.round(s.bottom), h: Math.round(s.height), card: Math.round(c.top), cardH: Math.round(c.height), nav: sticky ? Math.round(q('nav').bottom) : 0, dock: Math.round(q('.dock').top), run: document.querySelector('#play').textContent === 'إيقاف', kpi: [...document.querySelectorAll('.kpi b')].map(n => n.textContent).join(' ') };
+  };
+  new MutationObserver(() => { if (!document.querySelector('.dock .yrs button')) return; const k = [...document.querySelectorAll('.yrs [aria-pressed=true]')].map(n => n.textContent).join() + document.querySelector('.kpi').textContent; if (k !== __steps.at(-1)?.k) __steps.push({ k, ...__now() }); }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-pressed'] });
+};
+/* asked by the clock, not at every drawn frame: Safari's engine on a slow machine may draw none for seconds */
+const steps = (p, n) => p.waitForFunction(n => __steps.length >= n, n, { polling: 50, timeout: 30000 }).then(() => p.evaluate(() => __steps)), nowAt = p => p.evaluate(() => __now()), fresh = p => p.evaluate(() => { __steps.splice(0, __steps.length - 1); });
+/* the button pressed from within the page, in one moment with what is read after it: on a slow machine Playwright's tap may take longer than the years */
+const press = (p, top) => p.evaluate(top => { if (top) scrollTo(0, 0); document.querySelector('#play').click(); return __now(); }, top);
+const playing = (p, on, ms = 4000) => p.waitForFunction(on => __now().run === on, on, { timeout: ms, polling: 50 }).then(() => true, () => false), toChart = p => p.evaluate(q => document.querySelector(q).scrollIntoView({ block: 'center' }), CHARTS[1][0]);
+const room = s => s.dock - s.nav - 16, near = (a, b) => Math.abs(a - b) <= 3;
+/* where the chart must stand: the card in the middle of the room between the tabs and the dock; of a taller card, its drawing; what is taller than the room leans */
+const framed = (n, s) => { const [, , own, lean] = CHARTS[n], [top, h] = s.cardH > room(s) && own ? [s.top, s.h] : [s.card, s.cardH], free = room(s) - h; return near(top, s.nav + 8 + free * (free < 0 ? lean : .5)) || free >= 0 && s.y > 0 && Math.abs(top - (s.nav + 8 + free / 2)) <= 24; };
+const inView = s => Math.min(s.foot, s.dock - 8) - Math.max(s.top, s.nav + 8) >= Math.min(.7 * s.h, .95 * room(s)) - 2;
+const say = s => JSON.stringify({ y: s.y, chart: [s.top, s.foot], card: s.card, tabs: s.nav, dock: s.dock, run: s.run, kpi: s.kpi });
+/* a finger drawn up the screen, from a point: Chromium only, Playwright has no moving finger in WebKit */
+const swipe = async (p, x, y, by) => { const cdp = await p.context().newCDPSession(p), send = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] }); await send('touchStart', y); for (let i = 1; i <= 9; i++) { await send('touchMove', y - by * i / 9); await p.waitForTimeout(12); } await send('touchEnd'); };
+
+/* the jobs of one screen size, each with a window of its own */
+function framing(browser, tag, size) {
+  const who = (n, w) => `${tag} ${size.join('x')} board ${n}: ${w}`, side = size[0] > size[1];
+  const page = async (n, o = {}) => {
+    const [svg, card] = CHARTS[n], c = await phone(browser, size, o.motion || 'no-preference'); await c.ctx.addInitScript(WATCH, [svg, card, KEY, o]); const p = await c.at(n); await p.waitForFunction(() => __steps.length > 0);
+    return { p, done: async () => { check(!c.log.length, who(n, 'no console errors while it is framed'), c.log.join(' | ')); await c.ctx.close(); } };
+  };
+  const boards = Object.keys(CHARTS).map(Number).flatMap(n => [
+    ...[false, true].map(old => async () => {
+      // the first step at once, then the way there, then the years to their end, a little faster than they are
+      const { p, done } = await page(n, { old, pace: Math.max(1, TICKS[n] / 250) }), note = old ? ' (older Safari)' : ''; await fresh(p); await p.locator('#play').tap(); await p.waitForFunction(() => __steps.length > 5 && !__now().run, null, { polling: 50, timeout: 30000 });
+      const s = [...await p.evaluate(() => __steps), await nowAt(p)], [, a, b] = s, rest = s.slice(2), tops = rest.map(x => CHARTS[n][2] ? x.top : x.card);
+      check(a.y === 0 && a.run && a.kpi === FIRST[n], who(n, 'the press draws the first step and turns the button at once' + note), say(a));
+      check(await p.evaluate(() => __glides) === 1, who(n, 'one glide takes the page there' + note));
+      check(framed(n, b), who(n, 'the page has come to the chart before the years go on' + note), say(b));
+      if (n === 1 && b.h <= room(b)) check(b.foot <= b.dock - 8 && b.top >= b.nav + 8, who(n, 'with the whole drawing in view, its first year among it' + note), say(b));
+      check(Math.max(...tops) - Math.min(...tops) <= 1, who(n, `and keeps its place to the end of the ${rest.length} steps${note}`), `its top at ${[...new Set(tops)]}`); await done();
+    }),
+    async () => {
+      // no step shorter than half a second, so that the years are still going when they are held
+      const tick = Math.max(500, TICKS[n]), { p, done } = await page(n, { pace: TICKS[n] / tick }); await fresh(p); await p.locator('#play').tap(); const s = await steps(p, 3);
+      const held = await press(p); await p.waitForTimeout(tick + 300); const later = await nowAt(p); check(!held.run && later.kpi === held.kpi && near(held.top, s.at(-1).top) && later.top === held.top, who(n, 'a hold holds, and the chart does not move'), say(held));
+      await fresh(p); await p.evaluate(() => { __glides = 0; }); await press(p); const g = await steps(p, 3), glides = await p.evaluate(() => __glides);
+      check(!glides && g[2].run && Math.abs(g[2].top - g[1].top) <= 1, who(n, 'played on from there it starts at once: the chart is in its place, and nothing is scrolled'), `${glides} glides, ${say(g[2])}`);
+      await press(p, true); await p.waitForTimeout(600); const z = await nowAt(p); check(!z.run && z.y === 0, who(n, 'a hold never moves the page, wherever it stands'), say(z)); await done();
+    },
+    async () => {
+      const { p, done } = await page(n); await fresh(p); await p.evaluate(() => new Promise(r => { const b = document.querySelector('#play'); b.click(); setTimeout(() => { b.click(); r(); }, 90); })); await p.waitForTimeout(TICKS[n] + 1100); const s = await p.evaluate(() => __steps), z = await nowAt(p);
+      check(s.length === 2 && !z.run && z.kpi === FIRST[n], who(n, 'a second press while the page is on its way calls the start off'), `${s.length} steps, ${say(z)}`);
+      await fresh(p); await p.locator('#play').tap(); await steps(p, 3); await p.locator('nav button').nth(n % 5).tap(); await p.waitForTimeout(TICKS[n] + 300); check(!(await nowAt(p)).run, who(n, 'and leaving the board ends it')); await done();
+      // and pressed in the moment between a look's clock and the frame it waits for
+      const q = await page(n, { stuck: true }); await fresh(q.p); const late = await q.p.evaluate(() => new Promise(r => { const b = document.querySelector('#play'), raf = window.requestAnimationFrame; b.click(); window.requestAnimationFrame = f => { window.requestAnimationFrame = raf; const id = raf(f); b.click(); r(true); return id; }; setTimeout(r, 3000, false); }));
+      await q.p.waitForTimeout(TICKS[n] + 300); const w = await nowAt(q.p); check(late && !w.run && w.kpi === FIRST[n], who(n, 'nor does a look that was already due start them after the second press'), `${late ? 'pressed' : 'no look came'}, ${say(w)}`); await q.done();
+    },
+    async () => {
+      const { p, done } = await page(n, { motion: 'reduce' }); const z = await p.evaluate(() => { document.querySelector('#play').click(); return __now(); }); check(z.run && z.kpi === FIRST[n] && framed(n, z), who(n, 'with reduced motion the page is at the chart in the same moment'), say(z)); await done();
+      const q = await page(n, { stuck: true }); await fresh(q.p); await q.p.locator('#play').tap(); const s = await steps(q.p, 3); check(framed(n, s[2]), who(n, 'and where the glide stops on its way, it is there before the years go on'), say(s[2])); await q.done();
+      const h = await page(n, { stuck: true }); await fresh(h.p); await h.p.evaluate(() => { document.querySelector('#play').click(); document.querySelector('.stage').dispatchEvent(new Event('touchstart', { bubbles: true })); }); const u = await steps(h.p, 3); check(u[2].y === 1, who(n, 'but a finger that has taken the page keeps it'), say(u[2])); await h.done();
+    },
+    ...[1, 200].map(busy => async () => {
+      const { p, done } = await page(n, { busy }); await fresh(p); await p.locator('#play').tap(); const s = await steps(p, 3), [aim, far] = await p.evaluate(() => [__aim, __far]);
+      check(framed(n, s[2]), who(n, `on a busy phone too the page stands at the chart before the years go on, the next frame ${busy} ms after the look`), `aimed at ${aim}: ${say(s[2])}`);
+      check(far <= aim + 3, who(n, `and is never seen beyond it, the next frame ${busy} ms after the look`), `aimed at ${aim}, seen at ${far}`); await done();
+    }),
+    async () => {
+      const { p, done } = await page(n, { stuck: true, past: 200 }); await fresh(p); await p.locator('#play').tap(); const s = await steps(p, 3); check(framed(n, s[2]), who(n, 'a jump that lands beyond the chart is set right before the years go on'), `aimed at ${await p.evaluate(() => __aim)}: ${say(s[2])}`); await done();
+      const g = await page(n, { stuck: true, past: 200, grab: true }); await fresh(g.p); await g.p.locator('#play').tap(); const u = await steps(g.p, 3), at = await g.p.evaluate(() => __far); check(u[2].y === at && !framed(n, u[2]), who(n, 'unless a finger has taken the page there'), `${at}: ${say(u[2])}`); await g.done();
+    },
+  ]);
+  const opening = [
+    async () => {
+      // the first visit: the whole decade, still, until the chart has been scrolled into view; the opening slowed down, so that all of this happens in its time
+      const { p, done } = await page(1, { visited: false, pace: .4 }); await p.waitForTimeout(1300); const s0 = await p.evaluate(() => __steps), z = await nowAt(p), there = inView(z);
+      check(there ? s0.length > 1 : s0.length === 1 && !z.run && z.kpi === LAST, who(1, there ? 'the chart is in view at once, and the opening plays' : 'the first visit keeps the whole decade while the chart is behind the dock'), `${s0.length} steps, ${say(z)}`);
+      if (!there) {
+        const way = z.top - z.nav - 8 - (room(z) - z.h) / 2; if (tag === 'chromium' && !side) await swipe(p, 200, 480, way * .8); else await p.evaluate(y => scrollTo({ top: y, behavior: 'smooth' }), way);
+        if (!await playing(p, true, 2500) && !inView(await nowAt(p))) await toChart(p); // on a busy machine the throw is weak, and the page stops short of the chart
+        const s = await steps(p, 4), a = s[1]; check(a.run && a.kpi === FIRST[1] && inView(a) && a.y > 0, who(1, 'scrolled into view, the opening plays from the first year'), say(a)); check(inView(s.at(-1)), who(1, 'and is still in view while it plays'), say(s.at(-1)));
+      }
+      if (tag === 'chromium') { const r = await p.locator('.yrs button').nth(5).boundingBox(); await swipe(p, r.x + r.width / 2, r.y + r.height / 2, 60); await p.waitForTimeout(150); check((await nowAt(p)).run, who(1, 'a scroll that begins on the years of the dock does not end it')); }
+      await p.evaluate(() => scrollBy({ top: -40, behavior: 'smooth' })); await p.waitForTimeout(250); await p.evaluate(() => document.querySelector('#b0 .card h2').click()); await p.waitForTimeout(150); check((await nowAt(p)).run, who(1, 'nor does more scrolling, or a touch on the text'));
+      await p.locator(ENDS).first().dispatchEvent('click'); await p.waitForTimeout(100); check(!(await nowAt(p)).run, who(1, 'a press on a control does')); await p.waitForTimeout(700); check(!(await nowAt(p)).run, who(1, 'for good')); await done();
+    },
+    async () => {
+      // gliding past the chart, which stands whole in the band for a while: the opening is not spent on a reader who goes by, and plays when they come back
+      const { p, done } = await page(1, { visited: false }), z = await nowAt(p); if (inView(z)) return done();
+      const past = await p.evaluate(y => new Promise(r => { const to = Math.min(y, document.documentElement.scrollHeight - innerHeight), t0 = performance.now(); const f = setInterval(() => { const y = Math.min(to, .4 * (performance.now() - t0)); scrollTo(0, y); if (y === to) { clearInterval(f); r(to); } }, 8); }), z.foot + 60);
+      const passed = await p.evaluate(() => __steps.length);
+      await p.waitForTimeout(400); const w = await nowAt(p); check(passed === 1 && (inView(w) || !w.run && w.kpi === LAST), who(1, 'gliding past the chart, the opening is not spent'), `${past}, ${passed} steps: ${say(w)}`);
+      await toChart(p); check(await playing(p, true), who(1, 'and plays when the reader comes back to it'), say(await nowAt(p))); await done();
+    },
+    ...Object.entries(TAKEN).map(([by, press]) => async () => {
+      const { p, done } = await page(1, { visited: false, pace: TICKS[1] / 100 }), z = await nowAt(p); if (inView(z)) return done(); // it has played by now
+      await press(p); await playing(p, false); await p.waitForTimeout(200); const kept = await nowAt(p); await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(200); await fresh(p); await toChart(p); await p.waitForTimeout(700); const n = await nowAt(p), drawn = await p.evaluate(() => __steps.length); // counted: a fast opening could have come and gone
+      check(kept.kpi === LAST && drawn === 1 && !n.run && n.kpi === LAST && inView(n), who(1, `after ${by}, and the whole decade back, the opening is dropped`), `${kept.kpi}; ${say(n)}`); await done();
+    }),
+    async () => {
+      // turned on its side while the opening waits: the tabs no longer stick, and the chart is taller than the room left to it
+      const { p, done } = await page(1, { visited: false }), z = await nowAt(p); if (side || inView(z)) return done();
+      await p.setViewportSize({ width: size[1], height: size[0] - 60 }); await p.waitForTimeout(400); const still = !(await nowAt(p)).run; await toChart(p); check(await playing(p, true) && still, who(1, 'turned on its side, the opening still waits for the chart, and plays there'), say(await nowAt(p))); await done();
+    },
+  ];
+  return [...boards, ...opening, ...(typeof OWN === 'function' ? OWN(page, who) : [])];
+}
+
 for (const e of ENGINES) {
   const browser = await pw[e].launch(e === 'chromium' ? { channel: process.env.PW_CHANNEL || 'chromium', args: ARGS } : {});
-  await Promise.all([...SIZES.map(s => layout(browser, e, s)), content(browser, e), touch(browser, e)]);
+  const only = opt('only', ''), part = k => !only || only === k;
+  const run = (f, ...s) => () => f(browser, e, ...s), two = SIZES.slice(1, 3);
+  await few(2, [...(part('layout') ? SIZES.map(s => run(layout, s)) : []), ...(part('content') ? [run(content), ...two.flatMap(s => [cards, flows, maps].map(f => run(f, s)))] : []), ...(part('touch') ? [run(touch), run(thumbs), ...two.map(s => run(sheet, s))] : [])]);
+  await few(6, !part('framing') ? [] : FRAMES.filter(s => [s.join('x'), ''].includes(opt('size', ''))).flatMap(s => framing(browser, e, s)));
   await browser.close();
 }
 console.log(`\n${bad ? 'FAIL' : 'PASS'}: the phone view in ${ENGINES.join(' and ')}, ${good} checks passed, ${bad} failed.`);

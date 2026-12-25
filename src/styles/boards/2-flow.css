@@ -1,12 +1,21 @@
 /* 2 */
-body[data-b="1"] #b1{display:grid;grid-template-columns:minmax(0,74fr) minmax(0,26fr)}
+:is(body,article)[data-b="1"] #b1{display:grid;grid-template-columns:minmax(0,74fr) minmax(0,26fr)}
 #b1 .draw{height:100%}
 .flow path{transition:opacity .2s}
 .flow.on path:not(.hi){opacity:.07}
+/* what is pinned: a navy line on it, and its bar in the strip between two headings, over the ribbons (drawn from 2.2rem down, 11.2rem from
+   the right and .42 of the width from the left: flow.js) */
+/* the line lies under the ribbon's own colour, now solid: a ribbon of one event is 2px thick, and must still say whether it is orange */
+.flow path[aria-pressed=true]{stroke:var(--navy);stroke-width:2.5px;paint-order:stroke;fill-opacity:1}
+.flow rect[aria-pressed=true]:not(:focus-visible){outline:2px solid var(--navy);outline-offset:2px}
+.pin{position:absolute;inset-block-start:0;inset-inline:11.2rem calc(42% + .9rem);height:2rem;display:flex;justify-content:center;align-items:center;gap:1.1rem;font-size:var(--s)}
+.pin[hidden]{display:none}
+.pin .act{padding:.15rem .9rem}
+@media print{.pin{display:none}}
 .rate{display:grid;flex:1;align-content:space-evenly;gap:.4rem}
 .rate button{display:block;width:100%}
 .rate .n{display:flex;justify-content:space-between;gap:.6rem}
 .rate .n b{font-weight:800;font-size:1.35rem;line-height:1.2}
-.bar{height:.8rem;background:var(--b20);border-radius:3px;position:relative;margin-block:.2rem}
+.bar{background:var(--b20);border-radius:3px;position:relative;margin-block:.2rem}
 .bar i{position:absolute;inset-block:0;inset-inline-start:0;background:var(--or);border-radius:3px}
 .bar u{position:absolute;inset-block:-.3rem;width:0;border-inline-start:2px dashed var(--navy)}

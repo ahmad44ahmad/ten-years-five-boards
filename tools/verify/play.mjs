@@ -20,7 +20,7 @@ const UPTO = { 2016: 8, 2017: 19, 2018: 31, 2019: 55, 2020: 80, 2026: 242 };
 for (const e of opt('engines', process.env.PHONE_ENGINES || 'chromium').split(',')) {
   const browser = await pw[e].launch(e === 'chromium' ? { channel: process.env.PW_CHANNEL || 'chromium', args: ARGS } : {});
   const open = async (o, motion, fake) => {
-    const ctx = await browser.newContext({ ...o, reducedMotion: motion }), p = await ctx.newPage(), log = []; ctx.setDefaultTimeout(10000);
+    const ctx = await browser.newContext({ ...o, reducedMotion: motion }), p = await ctx.newPage(), log = []; ctx.setDefaultTimeout(25000); // Safari's engine on a slow machine may draw nothing for its first seconds
     p.on('pageerror', x => log.push(x.message)); p.on('console', m => m.type() === 'error' && log.push(m.text()));
     // the page writes down each year the clock names, and when: a busy machine cannot make the test miss one
     await p.addInitScript(() => { window.__named = []; new MutationObserver(() => { const y = [...document.querySelectorAll('#clock text')].map(n => n.textContent).find(t => t.startsWith('حتى')); if (y && y !== __named.at(-1)?.y) __named.push({ y, t: performance.now() }); }).observe(document, { childList: true, subtree: true }); });
@@ -30,6 +30,8 @@ for (const e of opt('engines', process.env.PHONE_ENGINES || 'chromium').split(',
     return { p, log, done: () => ctx.close() };
   };
   await Promise.all([['laptop', LAPTOP], ['phone', PHONE]].flatMap(([name, o]) => {
+    // on a phone the opening waits until the clock is scrolled into view (phone.mjs looks at the waiting itself)
+    const toChart = p => o.hasTouch ? p.locator('#clock').evaluate(n => n.scrollIntoView({ block: 'center' })) : null;
     const who = `${e} ${name}: `, press = (p, q) => o.hasTouch ? p.locator(q).tap() : p.locator(q).click();
     return [
       (async () => {
@@ -45,14 +47,14 @@ for (const e of opt('engines', process.env.PHONE_ENGINES || 'chromium').split(',
         check(!log.length, who + 'no console errors', log.join(' | ')); await done();
       })(),
       (async () => {
-        const { p, log, done } = await open(o, 'no-preference'); await p.waitForFunction(() => __named.length && ![...document.querySelectorAll('#clock text')].some(n => n.textContent.startsWith('حتى')));
+        const { p, log, done } = await open(o, 'no-preference'); await toChart(p); await p.waitForFunction(() => __named.length && ![...document.querySelectorAll('#clock text')].some(n => n.textContent.startsWith('حتى')));
         const seen = await p.evaluate(() => __named), took = seen.at(-1).t - seen[0].t;
         check(seen.map(x => x.y.slice(-4)).join() === '2016,2017,2018,2019,2020,2021,2022,2023,2024,2025' && took > 2500 && took < 6500 && await kpi(p) === '242,54,64,47', who + 'the first visit draws the decade in once, every year in turn', `${seen.map(x => x.y.slice(-4))}, ${Math.round(took)} ms, ${await kpi(p)}`);
-        await p.reload(); await p.waitForTimeout(900); check(!(await p.evaluate(() => __named.length)) && await kpi(p) === '242,54,64,47', who + 'and not again in the same visit', await kpi(p));
+        await p.reload(); await p.waitForFunction(() => document.querySelector('.kpi')?.childElementCount > 0); await toChart(p); await p.waitForTimeout(900); check(!(await p.evaluate(() => __named.length)) && await kpi(p) === '242,54,64,47', who + 'and not again in the same visit', await kpi(p));
         check(!log.length, who + 'no console errors in the opening', log.join(' | ')); await done();
       })(),
       (async () => {
-        const { p, done } = await open(o, 'no-preference'); await p.waitForTimeout(700);
+        const { p, done } = await open(o, 'no-preference'); await toChart(p); check(await p.waitForFunction(() => document.querySelector('#play').textContent === 'إيقاف').then(() => true, () => false), who + 'the opening is playing');
         await press(p, o.hasTouch ? '.kpi button:nth-child(2)' : '.kind button[data-v="m"]'); await p.waitForTimeout(700);
         check((await kpi(p)).startsWith('54,54,') && await years(p) === 'all', who + 'a tap during the opening ends it, and does what it was meant to', await kpi(p) + ' ' + await years(p)); await done();
       })(),
@@ -68,7 +70,7 @@ for (const e of opt('engines', process.env.PHONE_ENGINES || 'chromium').split(',
         await p.mouse.move(...await mid(2018)); await p.mouse.down(); await p.mouse.move(...await mid(2020)); await p.mouse.move(...await mid(2023)); await p.mouse.up();
         check(await years(p) === '2018,2019,2020,2021,2022,2023', who + 'the mouse drawn along the years picks a period', await years(p));
         const row = await p.evaluate(() => { const a = [...document.querySelectorAll('.ctl > *')].filter(n => n.offsetWidth).map(n => n.getBoundingClientRect()), box = document.querySelector('.ctl').getBoundingClientRect(); return { n: a.length, one: Math.max(...a.map(r => r.top)) < Math.min(...a.map(r => r.bottom)), inside: a.every(r => r.left >= box.left && r.right <= box.right) }; });
-        check(row.n === 6 && row.one && row.inside, who + 'the filter bar with everything in it is one row', JSON.stringify(row));
+        check(row.n === 7 && row.one && row.inside, who + 'the filter bar with everything in it is one row', JSON.stringify(row));
         for (const [w, h] of [[1536, 740], [1920, 900]]) { await p.setViewportSize({ width: w, height: h }); await p.locator('nav button').nth(1).click(); await p.waitForTimeout(150);
           const edge = await p.evaluate(() => { const r = document.querySelector('.top').getBoundingClientRect(), at = (x, y) => document.elementFromPoint(x, y); return { left: r.left, top: r.top, h: r.height, scroll: document.documentElement.scrollWidth > innerWidth || document.documentElement.scrollHeight > innerHeight }; });
           const { PNG } = await import('pngjs'), s = PNG.sync.read(await p.screenshot()), px = (x, y) => [...s.data.subarray((y * s.width + x) * 4, (y * s.width + x) * 4 + 3)].join();

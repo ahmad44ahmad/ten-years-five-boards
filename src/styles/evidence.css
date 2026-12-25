@@ -6,4 +6,25 @@ dialog header button{padding:.3rem .8rem;border-radius:6px;background:#FFF;color
 dialog li{padding:.85rem 1.4rem;border-block-end:1px solid var(--line);line-height:1.6}
 dialog li p+p{color:var(--fg2);font-size:var(--s)}
 dialog li.m{border-inline-start:6px solid var(--or)}
+/* what sifts the events, in the header that stays; the turning points' button has the orange that marks them in the list */
+#dlg header{flex-wrap:wrap}
+#dlg header h2{flex:1}
+.find{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1rem}
+.find[hidden]{display:none}
+.find input{flex:1 1 14rem;font:inherit;font-size:max(16px,1rem);color:var(--navy);background:#FFF;border:0;border-radius:6px;padding:.35rem .8rem}
+.find input::placeholder{color:var(--fg2);opacity:1}
+#dlg #dm{background:var(--navy3);color:#FFF}
+#dlg #dm[aria-pressed=true]{background:#FFF;color:var(--navy)}
+#dm::before{content:"";display:inline-block;width:.6rem;height:.6rem;border-radius:50%;background:var(--or);margin-inline-end:.45rem}
+.find p{font-size:var(--s);color:var(--b20)}
+/* empty, it takes no room in the row, but a screen reader still knows it when it begins to speak */
+.find p:empty{position:absolute}
+#dlg h3{margin:0;padding:.45rem 1.4rem;font-size:1rem;font-weight:600;background:var(--t20)}
+.tag{display:inline-block;margin-inline-start:.4rem;padding:0 .5rem;border-radius:4px;font-size:max(12px,.8rem);line-height:1.6;color:var(--navy);box-shadow:inset 0 0 0 1px var(--b40)}
+.tag.own{background:var(--t20);box-shadow:none}
+/* the official figures */
+#ctx .lead{padding:.85rem 1.4rem;font-weight:600}
+#ctx h3{margin:0;padding:.55rem 1.4rem;font-size:1rem;font-weight:600;background:var(--t20)}
+#ctx .fig{display:flex;justify-content:space-between;align-items:baseline;gap:1rem}
+#ctx .fig b{flex:none;font-weight:800;font-size:1.15rem}
 dialog a{color:var(--navy);text-underline-offset:.25em}

@@ -13,6 +13,7 @@ import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
 import { PNG } from 'pngjs';
 import { ROOT } from '../build.mjs';
+import { drift, load } from './figures.mjs';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : args[i + 1]; };
@@ -37,16 +38,9 @@ export const ARGS = ['--disable-gpu', '--disable-partial-raster', '--disable-ski
    so everything else is still compared exactly, and a build without them fails. Each must find its place exactly once.
    2026-12-22: the approved list of the sector's events replaces the first one (242 events for 206; the rule of choice was
    reviewed, 19 left and 55 came in). The events are too many to write out here, so they come from src/data; what is
-   written out, by hand, is TALLY, which they must meet, so that a slip in the data still shows. The sentences the new
+   written out, by hand, is TALLY (figures.mjs), which they must meet, so that a slip in the data still shows. The sentences the new
    list made untrue follow, each beside its new wording. December 2026 now holds an event, so v1 no longer draws it as
    lying after the register's last day. */
-const TALLY = {
-  y: { 2016: 8, 2017: 11, 2018: 12, 2019: 24, 2020: 25, 2021: 16, 2022: 26, 2023: 27, 2024: 26, 2025: 33, 2026: 34 },
-  t: { n: 51, c: 47, d: 28, g: 26, b: 24, o: 19, e: 16, s: 16, f: 15 },
-  l: { em: 119, br: 49, ot: 38, ce: 25, mi: 11 },
-  p: { mk: 9, hj: 7, ba: 7, ql: 7, bj: 6, qu: 6, aq: 6, md: 4, bh: 3, gz: 1, '': 186 },
-  m: { 1: 54, 0: 188 }, x: { 1: 64, 0: 178 }, c: { 1: 47, 0: 195 },
-};
 const PROSE = [
   ['ظهرت 6 منها مجدداً', 'ظهرت 5 منها مجدداً'],
   // v1 typed these two board 4 KPIs by hand; the build computes them
@@ -69,11 +63,8 @@ const PROSE = [
 ];
 function corrected(html) {
   const once = (s, a, b) => { if (s.split(a).length !== 2) throw new Error(`v1 correction: «${a.slice(0, 60)}» found ${s.split(a).length - 1} times`); return s.replace(a, () => b); };
-  const [, open, json] = html.match(/(<script id="data"[^>]*>)([\s\S]*?)<\/script>/), D = JSON.parse(json), N = JSON.parse(readFileSync(join(ROOT, 'src', 'data', 'events.json'), 'utf8'));
-  for (const [k, want] of Object.entries(TALLY)) {
-    const is = {}; N.ev.forEach(e => is[e[k]] = (is[e[k]] || 0) + 1);
-    for (const v of new Set([...Object.keys(is), ...Object.keys(want)])) if (is[v] !== want[v]) throw new Error(`the data: ${k}=${v} counts ${is[v]}, not ${want[v]}`);
-  }
+  const [, open, json] = html.match(/(<script id="data"[^>]*>)([\s\S]*?)<\/script>/), D = JSON.parse(json), N = load(), slips = drift(N);
+  if (slips.length) throw new Error('the data: ' + slips.join('; '));
   if (JSON.stringify(N.xl) !== JSON.stringify(D.xl)) throw new Error('the data: board 5 is a count of its own and does not change');
   html = once(html, open + json, open + JSON.stringify(N).replace(/<\//g, '<\\/'));
   return PROSE.reduce((h, [a, b]) => once(h, a, b), html);
@@ -107,7 +98,7 @@ add('b1-dialog', {}, async (p, snap) => {
 });
 add('b1-cell-dialog', {}, async (p, snap) => { await p.locator('#clock > g:nth-of-type(12) > path').nth(8).click(); await snap('open'); await click(p, '#dx'); await snap('closed'); });
 add('b2-lens', { hash: '#2' }, async (p, snap) => { await click(p, '.lens button[data-v="x"]'); await snap('x'); await click(p, '.lens button[data-v="r"]'); await snap('r'); });
-add('b2-ribbon', { hash: '#2' }, async (p, snap) => { await p.locator('#flow > g > path').nth(4).hover({ force: true }); await snap('hover'); await p.locator('#flow > g > path').nth(4).click({ force: true }); await snap('dialog'); });
+add('b2-ribbon', { hash: '#2' }, async (p, snap) => { await p.locator('#flow > g > path').nth(4).hover({ force: true }); await snap('hover'); const rib = p.locator('#flow > g > path').nth(4); await rib.click({ force: true }); /* since version 3 the first click pins the ribbon and the second opens its events */ if (!await p.evaluate(() => document.querySelector('#dlg').open)) await rib.click({ force: true }); await snap('dialog'); });
 add('b3-play', { hash: '#3', clock: true }, async (p, snap) => { await click(p, '#play'); await p.clock.runFor(1100 * 3 + 50); await snap('2016-2019'); await p.clock.runFor(1100 * 8); await snap('ended'); });
 add('b4-age', { hash: '#4' }, async (p, snap) => { await click(p, '.age button[data-v="1"]'); await snap('by-age'); await click(p, '.age button[data-v="0"]'); await snap('by-year'); });
 add('b4-survival-tip', { hash: '#4' }, async (p, snap) => { await p.locator('#surv rect[fill="transparent"]').nth(5).hover(); await snap('hover'); });
@@ -129,27 +120,37 @@ async function settle(p, fake) {
 }
 const DOM = () => {
   const ser = n => {
-    if (n.nodeType === 3) return n.data;
+    if (n.nodeType === 3) return ['copy', 'ctx'].includes(n.nextSibling?.id) ? null : n.data;
     if (n.nodeType !== 1 || n.tagName === 'SCRIPT') return null;
     // a board that is not on screen is not compared: v1 itself sometimes draws board 1 there before the first go()
     if (n.matches('section.board') && n.id !== 'b' + document.body.dataset.b) return { t: 'SECTION', a: { id: n.id }, c: [] };
+    // since version 3: "copy the link" and the window of official figures, each with the space before it, board 2's pin, what sifts the window of events and the printing of the five boards are new
+    if (['copy', 'ctx', 'pin', 'find', 'print'].includes(n.id)) return null;
     const o = { t: n.tagName, a: {} }, cs = getComputedStyle(n);
     for (const at of n.attributes) if (!(n.id === 'play' && (at.name === 'data-on' || (at.name === 'style' && document.body.dataset.b === '0')))) o.a[at.name] = at.value;
     // the drawn colours, opacity and type of every element, exact: what pixels compared with a tolerance cannot prove
     o.s = ['color', 'background-color', 'border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color', 'fill', 'stroke', 'opacity', 'fill-opacity', 'stroke-opacity', 'font-family', 'font-size', 'font-weight', 'visibility'].map(k => cs.getPropertyValue(k)).join('|');
+    // since version 3: a pressed button of the filter bar has colours that can be read, and the headline numbers are buttons
+    if (n.matches('.seg button[aria-pressed=true]') && !n.closest('.yrs.all')) o.s = 'pressed';
+    if (n.parentElement?.matches('.kpi')) { o.t = 'DIV'; delete o.a['aria-pressed']; delete o.a['aria-atomic']; }
+    if (n.closest('#flow')) delete o.a['aria-pressed'];
     if (n.tagName === 'SELECT') o.v = n.value;
     if (n.tagName === 'DIALOG') o.open = n.open;
     o.c = [...n.childNodes].map(ser).filter(x => x !== null);
+    // since version 3 the events stand under a heading for each year; v1 had one list of them
+    if (n.id === 'dl') { o.t = 'OL'; o.c = [...n.querySelectorAll('li')].map(ser); }
     return o;
   };
   return { html: [document.documentElement.className, document.documentElement.getAttribute('style')], hash: location.hash, body: ser(document.body), tip: ser(document.getElementById('tip')), kpi: [...document.querySelectorAll('.kpi b')].map(b => b.textContent), dlg: document.querySelectorAll('#dl li').length };
 };
 
-/* What the laptop stage gained after v1, and so is left out of the comparison. Board 1's filter bar gained the play
-   button, which moves its neighbours: its pixels are masked, its DOM is still compared but for the button's own style and
-   data-on. The navy bar runs on beside the stage: that is switched off here, with the body's clipping put back, which
-   draws the one column of pixels where they meet as v1 does. play.mjs checks both. */
-const SHOT = p => ({ animations: 'disabled', caret: 'hide', mask: [p.locator('body[data-b="0"] .ctl')], style: 'html.fit body{overflow:hidden!important}html.fit .top{border-image:none!important}' });
+/* What the laptop stage gained after v1, and so is left out of the comparison. The filter bar gained the play button on
+   board 1, which moves its neighbours, readable pressed buttons and "copy the link": its pixels are masked, its DOM is still
+   compared but for the exceptions named in DOM above. The headline numbers are buttons, compared as they were but for the
+   line under the pressed one, which is switched off here. The navy bar runs on beside the stage: that is switched off here, with the body's clipping put back, which
+   draws the one column of pixels where they meet as v1 does. play.mjs checks both. The button that prints the five boards stands in that bar, between the
+   logo and the tabs: it is unseen here, and keeps its room, so a tab that it moved would still show. */
+const SHOT = p => ({ animations: 'disabled', caret: 'hide', mask: [p.locator('.ctl')], style: '#print{visibility:hidden!important}html.fit .kpi>::after{display:none!important}html.fit body{overflow:hidden!important}html.fit .top{border-image:none!important}' });
 
 async function run(browser, url, sc) {
   const ctx = await browser.newContext({ viewport: { width: sc.vp[0], height: sc.vp[1] }, deviceScaleFactor: 1, reducedMotion: 'reduce', locale: 'ar-SA', timezoneId: 'Asia/Riyadh' });

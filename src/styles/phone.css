@@ -11,6 +11,7 @@
  .top{display:block;position:sticky;top:-3.75rem;z-index:5;padding:0}
  .top .logo{height:3.75rem;padding:.75rem var(--pad) 0}
  .top .logo svg{height:2.6rem}
+ .print{display:none}
  nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;margin:0;padding:0 max(.375rem,(100% - 40rem)/2)}
  nav button{display:grid;place-content:center;text-align:center;height:var(--tabs);padding:0;border-radius:0;font-size:.8125rem;line-height:1.3;border-block-end:3px solid transparent}
  nav button:hover{background:none}
@@ -52,11 +53,13 @@
  .hm .yl{position:sticky;top:var(--tabs);z-index:1;background:var(--card);font-size:.75rem;padding-block:.35rem}
  .hm .lb{align-self:stretch;align-items:end;padding-block-end:.25rem}
  .hm .tt{justify-items:end;align-items:end;padding-block-end:.25rem;padding-inline-end:.2rem}
+ .hm .tt::before{inset-block:20% 0;inset-inline:auto 0}
  .hm .c{font-size:.875rem}
  .hm .c.m::after{inset-block-start:10%;inset-inline-start:8%;width:.45rem;height:.45rem}
  .dn{grid-template-columns:minmax(0,1fr);justify-items:stretch;gap:.6rem}
  .dn svg{height:11rem}
  .dn li button{min-height:2.5rem}
+ #official{min-height:2.75rem;margin-block:-.6rem}
 
  /* board 2 */
  #b1 .draw{flex:none;height:42rem;margin-block-end:.25rem}
@@ -66,6 +69,13 @@
 
  /* board 3: the map is 84 km by about 77 with its labels */
  #b2 .draw{flex:none;aspect-ratio:1/1;width:100%;max-width:34rem;margin-inline:auto}
+ .rd{position:static;order:1;flex-direction:column;width:auto;padding:0;background:none}
+ #b2 .side{order:2}
+ .rd .seg{flex-direction:row}
+ .rd .seg button{flex:auto;min-height:2.75rem;padding:.3rem .25rem;text-align:center;font-size:var(--s);line-height:1.3}
+ .wk{grid-template-columns:minmax(0,1fr)}
+ .wk button{min-height:2.5rem}
+ .wk b{margin-inline-start:auto}
  .pm{grid-template-columns:4.5rem repeat(11,minmax(0,1fr)) 1.3rem;grid-template-rows:auto;grid-auto-rows:2.1rem}
  .pm .yl{font-size:.75rem;letter-spacing:-.02em}
  .pm .lb{align-self:stretch;font-size:.9375rem}
@@ -80,23 +90,26 @@
  .ln .r.hd>span{display:none}
  .ln .r.hd .tk{height:1.9rem}
  .ln .r.hd .tk>span{font-size:.75rem;line-height:1.9rem}
- .co2{grid-template-columns:4.4rem repeat(11,minmax(0,1fr));grid-template-rows:auto;grid-auto-rows:2.3rem}
- .co2 .lb{font-size:.875rem}
- .co2 .lb b{display:block;margin-block-end:.3rem}
- /* the curve's words lie over the areas a finger aims at */
- #surv text{pointer-events:none}
+ /* the matrix: at 360 px a cell is 24 wide only without gaps (they are drawn inside it) and with the year alone before it: how many programmes a
+    cohort has is the number in its first cell, and stays in the button's name */
+ .co2{grid-template-columns:2.15rem repeat(11,minmax(0,1fr));grid-template-rows:auto;grid-auto-rows:2.6rem;gap:0}
+ .co2>:not(.lb,.note){border:1px solid transparent;background-clip:padding-box}
+ .co2 button.lb{font-size:0}
+ .co2 .lb b{font-size:.875rem}
+ .co2 .lb.note{font-size:.8125rem}
  #b3 .side .draw{flex:none;height:17rem;margin-block-start:.5rem}
 
  /* board 5 */
- #b4 .big .draw{flex:none;height:25rem;margin-block-start:.4rem}
+ #b4 .big .draw{flex:none;height:28rem;margin-block-start:.4rem}
  .yc .yy{font-size:1.75rem}
  .yc dl{grid-template-columns:1fr 1fr;column-gap:1.25rem}
- .yc .yd{flex:none;height:9rem}
+ .yc .ft{flex:none;height:9rem}
+ .yc .ft .clr{min-height:2.75rem}
  .st{grid-template-columns:minmax(0,1fr);gap:1.4rem;padding-block:1rem .2rem}
 
  /* a chevron, drawn: this row opens its events */
  .rate .n b,.ln button.nm{position:relative}
- .ln button.nm::after,.dock .now::after,.next::after{content:"";flex:none;width:.45rem;height:.45rem;border:solid currentColor;border-width:0 0 2px 2px;transform:rotate(45deg);opacity:.55;margin-inline-end:.25rem}
+ .ln button.nm::after,.wk button:enabled::after,.dock .now::after,.next::after{content:"";flex:none;width:.45rem;height:.45rem;border:solid currentColor;border-width:0 0 2px 2px;transform:rotate(45deg);opacity:.55;margin-inline-end:.25rem}
 
  /* the next board */
  .next{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;width:calc(100% - 2*var(--pad));margin:1.25rem var(--pad) 0;padding:.9rem 1.1rem;border-radius:8px;background:var(--navy);color:#FFF}
@@ -113,6 +126,10 @@
  .dock .now b{white-space:nowrap;color:var(--or)}
  .dock .now span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:var(--s)}
  .dock .clr{min-height:2.5rem;font-size:var(--s);padding-inline:.25rem;white-space:nowrap}
+ /* "copy the link": two sheets, drawn; its words stay as its name */
+ .dock #copy{flex:none;position:relative;width:2.5rem;margin-inline:-.4rem;padding:0;font-size:0}
+ .dock #copy::before,.dock #copy::after{content:"";position:absolute;width:.85rem;height:1rem;border:2px solid currentColor;border-radius:3px;inset-block-start:.6rem;inset-inline-start:.65rem}
+ .dock #copy::after{inset-block-start:.9rem;inset-inline-start:.95rem;background:var(--navy)}
  .dock .time{display:flex;align-items:center;gap:.6rem}
  .dock .act{flex:none;position:relative;width:2.75rem;height:2.75rem;padding:0;border-radius:50%;font-size:0}
  .dock .act::before{content:"";position:absolute;inset:0;margin:auto;width:1rem;height:1.1rem;background:var(--navy);clip-path:polygon(12% 0,100% 50%,12% 100%)}
@@ -121,25 +138,29 @@
  .dock .yrs button{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:.15rem;height:3.1rem;padding:0 0 .15rem;border-radius:0;font-size:.75rem;line-height:1.3;color:var(--b20);touch-action:pan-y}
  .dock .yrs button:hover{background:none}
  .dock .yrs button::before{content:"";width:calc(100% - 4px);height:calc(3px + var(--h,0)*1.45rem);border-radius:2px 2px 0 0;background:var(--b60);transition:height .25s}
- .dock .yrs button[aria-pressed=true]{background:none;color:#FFF;font-weight:600}
+ .dock .yrs button[aria-pressed=true]{background:none;color:#FFF;font-weight:600;box-shadow:none}
  .dock .yrs button[aria-pressed=true]::before{background:var(--t40)}
- .dock .yrs:not(.all) button[aria-pressed=true]{background:var(--teal)}
- .dock .yrs:not(.all) button[aria-pressed=true]::before{background:#FFF}
+ .dock .yrs:not(.all) button[aria-pressed=true]{background:#FFF;color:var(--navy)}
+ .dock .yrs:not(.all) button[aria-pressed=true]::before{background:var(--teal)}
 
  #tip{max-width:min(20rem,calc(100vw - 16px))}
 
  /* the events open as a sheet from the bottom */
- dialog{width:100%;max-width:40rem;height:auto;max-height:88vh;max-height:88dvh;margin:auto auto 0;inset:auto 0 0;border-radius:16px 16px 0 0;overscroll-behavior:contain}
+ dialog{width:100%;max-width:40rem;height:var(--tall,auto);max-height:88vh;max-height:88dvh;margin:auto auto 0;inset:auto 0 0;border-radius:16px 16px 0 0;overscroll-behavior:contain}
  dialog[open]{animation:sheet .28s cubic-bezier(.2,.8,.2,1)}
  dialog h2:focus{outline:0}
  dialog header{padding:.8rem 1rem;align-items:center;z-index:1}
  dialog header button{flex:none;min-height:2.5rem;padding:.3rem 1rem}
  dialog li{padding:.9rem 1rem}
- dialog ol{padding-block-end:env(safe-area-inset-bottom)}
+ #ctx .lead,#ctx h3,#dlg h3{padding-inline:1rem}
+ .find input{min-height:2.75rem}
+ .find p{margin-inline-start:auto}
+ #dl,#cl{padding-block-end:env(safe-area-inset-bottom)}
 }
 /* small phones: every other year is named over the narrow columns of board 3 */
 @media screen and (max-width:409px){.pm .yl:nth-child(odd){visibility:hidden}}
 /* a phone on its side has no height to spare for the tabs */
-@media screen and (max-height:500px) and (pointer:coarse){:root{--tabs:0rem}.top{position:static}nav button{height:3.25rem}}
+@media screen and (max-height:500px) and (pointer:coarse){:root{--tabs:0rem}.top{position:static}nav button{height:3.25rem}
+ .rd{order:-1}} /* nor for the map's key under the map: pressed there, it would change what is out of view */
 @keyframes sheet{from{transform:translateY(40%);opacity:0}}
 @media print{.dock,.next{display:none!important}}

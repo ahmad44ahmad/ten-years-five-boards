@@ -1,5 +1,5 @@
 /* 4 */
-body[data-b="3"] #b3{display:grid;grid-template-columns:minmax(0,60fr) minmax(0,40fr)}
+:is(body,article)[data-b="3"] #b3{display:grid;grid-template-columns:minmax(0,60fr) minmax(0,40fr)}
 #b3 .side{display:grid;grid-template-rows:minmax(0,1.25fr) minmax(0,1fr);gap:1.2rem;min-height:0}
 .ln{flex:1;display:grid;grid-template-rows:auto repeat(21,minmax(0,1fr));min-height:0}
 .ln .r{display:grid;grid-template-columns:3.4rem 18rem minmax(0,1fr);align-items:center;border-block-start:1px solid transparent}
@@ -10,6 +10,7 @@ body[data-b="3"] #b3{display:grid;grid-template-columns:minmax(0,60fr) minmax(0,
 .ln .tk{position:relative;height:100%}
 .ln .tk>*{position:absolute;transition:inset-inline-start .7s}
 .ln .tk u{height:3px;background:var(--b20);inset-block-start:calc(50% - 1.5px)}
+.ln .tk u.far{height:0;background:none;border-block-start:3px dotted var(--b60)}
 .ln .tk b{inset-block:9%;width:7.6%;border-radius:3px;background:var(--navy);color:#FFF;font-weight:600;font-size:var(--s);display:grid;place-items:center;line-height:1}
 .ln .tk b.m{background:var(--or);color:var(--navy)}
 .ln .tk>span{width:9.09%;text-align:center;font-size:var(--s);color:var(--mut);inset-block-start:0;line-height:1.5}
@@ -18,3 +19,8 @@ body[data-b="3"] #b3{display:grid;grid-template-columns:minmax(0,60fr) minmax(0,
 .co2{flex:1;display:grid;grid-template-columns:7rem repeat(11,minmax(0,1fr));gap:2px;min-height:0;margin-block-start:.4rem}
 .co2>*{display:grid;place-items:center;line-height:1;font-size:var(--s);border-radius:3px}
 .co2 .lb{justify-items:start;font-size:1rem}
+/* the curve's words lie over the areas that a pointer aims at */
+#surv text{pointer-events:none}
+/* a line in a key, whole or dotted, as it is drawn */
+.key i.l{width:1.6rem;height:3px;border-radius:0}
+.key i.far{height:0;background:none;border-block-start:3px dotted var(--k)}
