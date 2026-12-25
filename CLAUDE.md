@@ -116,7 +116,7 @@ How `diff:v1` compares:
 - The search reads every word that stands on an event, badge included. `fold()` gives several spellings one; `alike()` in figures.mjs does it apart from the page, by a table
   of its own: a new spelling changes both. On a phone `--tall` holds the sheet's height while it is sifted, or the field would sink under the keyboard.
 - The badge «مصدر رسمي» belongs to six names (`OFFICIAL`, copy.js, and typed again in figures.mjs): 159 events; the other 83 say «مصدر علني آخر», which is no judgement:
-  a few of those accounts are of public bodies. A source new to the register is «آخر» until Ahmad says otherwise.
+  a few of those accounts are of public bodies. A source new to the register is «آخر» until the owner of the page says otherwise.
 - A dialog opens and closes through `core/sheet.js` (Back on the phone, the click beside it). The arrow keys rest while any is open.
 - HRSD Gov draws «·» on the baseline, where it reads as a decimal point: never put it between two numbers. Its «²» is an empty glyph
   in all three weights, which the build's guard (is the character in the font?) does not see: write «متر مربع».

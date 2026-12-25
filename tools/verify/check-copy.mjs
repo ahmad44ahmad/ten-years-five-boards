@@ -160,7 +160,7 @@ const waves = [
 ];
 
 /* board 5's plans: neither events.json nor its table holds them. They come from the workbook that the board's footer names («ملف تحليل القطاع التنموي»), its sheet
-   «المؤشرات الاستراتيجية», read on 2026-12-25; the rows beside them are those of the register's workbook, the whole list of 1,107, that say the same. Typed by hand from
+   «المؤشرات الاستراتيجية», read on 2026-12-25; the rows beside them are those of the register's workbook that say the same. Typed by hand from
    there, so that a slip in copy.js does not pass unseen. The register's row 850 has the 1,300 without «or more», and its row 759, of the approved list, says «تجارب» */
 const SHEET = [
   ['استراتيجية الإمارة، 2024', '11 هدفاً، 23 مؤشراً، 24 مبادرة، 81 مشروعاً', 767], ['الخطة التشغيلية، 2024', '23 إدارة، 59 هدفاً، 94 مبادرة', 707],
