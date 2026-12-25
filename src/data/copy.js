@@ -77,9 +77,14 @@ export const NONE = 'لا حدث باسمها';
 export const SCARP = 'جرف السراة';
 /* the caravan whose named stops the map joins when its topic is chosen. all = the stops it made: the register calls the last one named the eighth */
 export const CARAVAN = { name: 'قافلة نماء الباحة', topic: 'g', all: 8 };
-/* the words beside the map */
+/* the three readings of the map, and the words beside it under each */
+export const READS = [['n', 'الأحداث المسمّاة'], ['pop', 'لكل 10 آلاف نسمة'], ['npo', 'الجمعيات الأهلية 2026']];
+export const UNCOUNTED = 'لا يُحسب';
 export const MAPS = {
   events: 'كل نقطة حدث، والبرتقالية نقطة فارقة.',
+  rate: 'بين القوسين: أحداث العقد لكل 10 آلاف نسمة (تعداد 2022، الهيئة العامة للإحصاء). الأعداد من 1 إلى 9، فحدث واحد يغيّر المعدل. رغدان لا يُحسب: المسمّى رغدان وحدها، والسكان للباحة كلها.',
+  some: 'المعدل للعقد كله. المعروض الآن أعداد اختيارك وحدها.',
+  npo: '199 جمعية في نوفمبر 2026، وبين القوسين لكل 10 آلاف نسمة (تعداد 2022). المصدر: مجلس الجمعيات الأهلية عبر واس، والهيئة العامة للإحصاء. أرقام رسمية مستقلة، لا تُجمع مع أعداد الأحداث ولا تتبع الاختيار.',
   caravan: n => `القوس: ${CARAVAN.name}، ${n} محطات مذكورة بأسمائها من ${CARAVAN.all}، بترتيب تواريخها في ديسمبر 2023 لا بطريق سيرها.`,
 };
 

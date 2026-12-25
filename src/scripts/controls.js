@@ -6,7 +6,7 @@ import { sum, nf, cnt } from './core/format.js';
 import { frame, whenSeen } from './core/frame.js';
 import { open } from './evidence.js';
 import { chosen, readLink, copyLink } from './share.js';
-import { B, FT, LENS, LEAD, MO, KINDS, AGES, KPI, ALL_TOPICS, ALL_EVENTS, NEXT } from '../data/copy.js';
+import { B, FT, LENS, LEAD, MO, KINDS, AGES, KPI, READS, ALL_TOPICS, ALL_EVENTS, NEXT } from '../data/copy.js';
 import { decade } from './boards/decade.js';
 import { flow } from './boards/flow.js';
 import { map, resetSeen } from './boards/map.js';
@@ -87,7 +87,7 @@ function render() {
   $('h1').innerHTML = st.b === 1 ? LENS[st.lens].h : b.h; $('.foot').innerHTML = FT[st.b];
   $$('nav button').forEach((n, i) => n.setAttribute('aria-current', i === st.b)); $$('[data-on]').forEach(n => n.style.display = n.dataset.on.split(' ').includes(String(st.b)) ? '' : 'none');
   const press = (q, f) => $$(q + ' button').forEach(n => n.setAttribute('aria-pressed', f(n.dataset.v)));
-  press('.lens', v => v === st.lens); press('.age', v => (v === '1') === st.age); press('.kind', v => v === st.k); press('.yrs', v => +v >= st.y0 && +v <= st.y1); $('.yrs').classList.toggle('all', allYears()); $('#topic').value = st.t;
+  press('.lens', v => v === st.lens); press('#read', v => v === st.read); press('.age', v => (v === '1') === st.age); press('.kind', v => v === st.k); press('.yrs', v => +v >= st.y0 && +v <= st.y1); $('.yrs').classList.toggle('all', allYears()); $('#topic').value = st.t;
   $('#list').textContent = 'اعرض الأحداث (' + es.length + ')';
   numbers(es); marks(); if (narrow()) phoneRender(es);
   DRAW[st.b]();
@@ -126,6 +126,7 @@ const FRAME = { 0: { card: '#b0>.card', draw: '#clock', lean: .5 /* the first ye
 function play(by, tick = TICK) {
   if (by) taken();
   if (timer || wait) { stop(); render(); return; }
+  if (st.b === 2) st.read = 'n'; // the years are years of events
   if (st.grow && !allYears()) st.y1++; else { st.y0 = 2016; st.y1 = 2016; resetSeen(); }
   // aria-busy: a screen reader is told the numbers once the years stop, not at every step
   st.grow = st.run = true; render(); $('#play').textContent = STOP; $('#play').classList.toggle('run', narrow()); $('.kpi').setAttribute('aria-busy', 'true');
@@ -167,6 +168,7 @@ export function initControls() {
   $$('.board').forEach((s, i) => s.setAttribute('aria-label', B[i].n));
   const seg = (q, items, f) => $(q).append(...items.map(([v, l]) => { const b = el('button', '', l); b.dataset.v = v; b.onclick = () => f(v); return b; }));
   seg('.lens', Object.entries(LENS).map(([k, v]) => [k, v.n]), v => { st.lens = v; render(); });
+  seg('#read', READS, v => { stop(); st.read = v; render(); });
   seg('.age', AGES, v => { st.age = v === '1'; render(); });
   seg('.yrs', YS.map(y => [y, String(y)]), pickYear);
   seg('.kind', KINDS, v => { st.k = v; render(); });

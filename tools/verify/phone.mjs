@@ -13,7 +13,7 @@ import * as pw from 'playwright';
 import { ROOT } from '../build.mjs';
 import * as copy from '../../src/data/copy.js';
 import { ARGS } from './compare.mjs';
-import { CARDS, CLIPBOARD, FAINT, FLOWS, KIT, MAPS, MEAN, ORDER, READ, SAID, STANDS, WINDOW, differ, expected, load, misflow, mismap, misplaced, misread, misshown, selections, topicOrder } from './figures.mjs';
+import { CARDS, CLIPBOARD, FAINT, FEW, FLOWS, KIT, MAPS, MEAN, ORDER, READ, SAID, STANDS, WINDOW, differ, expected, load, misflow, mismap, misplaced, misread, misshown, selections, topicOrder } from './figures.mjs';
 
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : args[i + 1]; };
 const file = opt('new', join(ROOT, 'dist', 'index.html')), URL_ = /^https?:/.test(file) ? file : pathToFileURL(resolve(file)).href;
@@ -73,8 +73,8 @@ async function layout(browser, tag, size) {
   await Promise.all([1, 2, 3, 4, 5, -1, -2, -3].map(async k => {
     const n = Math.abs(k), p = await at(n), who = `${tag} ${size.join('x')} board ${n}${k < 0 ? ' with a selection' : ''}`;
     if (k < 0) { await p.selectOption('#topic', 'n'); await p.locator('.yrs button[data-v="2021"]').tap(); await p.locator('.yrs button[data-v="2024"]').tap(); await calm(p); check(await p.locator('.dock .sel').isVisible(), `${who}: the dock says what is selected`); }
+    const looks = async who => {
     const l = await p.evaluate(LAYOUT), faint = await p.evaluate(FAINT); check(!faint.length, `${who}: every pressed button can be read (4.5 or more)`, faint.join(' | '));
-    if (n === 3) { const off = misplaced(await p.evaluate(STANDS)); check(!off.length, `${who}: every place inside its own band`, off.join(' | ')); }
     check(l.page <= 0, `${who}: the page is no wider than the screen`, l.page + 'px over');
     check(!l.sideways.length, `${who}: nothing scrolls sideways`, l.sideways.join(' | '));
     check(!l.out.length, `${who}: nothing is cut off at the screen's edge`, l.out.join(' | '));
@@ -83,6 +83,10 @@ async function layout(browser, tag, size) {
     check(!l.hits.length, `${who}: no chart label sits on another`, l.hits.join(' | '));
     check(!l.small.length, `${who}: no text under 12px`, l.small.join(' | '));
     check(!l.thumbs.length, `${who}: every button is at least 24px`, l.thumbs.join(' | '));
+    };
+    await looks(who);
+    if (n === 3) { const off = misplaced(await p.evaluate(STANDS)); check(!off.length, `${who}: every place inside its own band`, off.join(' | ')); }
+    if (n === 3) { for (const [v, name] of copy.READS.slice(1)) { await p.locator(`#read button[data-v="${v}"]`).tap(); await looks(`${who}, read by «${name}»`); } await p.locator('#read button').first().tap(); }
     if (SHOTS) await p.screenshot({ path: join(SHOTS, `${tag}-${size[0]}-${n}${k < 0 ? '-selected' : ''}.png`) });
   }));
   check(!log.length, `${tag} ${size.join('x')}: no console errors or outside requests`, log.join(' | '));
@@ -117,8 +121,9 @@ async function flows(browser, tag, size) {
 /* board 3 under the same selections, shared out among three pages */
 async function maps(browser, tag, size) {
   const list = selections(load()), share = Array.from({ length: 3 }, (_, i) => list.filter((_, k) => k % 3 === i)), { ctx, at, log } = await phone(browser, size);
-  const wrong = (await Promise.all(share.map(async part => { const p = await at(3); await p.evaluate(KIT); return mismap(load(), copy, part, await p.evaluate(MAPS, [part, copy.LEAD])); }))).flat();
-  check(list.length > 150 && !wrong.length && !log.length, `${tag} ${size[0]} board 3: the map under ${list.length} selections, the figures of the data, and every word clear of the rest`, `${wrong.length}: ` + [...wrong.slice(0, 4), ...log].join(' | ')); await ctx.close();
+  const wrong = (await Promise.all(share.map(async part => { const p = await at(3); await p.evaluate(KIT); return mismap(load(), copy, part, await p.evaluate(MAPS, [part, copy.LEAD])); }))).flat(), p = await at(3); await p.evaluate(KIT);
+  for (const [r] of copy.READS.slice(1)) wrong.push(...mismap(load(), copy, FEW, await p.evaluate(MAPS, [FEW, copy.LEAD, r]), r).map(w => r + ' ' + w));
+  check(list.length > 150 && !wrong.length && !log.length, `${tag} ${size[0]} board 3: the map under ${list.length} selections, and its two other readings, the figures of the data, and every word clear of the rest`, `${wrong.length}: ` + [...wrong.slice(0, 4), ...log].join(' | ')); await ctx.close();
 }
 
 async function touch(browser, tag) {
@@ -158,6 +163,12 @@ async function touch(browser, tag) {
       const p = await at(1), see = async first => { await p.locator('#official').tap(); return misshown(await p.evaluate(WINDOW), first).join(' | '); }, shut = async () => { await p.waitForTimeout(200); return !(await p.evaluate(WINDOW)).open && /#1$/.test(p.url()); };
       let off = await see(); ok(!off, 'the official figures open as a sheet, each with its period and source', off); await p.goBack(); ok(await shut(), 'Back closes them and stays on the board', p.url());
       await p.selectOption('#topic', 'c'); off = await see(load().names.c); ok(!off, 'with the centre selected its own come first', off); await p.locator('#ctx header button').tap(); ok(await shut() && (await kpi(p)).startsWith('47,'), 'the button closes them too, the selection kept', await kpi(p)); await p.close();
+    })(),
+    (async () => {
+      // board 3's readings: a place's associations are read by a tap and open nothing; its events open in the reading of the rate
+      const p = await at(3), read = v => p.locator(`#read button[data-v="${v}"]`), place = q => p.locator(`#map g[data-p="${q}"]`);
+      await read('npo').tap(); await place('hj').tap(); ok(await tip(p) === 'الحجرة16 جمعية في نوفمبر 2026. 13.18 لكل 10 آلاف نسمة (السكان 12,136، تعداد 2022).' && await dlg(p) === 0, 'a tap on a place says its associations, and opens nothing', await tip(p));
+      await read('pop').tap(); ok(await tip(p) === '', 'another reading puts that away', await tip(p)); await place('hj').tap(); ok(await dlg(p) === 7 && await tip(p) === '', 'a tap on a place opens its events in the reading of the rate', await dlg(p)); await p.close();
     })(),
     (async () => {
       // the years, by a finger drawn along them

@@ -14,7 +14,7 @@ import { chromium } from 'playwright';
 import { ROOT } from '../build.mjs';
 import * as copy from '../../src/data/copy.js';
 import { ARGS } from './compare.mjs';
-import { CARDS, CLIPBOARD, FAINT, FLOWS, KIT, MAPS, MEAN, ORDER, PINNED, PUBLISHED, READ, REF, SAID, STANDS, THICK, WINDOW, differ, expected, headline, load, misflow, mismap, misplaced, misread, misshown, selections, topicOrder, uneven } from './figures.mjs';
+import { CARDS, CLIPBOARD, FAINT, FEW, FLOWS, KIT, MAPS, MEAN, ORDER, PINNED, PUBLISHED, READ, REF, SAID, STANDS, THICK, WINDOW, differ, expected, headline, load, misflow, mismap, misplaced, misread, misshown, selections, spots, topicOrder, uneven } from './figures.mjs';
 
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : args[i + 1]; };
 const file = opt('new', join(ROOT, 'dist', 'index.html')), href = f => /^https?:/.test(f) ? f : pathToFileURL(resolve(f)).href;
@@ -83,6 +83,7 @@ async function suite(browser, url, { views = VIEWS, boards = [1, 2, 3, 4, 5], ac
     if (n === 2) { const off = uneven(await p.evaluate(THICK)); check(!off.length, `${who}: a bar as thick as its group is large`, off.join(' | ')); }
     if (n === 3) { const off = misplaced(await p.evaluate(STANDS)); check(!off.length, `${who}: every place inside its own band`, off.join(' | ')); }
     if (n === 3 && !v[2]) { await p.evaluate(KIT); const g = [{ t: 'g' }], wrong = mismap(load(), copy, g, await p.evaluate(MAPS, [g, copy.LEAD])); check(!wrong.length, `${who}: the caravan joins its named stops, by date`, wrong.join(' | ')); await looks(p, `${who}, with the caravan`); await p.locator('#clear').click(); }
+    if (n === 3) { await p.evaluate(KIT); for (const [r, name] of copy.READS.slice(1)) { const wrong = mismap(load(), copy, [{}], await p.evaluate(MAPS, [[{}], copy.LEAD, r]), r); check(!wrong.length, `${who}, read by «${name}»: the figures of the data, and every word of the map clear of the rest`, wrong.join(' | ')); await looks(p, `${who}, read by «${name}»`); } await p.evaluate(() => document.querySelector('#read button').click()); }
     if (n === 1 && !v[2]) { const wrong = misread(load(), [{}], await p.evaluate(CARDS, [[{}], copy.LEAD])); check(!wrong.length, `${who}: the reading card in five lines at most`, wrong.join(' | ')); }
     if (n === 1 && !v[2]) { await p.locator('#official').click(); const off = misshown(await p.evaluate(WINDOW)); check(!off.length, `${who}: every official figure with its period and source`, off.slice(0, 4).join(' | ')); await p.locator('#ctx header button').click(); check(!(await p.evaluate(WINDOW)).open, `${who}: and its button closes the window`); }
     const shot = () => p.screenshot({ path: join(shots && bad.length > was || log.length ? OUT : SHOTS, `desktop-${n}@${v.join('x')}.png`) });
@@ -121,6 +122,32 @@ const ACTS = ({ browser, open, check, looks, reads, kpi, dlg, calm }) => [
     // board 3 under the same selections: the places, the bands and the caravan of the data, and no word of the map on another, on a disc or under the key
     const { p, done } = await open(3, [1560, 900]), list = selections(load()); await p.evaluate(KIT); const wrong = mismap(load(), copy, list, await p.evaluate(MAPS, [list, copy.LEAD]));
     check(list.length > 150 && !wrong.length, `board 3 under ${list.length} selections: the figures of the data, and every word of the map clear of the rest`, `${wrong.length}: ` + wrong.slice(0, 4).join(' | ')); await done('board 3 swept');
+  },
+  async () => {
+    // its two other readings: under a filter the rate steps aside and the associations do not move
+    const { p, done } = await open(3, [1560, 900]); await p.evaluate(KIT);
+    for (const [r, name] of copy.READS.slice(1)) { const wrong = mismap(load(), copy, FEW, await p.evaluate(MAPS, [FEW, copy.LEAD, r]), r); check(!wrong.length, `board 3 read by «${name}» under ${FEW.length} selections`, wrong.slice(0, 4).join(' | ')); } await done('board 3, its readings');
+  },
+  async () => {
+    // a reading is no filter: «clear» leaves it, the link leaves it out; a place opens its events in the first two and nothing in the third
+    const { p, done } = await open(3, LAPTOP, { before: [CLIPBOARD, 'api'] }), read = v => p.locator(`#read button[data-v="${v}"]`), on = () => p.evaluate(() => [...document.querySelectorAll('#read [aria-pressed=true]')].map(n => n.dataset.v).join()), name = q => p.locator(`#map g[data-p="${q}"]`).getAttribute('aria-label');
+    check(await on() === 'n' && await name('hj') === 'الحجرة 7 أحداث', 'board 3 opens on the named events', await on() + ' ' + await name('hj'));
+    await read('pop').click(); check(await on() === 'pop' && await name('hj') === 'الحجرة 7 أحداث، 5.8 لكل 10 آلاف نسمة' && await name('ba') === 'رغدان بالباحة 7 أحداث، لا يُحسب', 'the rate is in a place\'s name after its count, and Raghadan has none', await name('hj') + ' | ' + await name('ba'));
+    check(await p.locator('#clear').isHidden() && await p.locator('#copy').isHidden() && await kpi(p) === REF[3], 'a reading selects nothing', await kpi(p));
+    await p.locator('#map g[data-p="hj"]').focus(); check(await p.locator('#tip').textContent() === 'الحجرة7 أحداث، 5.8 لكل 10 آلاف نسمة (السكان 12,136، تعداد 2022).', 'its tooltip gives the count, the rate and the people', await p.locator('#tip').textContent());
+    await p.locator('#map g[data-p="hj"] text').first().click(); check(await dlg(p) === 7, 'and a press opens its events', await dlg(p)); await p.locator('#dx').click();
+    await p.selectOption('#topic', 'g'); check(await name('hj') === 'الحجرة حدثان', 'under a filter the counts stand alone', await name('hj')); await p.locator('#copy').click(); const link = await p.evaluate(() => __copied.join()); check(link.endsWith('#3:t=g'), 'the link leaves the reading out', link);
+    await p.locator('#clear').click(); check(await on() === 'pop', '«clear» leaves the reading', await on());
+    await read('npo').click(); check(await name('ba') === 'الباحة، 48 جمعية في نوفمبر 2026. 5.30 لكل 10 آلاف نسمة (السكان 90,515، تعداد 2022).' && await p.locator('#map g[data-p="ba"]').getAttribute('role') === 'img', 'a place\'s associations are a named picture', await name('ba'));
+    await p.locator('#map g[data-p="ba"]').click(); check(await dlg(p) === 0, 'which opens no events', await dlg(p)); await done('board 3, the readings by hand');
+  },
+  async () => {
+    // the years are years of events: play brings the key back to them. The caravan is joined in its own year, and not before
+    const { p, done } = await open(3, LAPTOP, { fake: true }), on = () => p.evaluate(() => document.querySelector('#read [aria-pressed=true]').dataset.v), legs = () => p.locator('#map .way').count(), read = v => p.locator(`#read button[data-v="${v}"]`);
+    await p.selectOption('#topic', 'g'); await read('npo').click(); await p.locator('#play').click(); check(await on() === 'n' && await legs() === 0, 'play goes back to the named events', await on());
+    await p.clock.runFor(1100 * 6 + 50); const before = await legs(); await p.clock.runFor(1100); check(before === 0 && await legs() === 3, 'the caravan is joined when the years reach 2023', `${before}, then ${await legs()}`);
+    await p.clock.runFor(1100 * 5); const is = await p.evaluate(READ), off = differ({ ...is, kpi: 0, places: 0, dots: 0 }, spots(load(), copy, { t: 'g' })); check(!off.length, 'played to their end, the map is that of its topic', off.join(' | '));
+    await p.locator('#play').click(); await p.clock.runFor(1150); await read('pop').click(); const held = await kpi(p); await p.clock.runFor(1100 * 3); check(await on() === 'pop' && await kpi(p) === held, 'a reading chosen while they play holds them', await kpi(p)); await done('board 3, the readings and the years');
   },
   async () => {
     // the pin: the first press keeps a path lit and offers its events, the second opens them; it moves, follows the filters, and is let go
@@ -272,6 +299,10 @@ const FAULTS = [
   ['a lead moved to another body', 2, h => once(h, '"l":"em"', '"l":"ot"'), 'the figures of the approved list'],
   ['a place moved over the lip of the Sarat', 3, h => once(h, '19.7833', '19.9033'), 'every place inside its own band'],
   ['a stop of the caravan that no longer names its place', 3, h => once(h, 'قافلة نماء الباحة تصل محطتها الرابعة', 'القافلة تصل محطتها الرابعة'), 'the caravan joins its named stops'],
+  ['a governorate with other people than the census gives', 3, h => once(h, 'pop:12136', 'pop:21136'), 'read by «لكل 10 آلاف نسمة»'],
+  ['an association too few', 3, h => once(h, 'n26:48', 'n26:47'), 'read by «الجمعيات الأهلية 2026»'],
+  ['the words of the map grown into each other', 3, css('#map text{font-size:21px}'), 'words that meet'],
+  ['a key that covers a place', 3, css('html.fit .rd{width:24rem}'), 'under the key'],
   ['a picture asked from outside', 4, h => h.replace('</body>', '<img alt="" src="https://example.invalid/x.png"></body>'), 'no console errors or outside requests'],
 ];
 
