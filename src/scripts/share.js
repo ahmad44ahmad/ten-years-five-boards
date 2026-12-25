@@ -1,18 +1,19 @@
-/* The link to what is on screen. "#1:k=c,y=2021-2026" after the published address opens board 1 with that selection.
-   It is read once, at the opening; the address then goes back to #1 .. #5, and the filters never change it. The page may
-   sit in a frame (Google Sites), whose address is not the page's own, so a link is built on the one in og:url. */
+/* The link to what is on screen. "#1:k=c,y=2021-2026" after the page's address opens board 1 with that selection.
+   It is read once, at the opening; the address then goes back to #1 .. #5, and the filters never change it. That is why a
+   link is given its selection here: location.hash names the board alone. core/copy.js picks the address and copies. */
 import { TP } from './core/data.js';
 import { st, allYears } from './core/state.js';
 import { $ } from './core/dom.js';
+import { copyText, shareUrl } from './core/copy.js';
 import { say } from './tooltip.js';
 import { KINDS, LEAD, LENS, SHARE } from '../data/copy.js';
 
 /* the reader, or the years as they play, have narrowed the whole decade down */
 export const chosen = () => !allYears() || !!st.t || st.k !== 'all' || !!st.mo || !!st.l;
 
-const link = () => {
+const selection = () => {
   const own = { k: st.k !== 'all' && st.k, t: st.t, mo: st.mo, l: st.l, y: !allYears() && (st.y0 === st.y1 ? st.y0 : st.y0 + '-' + st.y1), lens: st.b === 1 && st.lens !== 'l' && st.lens };
-  return $('meta[property="og:url"]').content + '#' + (st.b + 1) + ':' + Object.entries(own).filter(a => a[1]).map(a => a.join('=')).join();
+  return '#' + (st.b + 1) + ':' + Object.entries(own).filter(a => a[1]).map(a => a.join('=')).join();
 };
 /* what each key may say; anything else is passed over, so that a damaged link still opens its board */
 const VALUES = {
@@ -31,14 +32,8 @@ export function readLink() {
   return b;
 }
 
-/* the older way to the clipboard, open to a frame that is refused the newer one. 16px: a smaller field makes Safari zoom in */
-function byHand(text) {
-  const n = document.createElement('textarea'); n.value = text; n.readOnly = true; n.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;padding:0;border:0;opacity:0;font-size:16px';
-  document.body.append(n); n.focus({ preventScroll: true }); n.setSelectionRange(0, text.length);
-  try { return document.execCommand('copy'); } catch { return false; } finally { n.remove(); }
-}
+/* the click handler itself: nothing may be awaited before copyText, or Safari no longer counts it as the reader's own act */
 export async function copyLink() {
-  const n = $('#copy'), url = link(), ring = n.matches(':focus-visible'); let ok = true;
-  try { await navigator.clipboard.writeText(url); } catch { ok = byHand(url); n.focus({ preventScroll: true, focusVisible: ring }); }
-  say(n, ok ? SHARE.done : SHARE.failed);
+  const ok = await copyText(shareUrl(selection()));
+  say($('#copy'), ok ? SHARE.done : SHARE.failed);
 }

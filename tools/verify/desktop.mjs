@@ -84,7 +84,7 @@ async function suite(browser, url, { views = VIEWS, boards = [1, 2, 3, 4, 5], ac
     if (shots && (bad.length > was || log.length || SHOTS)) await shot();
     await done(who);
   }));
-  if (acts) jobs.push(...ACTS({ open, check, looks, reads, kpi, dlg, calm }));
+  if (acts) jobs.push(...ACTS({ browser, open, check, looks, reads, kpi, dlg, calm }));
   // a few pages at a time: all at once would starve a small machine. A step that cannot be taken at all (a button that is not
   // there) is a failure of its own, and the rest still run
   await Promise.all(Array.from({ length: 6 }, async () => { while (jobs.length) try { await jobs.shift()(); } catch (e) { check(false, 'a step could not be taken', e.message.split('\n').slice(0, 3).join(' ')); } }));
@@ -93,7 +93,7 @@ async function suite(browser, url, { views = VIEWS, boards = [1, 2, 3, 4, 5], ac
 
 /* what a reader does on the laptop stage; compare.mjs watched these against v1 before it left npm test */
 const LAPTOP = [1366, 768];
-const ACTS = ({ open, check, looks, reads, kpi, dlg, calm }) => [
+const ACTS = ({ browser, open, check, looks, reads, kpi, dlg, calm }) => [
   async () => {
     const { p, done } = await open(1, LAPTOP), list = () => p.locator('#list').click();
     await list(); check(await dlg(p) === 242, 'the dialog opens with the 242 events', await dlg(p));
@@ -148,17 +148,24 @@ const ACTS = ({ open, check, looks, reads, kpi, dlg, calm }) => [
     await b.nth(3).click(); check(await kpi(p) === REF[1] && await b.nth(0).getAttribute('aria-pressed') === 'true', 'the same number again brings all of them back', await kpi(p));
     for (const [n, w] of [[2, 4], [3, 4], [4, 0], [5, 0]]) { await p.locator('nav button').nth(n - 1).click(); check(await b.count() === w, `board ${n}: ${w} of the headline numbers are buttons`, await b.count()); } await done('the headline numbers');
   },
-  /* the link, made: in a tab of its own, in a frame that is refused the newer clipboard, and where neither way works */
+  /* the link, made in a tab of its own: by the newer way, by the older one, and where neither works */
   ...['api', 'hand', 'none'].map(mode => async () => {
     const { p, done } = await open(1, LAPTOP, { before: [CLIPBOARD, mode] }), who = `the link (${mode})`, copy = p.locator('#copy');
     check(await copy.isHidden(), `${who}: nothing to copy while nothing is selected`);
     await p.locator('.kpi button').nth(3).click(); await p.locator('.yrs button[data-v="2021"]').click(); await p.locator('.yrs button[data-v="2026"]').click(); await copy.click();
     await p.waitForFunction(() => document.querySelector('#tip').style.display === 'block');
     const is = await p.evaluate(() => { const r = document.querySelector('#tip').getBoundingClientRect(); return { got: __copied.join(), says: document.querySelector('#tip').textContent, at: document.activeElement.id, left: document.querySelectorAll('textarea').length, in: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, hash: location.hash }; });
-    check(is.got === (mode === 'none' ? '' : `${mode} ${PUBLISHED}#1:k=c,y=2021-2026`), `${who}: the published address with the selection`, is.got);
+    check(is.got === (mode === 'none' ? '' : `${mode} ${p.url().split('#')[0]}#1:k=c,y=2021-2026`), `${who}: the page's address with the selection`, is.got);
     check(is.says === (mode === 'none' ? SAID.failed : SAID.done) && is.in, `${who}: the page says what happened, beside the button`, JSON.stringify(is));
     check(is.at === 'copy' && !is.left && is.hash === '#1', `${who}: the button keeps the focus, nothing is left behind, the address is the board's`, JSON.stringify(is)); await done(who);
   }),
+  async () => {
+    // in a frame, as on Google Sites: the published address, not the frame's own, by the older way first
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce' }), p = await ctx.newPage(), html = readFileSync(file, 'utf8'); ctx.setDefaultTimeout(10000);
+    await ctx.route('**/*', r => r.fulfill({ contentType: 'text/html; charset=utf-8', body: r.request().url().startsWith('https://site.test') ? '<!doctype html><body style="margin:0"><iframe style="border:0;width:100vw;height:100vh;display:block" src="https://embed.test/x"></iframe>' : html }));
+    await p.addInitScript(CLIPBOARD, 'api'); await p.goto('https://site.test/'); const f = p.frameLocator('iframe'); await f.locator('.kpi button').nth(3).click(); await f.locator('#copy').click();
+    const got = await f.locator('body').evaluate(() => __copied.join()); check(got === `hand ${PUBLISHED}#1:k=c`, 'the link in a frame: the published address, and nothing asked of the clipboard the frame is refused', got); await ctx.close();
+  },
   /* the link, opened: what it selects, and what the page passes over. The opening is allowed to play, and must not */
   ...[
     ['#1:k=c,y=2021-2026', 1, { k: 'c', y: [2021, 2026] }], ['#1:k=x,t=b,mo=12,l=em,y=2020-2025', 1, { k: 'x', t: 'b', mo: 12, l: 'em', y: [2020, 2025] }], ['#1%3Ak%3Dc%2Cy%3D2021-2026', 1, { k: 'c', y: [2021, 2026] }],

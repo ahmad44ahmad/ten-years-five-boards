@@ -98,8 +98,9 @@ export const FAINT = () => {
     const back = behind(n), a = back && lum(back), b = lum(rgb(getComputedStyle(n).color).slice(0, 3)), k = back ? (Math.max(a, b) + .05) / (Math.min(a, b) + .05) : 0; return [n.textContent.trim(), k]; }).filter(x => x[1] < 4.5).map(([t, k]) => `${t} ${k.toFixed(2)}`);
 };
 
-/* runs in the page before its own scripts, wherever a check presses "copy the link": the machine's clipboard is never touched.
-   mode: 'api' as in a tab of its own; 'hand' as in a frame, which is refused the newer way; 'none' when both fail */
+/* runs in the page before its own scripts, wherever a check presses "copy the link" on the built page: these leave the
+   machine's clipboard alone (check-clipboard.mjs is the one that uses it). mode: 'api' when the newer way works; 'hand' when it
+   is refused, as in the Google Sites embed; 'none' when both fail */
 export const CLIPBOARD = mode => {
   window.__copied = [];
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { if (mode !== 'api') throw new DOMException('refused', 'NotAllowedError'); window.__copied.push('api ' + t); } } });

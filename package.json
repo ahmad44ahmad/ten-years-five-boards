@@ -15,10 +15,11 @@
     "verify:keys": "node tools/verify/keyboard.mjs",
     "verify:phone": "node tools/verify/phone.mjs",
     "verify:play": "node tools/verify/play.mjs",
+    "verify:clipboard": "node tools/verify/check-clipboard.mjs",
     "check:copy": "node tools/verify/check-copy.mjs",
     "og": "node tools/og.mjs",
     "perf": "node tools/verify/perf.mjs",
-    "test": "npm run build && npm run check:copy && npm run verify && npm run verify:keys && npm run verify:phone && npm run verify:play"
+    "test": "npm run build && npm run check:copy && npm run verify && npm run verify:keys && npm run verify:phone && npm run verify:play && npm run verify:clipboard"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

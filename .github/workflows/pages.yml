@@ -28,7 +28,7 @@ jobs:
 
       - run: npx playwright install --with-deps chromium webkit
 
-      - name: Build and check (figures, laptop stage and print, keyboard, phone view, the years played)
+      - name: Build and check (figures, laptop stage and print, keyboard, phone view, the years played, clipboard)
         run: npm test
         env:
           PHONE_ENGINES: chromium,webkit # Safari's engine too: most readers open the link on an iPhone

@@ -14,10 +14,11 @@ npm run verify              # the laptop stage and print by rules of their own: 
 npm run verify:phone        # the phone view: layout, figures, touch (PHONE_ENGINES=chromium,webkit for Safari's engine)
 npm run verify:play         # the years on board 1: play, hold, go on, the opening, a period by drag; the navy bar's edges
 npm run verify:keys         # keyboard reach and names on every board
+npm run verify:clipboard    # a real copy and paste of core/copy.js, on a page and in a Sites-like frame; REPLACES what your clipboard holds
 npm run diff:v1             # NOT a gate: what changed on the laptop since v1 (tag v1-single-file), pixels + DOM; read it at each stage's end
 npm run og                  # redraw src/assets/og.jpg, the link-preview picture, from the built page (build first)
 npm run perf                # render time per board, v1 against the build (a measurement, not a gate)
-npm test                    # build + check:copy + verify + verify:keys + verify:phone + verify:play
+npm test                    # build + check:copy + verify + verify:keys + verify:phone + verify:play + verify:clipboard
 ```
 The checks run in Playwright's full Chromium in the new headless mode (channel `chromium`): its default headless
 shell renders v1 against itself with pixel noise, the full browser does not. `PW_CHANNEL=chrome` uses an installed Chrome.
@@ -26,7 +27,8 @@ shell renders v1 against itself with pixel noise, the full browser does not. `PW
 `--allow-attrs a,b` and `--self-test`. A page that fails `verify`, and every difference of `diff:v1`, is a picture in `.verify/out/`.
 - `tools/verify/figures.mjs` holds what the checks share: the totals typed by hand (`TALLY`, `XL`, `REF`), the figures computed
   in Node from `events.json`, and the reader that takes them off the page by name. It imports nothing from `src/scripts`.
-- A check that presses «نسخ رابط العرض» first installs `CLIPBOARD` (figures.mjs): the machine's own clipboard is never touched.
+- Only `check-clipboard.mjs` uses the machine's own clipboard. Any other check that presses «نسخ رابط العرض» first installs
+  `CLIPBOARD` (figures.mjs), a stand-in. Playwright's WebKit for Windows claims to write and does not: such a paste is named, not counted.
 
 How `diff:v1` compares:
 - Colours are compared exactly: every element's computed colours, opacity and font are part of the DOM comparison.
@@ -62,7 +64,8 @@ How `diff:v1` compares:
 - `src/data/context.js` holds official figures for context, each with its period and source. They are never added to the counts of
   events, and nothing is compared across two `series`. `show: false` stays unshown.
 - A pressed button takes `--on`, `--on-ink` and `--on-line` (layout.css): white on teal is 3.52 to 1, and the checks ask for 4.5.
-- The link to a selection (`src/scripts/share.js`): `#1:k=c,y=2021-2026` on the address in `og:url`. It is read once, at the opening,
+- The link to a selection (`src/scripts/share.js`): `#1:k=c,y=2021-2026` on the page's address, or on `og:url`
+  inside a frame, where the older `execCommand` goes first and nothing is awaited before it (`core/copy.js`). It is read once, at the opening,
   by a list of allowed values; in use the address stays `#1` .. `#5`, and no filter changes it.
 - Two views. Laptop: a fixed 1560x900 stage scaled by `transform` (`window.__K`); print at 1560x900. Phone (below
   560 px wide, portrait, or a phone on its side): a scrolling column. The query is written twice, in `fit-stage.js`

@@ -13,7 +13,7 @@ import * as pw from 'playwright';
 import { ROOT } from '../build.mjs';
 import * as copy from '../../src/data/copy.js';
 import { ARGS } from './compare.mjs';
-import { CLIPBOARD, FAINT, PUBLISHED, READ, SAID, differ, expected, load } from './figures.mjs';
+import { CLIPBOARD, FAINT, READ, SAID, differ, expected, load } from './figures.mjs';
 
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : args[i + 1]; };
 const file = opt('new', join(ROOT, 'dist', 'index.html')), URL_ = /^https?:/.test(file) ? file : pathToFileURL(resolve(file)).href;
@@ -116,9 +116,9 @@ async function touch(browser, tag) {
       await p.locator('.dock .now').tap(); ok(await dlg(p) === 50, 'the dock opens the 50 events of December', await dlg(p));
       await p.goBack(); await p.waitForTimeout(200); ok(await dlg(p) === 0 && /#1$/.test(p.url()), 'Back closes the sheet and stays on the board', p.url());
       await p.locator('.dock .now').tap(); await p.locator('#dx').tap(); await p.waitForTimeout(200); ok(await dlg(p) === 0 && (await kpi(p)).startsWith('50,'), 'the button closes it too, the selection kept');
-      // the copy icon beside «clear», as in a frame; the clipboard is a stand-in
+      // the copy icon beside «clear», the newer way refused; the clipboard is a stand-in
       await p.evaluate(CLIPBOARD, 'hand'); await p.locator('.dock #copy').tap(); await p.waitForFunction(s => document.querySelector('#tip').textContent === s, SAID.done);
-      ok(await p.evaluate(() => __copied.join()) === `hand ${PUBLISHED}#1:mo=12` && await p.getByRole('button', { name: 'نسخ رابط العرض' }).count() === 1, 'the dock copies the link to December, by an icon with a name', await p.evaluate(() => __copied.join()));
+      ok(await p.evaluate(() => __copied.join()) === 'hand ' + p.url().split('#')[0] + '#1:mo=12' && await p.getByRole('button', { name: 'نسخ رابط العرض' }).count() === 1, 'the dock copies the link to December, by an icon with a name', await p.evaluate(() => __copied.join()));
       await p.locator('#clear').tap(); ok(await kpi(p) === '242,54,64,47', '«clear» brings back the decade', await kpi(p));
       await p.locator('.next').tap(); ok(/#2$/.test(p.url()) && await p.evaluate(() => document.querySelector('h1').getBoundingClientRect().top < innerHeight / 3 && document.querySelector('h1').getBoundingClientRect().top > 0), 'the last button leads to board 2, at its headline', p.url());
       await p.close();
