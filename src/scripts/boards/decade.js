@@ -78,7 +78,7 @@ function donut() {
     const p = S(g, 'path', { d: arc(cx, cy, P * .68, P, a + .015, a + Math.max(d, .04) - .015), fill: LCOL[k] }); if (m) S(g, 'path', { d: arc(cx, cy, P * .55, P * .64, a + .015, a + .015 + Math.max(.02, (d - .03) * m / v.length)), fill: C.or });
     act(p, LEAD[k] + ' ' + cnt(v.length), () => tog('l', k, '')); hov(p, tipHtml(LEAD[k], `${cnt(v.length)}، منها ${pts(m)}`)); a += d; });
   const m = sum(F(), 'm'); T(s, cx, cy - .1 * P, String(m), { s: P * .42, w: 800, c: C.or }); T(s, cx, cy + .24 * P, noun(m, 'نقطة فارقة', 'نقطتان فارقتان', 'نقاط فارقة', 'نقطة فارقة'), { s: Math.max(13, .85 * R()), c: C.b20 });
-  $('#dleg').replaceChildren(...ks.map(([k, v]) => { const li = el('li', st.l && st.l !== k ? 'off' : ''), b = el('button', '', `<i style="background:${LCOL[k]}"></i><span>${LEAD[k]}</span><span><b>${v.length}</b> منها ${sum(v, 'm')}${share(1, v.length) && ` (${share(sum(v, 'm'), v.length)})`}</span>`); act(b, LEAD[k], () => tog('l', k, '')); li.append(b); return li; }));
+  $('#dleg').replaceChildren(...ks.map(([k, v]) => { const li = el('li', st.l && st.l !== k ? 'off' : ''), b = el('button', '', `<i style="background:${LCOL[k]}"></i><span>${LEAD[k]}</span><span><b>${v.length}</b> منها ${sum(v, 'm')}${share(1, v.length) && ` (${share(sum(v, 'm'), v.length)})`}</span>`); act(b, `${LEAD[k]}، ${cntPts(v.length, sum(v, 'm'))}`, () => tog('l', k, '')); li.append(b); return li; }));
 }
 
 /* What the figures on screen say, in five lines at most: the card has room for no more. The whole decade and the centre have readings

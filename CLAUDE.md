@@ -97,6 +97,8 @@ How `diff:v1` compares:
 - On the map every word is kept off the others, the discs and the key by measure, at 360, 390 and 1560 px: a longer label or a new line needs
   `verify` and `verify:phone`. Digits between brackets go in one left-to-right piece, or the halo of the digits covers a bracket.
 - `spots()` in figures.mjs computes board 3 apart from the page; a new group, reading or band changes both.
+- A button that shows a count says it in its name too (`#dleg`, `#rate`, `#pm`): `CALLED` compares the two. The legend's names begin with the lead's name and «،», by which
+  the checks find them.
 - Whatever has a tooltip and opens a dialog takes `hint()`, not `hov()`: the focus that the closed dialog gives back would leave the tooltip hanging.
 - Board 4's links: one between each two appearances, dotted at three years or more (11 of 61). A dotted link is a silence of the register, not of the
   programme: the footer says so, and no word on the board may say «stopped».

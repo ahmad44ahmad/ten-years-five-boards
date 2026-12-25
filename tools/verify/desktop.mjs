@@ -16,7 +16,7 @@ import { PNG } from 'pngjs';
 import { ROOT } from '../build.mjs';
 import * as copy from '../../src/data/copy.js';
 import { ARGS } from './compare.mjs';
-import { CARDS, CLIPBOARD, CROSSED, FAINT, FEW, FLOWS, IDLE, KIT, LISTED, MAPS, MEAN, MIDDLE, OPENS, ORDER, PINNED, PUBLISHED, READ, REF, SAID, SEARCHES, SIFT, STANDS, THICK, WINDOW, differ, expected, headline, load, meets, middle, misflow, mislisted, mismap, misopened, misplaced, misread, misshown, pagesOf, selections, spots, topicOrder, uneven, yearCard } from './figures.mjs';
+import { CALLED, CARDS, CLIPBOARD, CROSSED, FAINT, FEW, FLOWS, IDLE, KIT, LISTED, MAPS, MEAN, MIDDLE, OPENS, ORDER, PINNED, PUBLISHED, READ, REF, SAID, SEARCHES, SIFT, STANDS, THICK, WINDOW, differ, expected, headline, load, meets, middle, miscalled, misflow, mislisted, mismap, misopened, misplaced, misread, misshown, pagesOf, selections, spots, topicOrder, uneven, yearCard } from './figures.mjs';
 
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : args[i + 1]; };
 const file = opt('new', join(ROOT, 'dist', 'index.html')), href = f => /^https?:/.test(f) ? f : pathToFileURL(resolve(f)).href;
@@ -82,6 +82,7 @@ async function suite(browser, url, { views = VIEWS, boards = [1, 2, 3, 4, 5, 0 /
     const who = `board ${n} at ${v[0]}x${v[1]}${v[2] ? ' in print' : ''}`, { p, log, done } = await open(n, v), was = bad.length;
     check(await kpi(p) === REF[n], `${who}: the headline numbers read ${REF[n]}`, await kpi(p));
     await reads(p, n, who); await looks(p, who);
+    if (n < 4) { const all = await p.evaluate(CALLED), off = miscalled(all); check(all.length === [5, 5, 40][n - 1] && !off.length, `${who}: every button's name says the number it shows`, `${all.length} buttons; ${off.slice(0, 3).join(' | ')}`); }
     if (n === 2) { const off = uneven(await p.evaluate(THICK)); check(!off.length, `${who}: a bar as thick as its group is large`, off.join(' | ')); }
     if (n === 3) { const off = misplaced(await p.evaluate(STANDS)); check(!off.length, `${who}: every place inside its own band`, off.join(' | ')); }
     if (n === 3 && !v[2]) { await p.evaluate(KIT); const g = [{ t: 'g' }], wrong = mismap(load(), copy, g, await p.evaluate(MAPS, [g, copy.LEAD])); check(!wrong.length, `${who}: the caravan joins its named stops, by date`, wrong.join(' | ')); await looks(p, `${who}, with the caravan`); await p.locator('#clear').click(); }
@@ -325,6 +326,10 @@ const ACTS = ({ browser, open, check, looks, reads, kpi, dlg, calm }) => [
     await p.keyboard.press('ArrowRight'); check(await at() === '#43', 'and the right arrow comes back', await at()); await done('the arrows');
   },
   async () => {
+    // the tab's icon is in the page itself, and is a picture that the browser can draw
+    const { p, done } = await open(1, LAPTOP), is = await p.evaluate(() => { const l = document.querySelectorAll('link'), i = new Image(); i.src = l[0]?.href; return i.decode().then(() => [l.length, l[0].rel, l[0].href.slice(0, 19), i.naturalWidth > 0].join(), e => String(e)); }); check(is === '1,icon,data:image/svg+xml,,true', 'the tab has an icon of its own, and nothing is fetched for it', is); await done('the icon');
+  },
+  async () => {
     const { p, done } = await open(1, [1920, 1080]), cell = p.locator('#heat button.c').nth(70); await cell.hover();
     const t = await p.evaluate(() => { const r = document.querySelector('#tip').getBoundingClientRect(); return { on: r.width > 0, in: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, x: r.left + r.width / 2, top: r.top, foot: r.bottom, says: document.querySelector('#tip').textContent }; }), c = await cell.boundingBox(), mid = [c.x + c.width / 2, c.y + c.height / 2];
     check(t.on && t.in && Math.abs(t.x - mid[0]) < 40 && Math.min(Math.abs(t.foot - mid[1]), Math.abs(t.top - mid[1])) < 30 && /20\d\d/.test(t.says), 'the tooltip stands beside the pointer, inside the window', JSON.stringify(t)); await done('the tooltip');
@@ -461,6 +466,7 @@ const FAULTS = [
   ['one form of the word for one event and for two', 1, h => swap(h, /===2\?([\w$]+):([\w$]+)\}/, '===2?$2:$2}'), 'in the middle of the clock'],
   ['an empty cell that looks like a button', 1, css('button[aria-disabled=true]{cursor:pointer!important}'), 'empty cells of the heat map'],
   ['bars of one thickness for all', 2, css('.bar{height:.8rem!important}'), 'a bar as thick as its group is large'],
+  ['a group whose name leaves its count out', 2, h => swap(h, /(`\$\{\w+\.o\[\w+\]\})، \$\{\w+\} من \$\{\w+\.length\}`/, '$1`'), 'name says the number it shows'],
   ['a lead moved to another body', 2, h => once(h, '"l":"em"', '"l":"ot"'), 'the figures of the approved list'],
   ['a place moved over the lip of the Sarat', 3, h => once(h, '19.7833', '19.9033'), 'every place inside its own band'],
   ['a stop of the caravan that no longer names its place', 3, h => once(h, 'قافلة نماء الباحة تصل محطتها الرابعة', 'القافلة تصل محطتها الرابعة'), 'the caravan joins its named stops'],
