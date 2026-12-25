@@ -13,7 +13,7 @@ import * as pw from 'playwright';
 import { ROOT } from '../build.mjs';
 import * as copy from '../../src/data/copy.js';
 import { ARGS } from './compare.mjs';
-import { READ, differ, expected, load } from './figures.mjs';
+import { CLIPBOARD, FAINT, PUBLISHED, READ, SAID, differ, expected, load } from './figures.mjs';
 
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : args[i + 1]; };
 const file = opt('new', join(ROOT, 'dist', 'index.html')), URL_ = /^https?:/.test(file) ? file : pathToFileURL(resolve(file)).href;
@@ -69,8 +69,11 @@ const LAYOUT = () => {
 
 async function layout(browser, tag, size) {
   const { ctx, at, log } = await phone(browser, size);
-  await Promise.all([1, 2, 3, 4, 5].map(async n => {
-    const p = await at(n), l = await p.evaluate(LAYOUT), who = `${tag} ${size.join('x')} board ${n}`;
+  // each board as it opens, and boards 1 to 3 with a topic and a period chosen too: the dock then says so in a row of its own
+  await Promise.all([1, 2, 3, 4, 5, -1, -2, -3].map(async k => {
+    const n = Math.abs(k), p = await at(n), who = `${tag} ${size.join('x')} board ${n}${k < 0 ? ' with a selection' : ''}`;
+    if (k < 0) { await p.selectOption('#topic', 'n'); await p.locator('.yrs button[data-v="2021"]').tap(); await p.locator('.yrs button[data-v="2024"]').tap(); await calm(p); check(await p.locator('.dock .sel').isVisible(), `${who}: the dock says what is selected`); }
+    const l = await p.evaluate(LAYOUT), faint = await p.evaluate(FAINT); check(!faint.length, `${who}: every pressed button can be read (4.5 or more)`, faint.join(' | '));
     check(l.page <= 0, `${who}: the page is no wider than the screen`, l.page + 'px over');
     check(!l.sideways.length, `${who}: nothing scrolls sideways`, l.sideways.join(' | '));
     check(!l.out.length, `${who}: nothing is cut off at the screen's edge`, l.out.join(' | '));
@@ -79,7 +82,7 @@ async function layout(browser, tag, size) {
     check(!l.hits.length, `${who}: no chart label sits on another`, l.hits.join(' | '));
     check(!l.small.length, `${who}: no text under 12px`, l.small.join(' | '));
     check(!l.thumbs.length, `${who}: every button is at least 24px`, l.thumbs.join(' | '));
-    if (SHOTS) await p.screenshot({ path: join(SHOTS, `${tag}-${size[0]}-${n}.png`) });
+    if (SHOTS) await p.screenshot({ path: join(SHOTS, `${tag}-${size[0]}-${n}${k < 0 ? '-selected' : ''}.png`) });
   }));
   check(!log.length, `${tag} ${size.join('x')}: no console errors or outside requests`, log.join(' | '));
   await ctx.close();
@@ -113,9 +116,18 @@ async function touch(browser, tag) {
       await p.locator('.dock .now').tap(); ok(await dlg(p) === 50, 'the dock opens the 50 events of December', await dlg(p));
       await p.goBack(); await p.waitForTimeout(200); ok(await dlg(p) === 0 && /#1$/.test(p.url()), 'Back closes the sheet and stays on the board', p.url());
       await p.locator('.dock .now').tap(); await p.locator('#dx').tap(); await p.waitForTimeout(200); ok(await dlg(p) === 0 && (await kpi(p)).startsWith('50,'), 'the button closes it too, the selection kept');
+      // the copy icon beside «clear», as in a frame; the clipboard is a stand-in
+      await p.evaluate(CLIPBOARD, 'hand'); await p.locator('.dock #copy').tap(); await p.waitForFunction(s => document.querySelector('#tip').textContent === s, SAID.done);
+      ok(await p.evaluate(() => __copied.join()) === `hand ${PUBLISHED}#1:mo=12` && await p.getByRole('button', { name: 'نسخ رابط العرض' }).count() === 1, 'the dock copies the link to December, by an icon with a name', await p.evaluate(() => __copied.join()));
       await p.locator('#clear').tap(); ok(await kpi(p) === '242,54,64,47', '«clear» brings back the decade', await kpi(p));
       await p.locator('.next').tap(); ok(/#2$/.test(p.url()) && await p.evaluate(() => document.querySelector('h1').getBoundingClientRect().top < innerHeight / 3 && document.querySelector('h1').getBoundingClientRect().top > 0), 'the last button leads to board 2, at its headline', p.url());
       await p.close();
+    })(),
+    (async () => {
+      // the years played to their end over a chosen topic: the dock says again what is selected
+      const p = await at(1), sel = p.locator('.dock .sel'); await p.selectOption('#topic', 'n'); ok(await sel.isVisible(), 'a chosen topic is named in the dock');
+      await p.locator('#play').tap(); await p.waitForFunction(() => document.querySelector('.kpi').hasAttribute('aria-busy')); ok(await sel.isHidden(), 'not while the years play');
+      await p.waitForFunction(() => !document.querySelector('.kpi').hasAttribute('aria-busy'), null, { timeout: 25000 }); ok(await sel.isVisible() && (await kpi(p)).startsWith('51,') && await p.locator('#copy').isVisible(), 'and again once they end', await kpi(p)); await p.close();
     })(),
     (async () => {
       // the years, by a finger drawn along them

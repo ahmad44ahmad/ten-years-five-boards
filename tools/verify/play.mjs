@@ -70,7 +70,7 @@ for (const e of opt('engines', process.env.PHONE_ENGINES || 'chromium').split(',
         await p.mouse.move(...await mid(2018)); await p.mouse.down(); await p.mouse.move(...await mid(2020)); await p.mouse.move(...await mid(2023)); await p.mouse.up();
         check(await years(p) === '2018,2019,2020,2021,2022,2023', who + 'the mouse drawn along the years picks a period', await years(p));
         const row = await p.evaluate(() => { const a = [...document.querySelectorAll('.ctl > *')].filter(n => n.offsetWidth).map(n => n.getBoundingClientRect()), box = document.querySelector('.ctl').getBoundingClientRect(); return { n: a.length, one: Math.max(...a.map(r => r.top)) < Math.min(...a.map(r => r.bottom)), inside: a.every(r => r.left >= box.left && r.right <= box.right) }; });
-        check(row.n === 6 && row.one && row.inside, who + 'the filter bar with everything in it is one row', JSON.stringify(row));
+        check(row.n === 7 && row.one && row.inside, who + 'the filter bar with everything in it is one row', JSON.stringify(row));
         for (const [w, h] of [[1536, 740], [1920, 900]]) { await p.setViewportSize({ width: w, height: h }); await p.locator('nav button').nth(1).click(); await p.waitForTimeout(150);
           const edge = await p.evaluate(() => { const r = document.querySelector('.top').getBoundingClientRect(), at = (x, y) => document.elementFromPoint(x, y); return { left: r.left, top: r.top, h: r.height, scroll: document.documentElement.scrollWidth > innerWidth || document.documentElement.scrollHeight > innerHeight }; });
           const { PNG } = await import('pngjs'), s = PNG.sync.read(await p.screenshot()), px = (x, y) => [...s.data.subarray((y * s.width + x) * 4, (y * s.width + x) * 4 + 3)].join();

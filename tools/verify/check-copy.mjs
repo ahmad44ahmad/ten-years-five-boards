@@ -6,7 +6,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT } from '../build.mjs';
-import { B, FT, LENS } from '../../src/data/copy.js';
+import { B, FT, LENS, PL } from '../../src/data/copy.js';
+import { CONTEXT, GOV } from '../../src/data/context.js';
 import { sum, pc, nf } from '../../src/scripts/core/format.js';
 import { drift, load } from './figures.mjs';
 
@@ -46,6 +47,41 @@ const checks = [
   [FT[4], 'ومجموع جدوله 3,398', nf(span(0, 11, 'p')), '3,398'],
 ];
 
+/* the official figures for context (src/data/context.js): each share, change, density and sum, computed from its own parts */
+const C = Object.fromEntries(CONTEXT.map(r => [r.id, r])), of = (...ids) => { const v = ids.map(i => C[i]); if (!v.every(r => r.series && r.series === v[0].series)) throw new Error('two series compared: ' + ids); return v.map(r => r.value); };
+const change = (a, b) => (100 * Math.abs(b - a) / a).toFixed(1), per = (n, pop) => (1e4 * n / pop).toFixed(2), all = k => Object.values(GOV).reduce((t, g) => t + g[k], 0), pop = C.pop.value;
+checks.push(
+  [C.pop.note, '1.05% من سكان المملكة', (100 * pop / C.pop.sa).toFixed(2), '1.05'],
+  [C['npo-all'].note, '199 جمعية أهلية، و22 صندوقاً عائلياً، و20 نادي هواة، و8 مؤسسات أهلية', Object.values(C['npo-all'].parts).join(), '199,22,20,8'],
+  [C['res-fall'].note, 'من 279 إلى 247', change(...of('res-16', 'res-25')) + ':' + C['res-fall'].value, '11.5:11.5'],
+  [C['res-fall'].note, 'ويقابله في المملكة 14.1%', change(C['res-16'].sa, C['res-25'].sa) + ':' + C['res-fall'].sa, '14.1:14.1'],
+  [C['res-23'].note, '133 ذكراً و122 أنثى', Object.values(C['res-23'].parts).join(), '133,122'],
+  [C['res-25'].note, '131 ذكراً و116 أنثى', Object.values(C['res-25'].parts).join(), '131,116'],
+  [C.home.note, '123 من الباحة، و64 من عسير، و39 من مكة المكرمة، و20 من مناطق أخرى أو غير مبيّنة', Object.values(C.home.parts).join(), '123,64,39,20'],
+  [C.pwd.note, '7,733 ذكراً و7,119 أنثى', Object.values(C.pwd.parts).map(nf).join(' '), '7,733 7,119'],
+  [C.pwd.note, 'وهم 1.32% من 1,123,010', (100 * C.pwd.value / C.pwd.sa).toFixed(2) + ' ' + nf(C.pwd.sa), '1.32 1,123,010'],
+  [C['ss-rate'].note, 'قياساً إلى المستفيدين الأساسيين في 2022', (100 * C['ss-emp'].value / C['ss-22'].value).toFixed(1) + ':' + C['ss-rate'].value, '17.6:17.6'],
+  [C['ss-rate'].note, 'وفي المملكة 18.0', (100 * C['ss-emp'].sa / C['ss-22'].sa).toFixed(1), '18.0'],
+  [C['npo-growth'].note, 'من 134 إلى 199، بعدّ المجلس نفسه', change(...of('npo-23', 'npo-26-11')) + ':' + C['npo-growth'].value, '48.5:48.5'],
+  [C['npo-26-11'].note, '5.87 لكل 10 آلاف نسمة', per(C['npo-26-11'].value, pop), '5.87'],
+  [C['npo-ncnp'].note, '4.45 لكل 10 آلاف نسمة', per(C['npo-ncnp'].value, pop), '4.45'],
+  [C['npo-696'].label, 'من 25 إلى 199', change(C['npo-15'].value, C['npo-26-11'].value) + ':' + C['npo-696'].show, '696.0:false'],
+);
+/* what holds for the whole file: [what, is, want] */
+const FIELDS = ['id', 'topic', 'label', 'value', 'unit', 'period', 'source', 'ref', 'series', 'note', 'show'], names = r => r.map(x => x.id).join() || 'none';
+const rules = [
+  ['the ten governorates are those of the map', Object.keys(GOV).sort().join(), Object.keys(PL).sort().join()],
+  ['their people add up to the region\'s', all('pop') + ':' + pop, '339174:339174'],
+  ['their associations add up to the council\'s count, 2024 and 2026', [all('n24'), C['npo-24-9'].value, all('n26'), C['npo-26-11'].value].join(), '149,149,199,199'],
+  ['associations per 10,000 people in each, 2026', Object.entries(GOV).map(([k, g]) => k + per(g.n26, g.pop)).join(' '), 'ba5.30 bj3.67 mk3.52 aq5.85 ql4.49 md12.49 qu8.68 bh7.74 gz7.20 hj13.18'],
+  ['every figure has all its fields, a period and a source', names(CONTEXT.filter(r => FIELDS.some(k => !(k in r)) || !r.period || !r.source || !r.label)), 'none'],
+  ['no two share a name', String(new Set(CONTEXT.map(r => r.id)).size), String(CONTEXT.length)],
+  ['each belongs to a topic', names(CONTEXT.filter(r => r.topic !== 'all' && !D.names[r.topic])), 'none'],
+  ['parts add up to their value', names(CONTEXT.filter(r => r.parts && Object.values(r.parts).reduce((a, b) => a + b, 0) !== r.value)), 'none'],
+  ['only one figure is kept unshown', names(CONTEXT.filter(r => !r.show)), 'npo-696'],
+  ['figures the register also holds as events are there', [594, 1028, 644, 1113].map(i => BY.get(i)?.iso).join(), '2022-12-01,2026-08-22,2023-05-02,2026-12-09'],
+];
+
 let bad = slips.length;
 console.log(slips.length ? 'FAIL  the data part from the approved register: ' + slips.join('; ') : 'ok    the data meet the totals of the approved register, group by group and year by year');
 for (const [copy, says, is, want] of checks) {
@@ -53,6 +89,8 @@ for (const [copy, says, is, want] of checks) {
   if (!ok) bad++;
   console.log(`${ok ? 'ok  ' : 'FAIL'}  «${says.replace(/<[^>]+>/g, '')}»` + (ok ? '' : quoted ? `: the data gives ${is}, the copy says ${want}` : ': this phrase is no longer in the copy; update the check'));
 }
-console.log(`\n${bad ? 'FAIL' : 'PASS'}: ${checks.length - (bad - slips.length)} of ${checks.length} quoted figures agree with the data.`);
+for (const [what, is, want] of rules) { const ok = is === want; if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'}  context: ${what}${ok ? '' : `: ${is}, not ${want}`}`); }
+const wrong = checks.filter(([copy, says, is, want]) => !copy.includes(says) || is !== want).length;
+console.log(`\n${bad ? 'FAIL' : 'PASS'}: ${checks.length - wrong} of ${checks.length} quoted figures agree with the data, and ${rules.length} rules of the context figures were read.`);
 console.log('Not checkable from the data: the caravan\'s eighth stop (board 3 note), the cover\'s 3,428 posts and the plans on board 5.');
 process.exit(bad ? 1 : 0);

@@ -8,8 +8,8 @@ import { hov, act, keys, tipHtml } from '../tooltip.js';
 import { open } from '../evidence.js';
 import { MO, LEAD } from '../../data/copy.js';
 
-/* the lead's colour; the ministry's light gold is not an identity token and is kept as it was */
-const LCOL = { em: C.teal, br: C.white, ce: C.t40, ot: C.b60, mi: '#FDD589' };
+/* the lead's colour; the ministry's is the identity's yellow at 40%: the full yellow cannot be told from the orange beside it */
+const LCOL = { em: C.teal, br: C.white, ce: C.t40, ot: C.b60, mi: C.y40 };
 /* events in a cell -> [colour, opacity] */
 const ramp = n => n === 0 ? [C.navy3, 1] : n === 1 ? [C.teal, .5] : n === 2 ? [C.teal, .95] : n <= 4 ? [C.t40, 1] : [C.white, 1];
 

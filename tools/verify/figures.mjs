@@ -90,6 +90,25 @@ export const READ = () => {
   return { kpi, posts: Object.fromEntries(all('#lens > g').map(g => [...g.querySelectorAll('text')].map(txt)).filter(a => a.length === 2).map(([p, y]) => [y, +p])), card: all('#yc dd').map(x => +txt(x)) };
 };
 
+/* runs inside the page: the pressed buttons whose words are too faint on what lies behind them (WCAG AA asks for 4.5) */
+export const FAINT = () => {
+  const rgb = s => s.match(/[\d.]+/g).map(Number), lum = c => { const [r, g, b] = c.map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
+  const behind = n => { for (let q = n; q; q = q.parentElement) { const c = rgb(getComputedStyle(q).backgroundColor); if (c.length < 4 || c[3] === 1) return c.slice(0, 3); if (c[3] > 0) return null; } return [255, 255, 255]; };
+  return [...document.querySelectorAll('button[aria-pressed=true]')].filter(n => n.getClientRects().length && getComputedStyle(n).visibility !== 'hidden').map(n => {
+    const back = behind(n), a = back && lum(back), b = lum(rgb(getComputedStyle(n).color).slice(0, 3)), k = back ? (Math.max(a, b) + .05) / (Math.min(a, b) + .05) : 0; return [n.textContent.trim(), k]; }).filter(x => x[1] < 4.5).map(([t, k]) => `${t} ${k.toFixed(2)}`);
+};
+
+/* runs in the page before its own scripts, wherever a check presses "copy the link": the machine's clipboard is never touched.
+   mode: 'api' as in a tab of its own; 'hand' as in a frame, which is refused the newer way; 'none' when both fail */
+export const CLIPBOARD = mode => {
+  window.__copied = [];
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { if (mode !== 'api') throw new DOMException('refused', 'NotAllowedError'); window.__copied.push('api ' + t); } } });
+  document.execCommand = c => { const a = document.activeElement; if (c !== 'copy' || mode === 'none') return false; window.__copied.push('hand ' + String(a.value).slice(a.selectionStart, a.selectionEnd)); return true; };
+};
+export const PUBLISHED = 'https://ahmad44ahmad.github.io/ten-years-five-boards/', SAID = { done: 'نُسخ رابط العرض', failed: 'تعذّر نسخ الرابط' };
+/* the four headline numbers of a selection, from the data: { t, mo, l, k, y: [from, to] } */
+export const headline = ({ y = [2016, 2026], k, ...own } = {}) => { const ev = load().ev.filter(e => e.t && e.y >= y[0] && e.y <= y[1] && (!k || e[k]) && Object.entries(own).every(([f, v]) => e[f] === v)); return [ev.length, ...['m', 'x', 'c'].map(f => ev.filter(e => e[f]).length)].join(); };
+
 /* the parts that differ, each with both readings; a part the page no longer shows differs too. The order of the groups does
    not count: compare.mjs still sees it */
 export function differ(is, want) {

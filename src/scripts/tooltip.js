@@ -9,17 +9,22 @@ export const tipHtml = (title, body) => `<b>${title}</b>${body}`;
 const named = (n, html) => { if (typeof html !== 'string' || n.hasAttribute('aria-label')) return; if (n.namespaceURI.endsWith('svg')) n.setAttribute('role', 'img'); else if (n.tagName !== 'BUTTON') return; n.setAttribute('aria-label', html.replace('</b>', '، ').replace(/<[^>]+>/g, '')); };
 /* the last pointer that touched the page: a finger has no hover, so on touch a tap shows the tooltip of a target that
    does nothing else, and it stays until the next tap or scroll; a target with an action (.hit) just acts */
+/* over the point, or under it where there is no room above; never past the window's sides */
+const place = (x, y) => { const t = tip.getBoundingClientRect(); tip.style.left = Math.max(8, Math.min(innerWidth - t.width - 8, x - t.width / 2)) + 'px'; tip.style.top = (y - t.height - 14 > 0 ? y - t.height - 14 : y + 22) + 'px'; };
 let by = '';
 const isTouch = ev => (ev.pointerType || by) === 'touch';
 export const hov = (n, html, on, off) => {
   named(n, html);
   const show = ev => { tip.innerHTML = typeof html === 'function' ? html() : html; tip.style.display = 'block'; move(ev); on && on(); };
-  const move = ev => { const b = n.getBoundingClientRect(), x = ev.clientX ?? b.left + b.width / 2, y = ev.clientY ?? b.top, t = tip.getBoundingClientRect(); tip.style.left = Math.max(8, Math.min(innerWidth - t.width - 8, x - t.width / 2)) + 'px'; tip.style.top = (y - t.height - 14 > 0 ? y - t.height - 14 : y + 22) + 'px'; };
+  const move = ev => { const b = n.getBoundingClientRect(); place(ev.clientX ?? b.left + b.width / 2, ev.clientY ?? b.top); };
   const hide = () => { tip.style.display = 'none'; off && off(); };
   const mouse = f => ev => { if (!isTouch(ev)) f(ev); };
   n.addEventListener('pointerenter', mouse(show)); n.addEventListener('pointermove', mouse(move)); n.addEventListener('pointerleave', mouse(hide)); n.addEventListener('focus', mouse(show)); n.addEventListener('blur', hide);
   n.addEventListener('click', ev => { if (by === 'touch' && !n.closest('.hit')) show(ev); });
 };
+/* a word from the page itself over n, for two seconds and a half; #tip is a status, so it is also read aloud */
+let quiet = 0;
+export const say = (n, words) => { const b = n.getBoundingClientRect(); clearTimeout(quiet); tip.style.display = 'block'; tip.textContent = words; place(b.left + b.width / 2, b.top); quiet = setTimeout(() => { if (tip.textContent === words) tip.style.display = 'none'; }, 2500); };
 /* Keyboard access for a pointer target that had none, as act() gives its own: Tab reaches it (the tooltip shows on
    focus, through hov), and Enter or Space runs f; with no f it is a focusable picture whose label is its tooltip.
    A mouse click focuses it too, as it does act()'s targets, and draws no outline (:focus-visible is keyboard only).

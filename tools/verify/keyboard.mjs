@@ -7,11 +7,13 @@ import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
 import { ROOT } from '../build.mjs';
 import { ARGS } from './compare.mjs';
+import { CLIPBOARD, SAID } from './figures.mjs';
 
 const args = process.argv.slice(2), i = args.indexOf('--new');
 const file = i < 0 ? join(ROOT, 'dist', 'index.html') : args[i + 1];
 const browser = await chromium.launch({ channel: process.env.PW_CHANNEL || 'chromium', args: ARGS });
 const page = await (await browser.newContext({ viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce' })).newPage();
+await page.addInitScript(CLIPBOARD, 'hand');
 const errors = []; page.on('pageerror', e => errors.push(e.message)); page.on('console', m => m.type() === 'error' && errors.push(m.text()));
 let bad = 0;
 const check = (ok, what) => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'}  ${what}`); };
@@ -50,6 +52,15 @@ check(await page.evaluate(() => document.querySelectorAll('#dlg li').length) ===
 await page.keyboard.press('Escape');
 check(!(await page.evaluate(() => document.querySelector('#dlg').open)), 'Escape closes the dialog');
 check((await focused()).label === cell.label, 'closing the dialog gives focus back to the cell');
+
+await ready(1);
+const press = async (q, key) => { await page.locator(q).focus(); await page.keyboard.press(key); };
+await press('.kpi button:nth-child(2)', 'Enter');
+check(await page.evaluate(() => document.activeElement === document.querySelector('.kpi button:nth-child(2)') && document.activeElement.getAttribute('aria-pressed') === 'true' && document.querySelector('.kpi b').textContent === '54'), 'a headline number filters by Enter, and keeps the focus');
+await press('#copy', 'Enter'); await page.waitForFunction(() => document.querySelector('#tip').style.display === 'block');
+check(await page.evaluate(said => document.activeElement.id === 'copy' && document.querySelector('#tip').textContent === said && __copied[0].endsWith('#1:k=m'), SAID.done), '«copy the link» works by Enter in a frame too, says so in a status, and keeps the focus');
+await press('.kpi button:nth-child(2)', ' ');
+check(await page.evaluate(() => document.querySelector('.kpi b').textContent === '242' && document.querySelector('#copy').hidden), 'Space on the same number brings the decade back');
 
 await ready(2);
 check(await tabTo('flow', 'button'), 'board 2: Tab reaches the ribbons');

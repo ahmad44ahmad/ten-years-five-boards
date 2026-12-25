@@ -2,7 +2,8 @@
 // At the opening, all five boards at three window sizes and in print: no console error, no outside request, nothing scrolls, no
 // chart label on another, no text under 12px on the stage, nothing cut off by its card or the stage, every pressed button
 // readable, and the figures of the approved list. Then what a reader does there: the events' dialog, the lenses, board 3's
-// years, the order by age, the arrows between boards, the tooltip, a window that grows out of the phone view.
+// years, the order by age, the arrows between boards, the tooltip, a window that grows out of the phone view, the headline
+// numbers as filters, and the link to a selection: made, copied (never to the machine's own clipboard) and opened again.
 //   node tools/verify/desktop.mjs [--new FILE|URL] [--self-test] [--shots DIR]
 // --self-test plants one fault per rule in a copy of the built page; each must be caught by its own message.
 // A page that fails is saved as a picture in .verify/out/.
@@ -13,7 +14,7 @@ import { chromium } from 'playwright';
 import { ROOT } from '../build.mjs';
 import * as copy from '../../src/data/copy.js';
 import { ARGS } from './compare.mjs';
-import { READ, REF, differ, expected, load } from './figures.mjs';
+import { CLIPBOARD, FAINT, PUBLISHED, READ, REF, SAID, differ, expected, headline, load } from './figures.mjs';
 
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : args[i + 1]; };
 const file = opt('new', join(ROOT, 'dist', 'index.html')), href = f => /^https?:/.test(f) ? f : pathToFileURL(resolve(f)).href;
@@ -51,10 +52,10 @@ async function suite(browser, url, { views = VIEWS, boards = [1, 2, 3, 4, 5], ac
   const check = (ok, what, detail = '') => { if (ok) good++; else bad.push(what + (detail === '' ? '' : ': ' + detail)); return !!ok; };
   const origin = /^https?:/.test(url) ? new URL(url).origin : 'file:';
   const open = async (n, [w, h, media], { hash = '#' + n, motion = 'reduce', fake, before } = {}) => {
-    const ctx = await browser.newContext({ viewport: { width: w, height: h }, reducedMotion: motion, locale: 'ar-SA', timezoneId: 'Asia/Riyadh' }), log = []; ctx.setDefaultTimeout(15000);
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, reducedMotion: motion, locale: 'ar-SA', timezoneId: 'Asia/Riyadh' }), log = []; ctx.setDefaultTimeout(10000);
     await ctx.route('**/*', r => { const u = r.request().url(); if (/^(file|data):/.test(u) || u.startsWith(origin)) return r.continue(); log.push('outside request ' + u); return r.abort(); });
     const p = await ctx.newPage(); p.on('pageerror', e => log.push(e.message)); p.on('console', m => m.type() === 'error' && log.push(m.text()));
-    if (before) await p.addInitScript(before);
+    if (before) await p.addInitScript(...before);
     if (fake) await p.clock.install({ time: new Date('2026-12-01T09:00:00+03:00') });
     if (media) await p.emulateMedia({ media });
     await p.goto(url + hash); await p.waitForFunction(() => document.querySelector('.kpi')?.childElementCount > 0);
@@ -69,6 +70,7 @@ async function suite(browser, url, { views = VIEWS, boards = [1, 2, 3, 4, 5], ac
     check(!l.hits.length, `${who}: no chart label sits on another`, l.hits.slice(0, 4).join(' | '));
     check(!l.small.length, `${who}: no text under 12px on the stage`, l.small.slice(0, 4).join(' | '));
     check(!l.cut.length, `${who}: nothing is cut off by its card`, l.cut.slice(0, 4).join(' | '));
+    const faint = await p.evaluate(FAINT); check(!faint.length, `${who}: every pressed button can be read (4.5 or more)`, faint.join(' | '));
     return bad.length === was;
   };
   const kpi = p => p.locator('.kpi b').allTextContents().then(a => a.join()), dlg = p => p.evaluate(() => document.querySelector('#dlg').open ? document.querySelectorAll('#dl li').length : 0);
@@ -83,8 +85,9 @@ async function suite(browser, url, { views = VIEWS, boards = [1, 2, 3, 4, 5], ac
     await done(who);
   }));
   if (acts) jobs.push(...ACTS({ open, check, looks, reads, kpi, dlg, calm }));
-  // a few pages at a time: all at once would starve a small machine
-  await Promise.all(Array.from({ length: 6 }, async () => { while (jobs.length) await jobs.shift()(); }));
+  // a few pages at a time: all at once would starve a small machine. A step that cannot be taken at all (a button that is not
+  // there) is a failure of its own, and the rest still run
+  await Promise.all(Array.from({ length: 6 }, async () => { while (jobs.length) try { await jobs.shift()(); } catch (e) { check(false, 'a step could not be taken', e.message.split('\n').slice(0, 3).join(' ')); } }));
   return { bad, good };
 }
 
@@ -136,9 +139,46 @@ const ACTS = ({ open, check, looks, reads, kpi, dlg, calm }) => [
   ...[1, 2, 3].map(n => async () => {
     // with a selection the bar holds more; nothing below it may be pushed out
     const { p, done } = await open(n, [1560, 900]); await p.selectOption('#topic', 'n'); await p.locator('.yrs button[data-v="2021"]').click(); await p.locator('.yrs button[data-v="2026"]').click(); await calm(p);
-    const ev = load().ev.filter(e => e.t === 'n' && e.y >= 2021), want = [ev.length, ...['m', 'x', 'c'].map(k => ev.filter(e => e[k]).length)].join();
+    const want = headline({ t: 'n', y: [2021, 2026] });
     check(await kpi(p) === want, `board ${n} with a topic and a period: its numbers`, `${await kpi(p)}, not ${want}`); await looks(p, `board ${n} with a topic and a period`); await done(`board ${n} with a selection`);
   }),
+  async () => {
+    const { p, done } = await open(1, LAPTOP), b = p.locator('.kpi button'), on = () => p.locator('.kpi button[aria-pressed=true]').count();
+    for (const [i, k] of ['m', 'x', 'c'].entries()) { await b.nth(i + 1).click(); check(await kpi(p) === headline({ k }) && await b.nth(i + 1).getAttribute('aria-pressed') === 'true' && await on() === 1, `a headline number keeps its own events (${k})`, await kpi(p)); }
+    await b.nth(3).click(); check(await kpi(p) === REF[1] && await b.nth(0).getAttribute('aria-pressed') === 'true', 'the same number again brings all of them back', await kpi(p));
+    for (const [n, w] of [[2, 4], [3, 4], [4, 0], [5, 0]]) { await p.locator('nav button').nth(n - 1).click(); check(await b.count() === w, `board ${n}: ${w} of the headline numbers are buttons`, await b.count()); } await done('the headline numbers');
+  },
+  /* the link, made: in a tab of its own, in a frame that is refused the newer clipboard, and where neither way works */
+  ...['api', 'hand', 'none'].map(mode => async () => {
+    const { p, done } = await open(1, LAPTOP, { before: [CLIPBOARD, mode] }), who = `the link (${mode})`, copy = p.locator('#copy');
+    check(await copy.isHidden(), `${who}: nothing to copy while nothing is selected`);
+    await p.locator('.kpi button').nth(3).click(); await p.locator('.yrs button[data-v="2021"]').click(); await p.locator('.yrs button[data-v="2026"]').click(); await copy.click();
+    await p.waitForFunction(() => document.querySelector('#tip').style.display === 'block');
+    const is = await p.evaluate(() => { const r = document.querySelector('#tip').getBoundingClientRect(); return { got: __copied.join(), says: document.querySelector('#tip').textContent, at: document.activeElement.id, left: document.querySelectorAll('textarea').length, in: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, hash: location.hash }; });
+    check(is.got === (mode === 'none' ? '' : `${mode} ${PUBLISHED}#1:k=c,y=2021-2026`), `${who}: the published address with the selection`, is.got);
+    check(is.says === (mode === 'none' ? SAID.failed : SAID.done) && is.in, `${who}: the page says what happened, beside the button`, JSON.stringify(is));
+    check(is.at === 'copy' && !is.left && is.hash === '#1', `${who}: the button keeps the focus, nothing is left behind, the address is the board's`, JSON.stringify(is)); await done(who);
+  }),
+  /* the link, opened: what it selects, and what the page passes over. The opening is allowed to play, and must not */
+  ...[
+    ['#1:k=c,y=2021-2026', 1, { k: 'c', y: [2021, 2026] }], ['#1:k=x,t=b,mo=12,l=em,y=2020-2025', 1, { k: 'x', t: 'b', mo: 12, l: 'em', y: [2020, 2025] }], ['#1%3Ak%3Dc%2Cy%3D2021-2026', 1, { k: 'c', y: [2021, 2026] }],
+    ['#2:y=2023,lens=x', 2, { y: [2023, 2023] }, 'x'], ['#3:t=n', 3, { t: 'n' }], ['#1:k=m,y=2026-2021,t=zz', 1, { k: 'm' }],
+    ['#1:k=iso,t=zz,mo=13,l=constructor,y=1999-2050,lens=x,toString=1,%', 1, null], ['#1:', 1, null], ['#:k=', 1, null],
+  ].map(([hash, n, sel, lens = 'l']) => async () => {
+    const { p, done } = await open(n, LAPTOP, { hash, motion: sel ? 'no-preference' : 'reduce', before: [CLIPBOARD, 'api'] }), who = `the address ${hash}`; if (sel) await p.waitForTimeout(700);
+    check(await kpi(p) === headline(sel || {}), `${who}: the numbers of its selection`, `${await kpi(p)}, not ${headline(sel || {})}`);
+    check(await p.evaluate(() => location.hash) === '#' + n && await p.locator('#copy').isVisible() === !!sel, `${who}: the address goes back to the board's, and only a selection can be copied`, await p.evaluate(() => location.hash));
+    check(await p.locator(`.lens button[data-v="${lens}"]`).getAttribute('aria-pressed') === 'true', `${who}: board 2's reading is «${lens}»`);
+    if (sel) { await p.locator('#copy').click(); const got = await p.evaluate(() => __copied.join()), again = await open(n, LAPTOP, { hash: got.slice(got.indexOf('#')) }); check(await kpi(again.p) === await kpi(p) && await again.p.locator('.head p').innerHTML() === await p.locator('.head p').innerHTML(), `${who}: copied and opened again, the same selection`, got); await again.done(who + ' again'); }
+    await done(who);
+  }),
+  async () => {
+    // the years played to their end over a chosen topic: it is still chosen, and the bar must say so again
+    const { p, done } = await open(1, LAPTOP, { fake: true }), bar = () => p.evaluate(() => ['#clear', '#copy'].map(q => document.querySelector(q).hidden).join() + (document.querySelector('.head p').textContent.includes('لاختيارك') ? ',said' : ''));
+    await p.selectOption('#topic', 'n'); check(await bar() === 'false,false,said', 'a chosen topic is announced, with «clear» and «copy the link»', await bar());
+    await p.locator('#play').click(); await p.clock.runFor(1150); check(await bar() === 'true,true', 'while the years play, nothing is', await bar());
+    await p.clock.runFor(1100 * 11); check(await bar() === 'false,false,said' && await kpi(p) === headline({ t: 'n' }), 'played to their end, the topic is announced again', await bar() + ' ' + await kpi(p)); await done('a topic played to its end');
+  },
 ];
 
 /* one fault per rule, planted in the built page: [name, board, what is planted, the message that must name it] */
@@ -149,6 +189,7 @@ const FAULTS = [
   ['a card that grows and squeezes its neighbour', 1, css('#ins li{padding-block:2.6rem}'), 'nothing is cut off by its card'],
   ['chart labels grown into each other', 5, css('#lens text{font-size:72px}'), 'no chart label sits on another'],
   ['a stage wider than itself', 2, css('html.fit .foot{width:1700px}'), 'nothing scrolls'],
+  ['a pressed button in the old teal', 2, css('.seg button[aria-pressed=true]{background:var(--teal)!important;color:#FFF!important}'), 'every pressed button can be read'],
   ['a picture asked from outside', 4, h => h.replace('</body>', '<img alt="" src="https://example.invalid/x.png"></body>'), 'no console errors or outside requests'],
 ];
 

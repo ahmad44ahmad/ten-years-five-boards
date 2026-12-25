@@ -5,6 +5,7 @@ import { $, $$, el, narrow } from './core/dom.js';
 import { sum, nf, cnt } from './core/format.js';
 import { frame, whenSeen } from './core/frame.js';
 import { open } from './evidence.js';
+import { chosen, readLink, copyLink } from './share.js';
 import { B, FT, LENS, LEAD, MO, KINDS, AGES, KPI, ALL_TOPICS, ALL_EVENTS, NEXT } from '../data/copy.js';
 import { decade } from './boards/decade.js';
 import { flow } from './boards/flow.js';
@@ -28,16 +29,16 @@ const kpis = es => st.b === 3 ? label(KPI.cohorts, [TH.length, TH.filter(t => t.
   : label(KPI.events, [es.length, sum(es, 'm'), sum(es, 'x'), sum(es, 'c')]);
 
 /* The phone view (html without the class "fit") lays the same controls out for a thumb. Its extra parts exist only
-   there: the dock, fixed to the bottom, takes the play button, the years and "clear" out of the filter bar and says what
-   is selected; a last button leads to the next board; the headline numbers double as the event filter. */
+   there: the dock, fixed to the bottom, takes the play button, the years, "clear" and "copy the link" out of the filter
+   bar and says what is selected; a last button leads to the next board. */
 let dock = null, next = null, home = [];
 function phone() {
   if (narrow() === !!dock) return;
   if (dock) { home.forEach(([n, before]) => $('.ctl').insertBefore(n, before)); dock.remove(); next.remove(); dock = next = null; $$('.yrs button').forEach(n => n.removeAttribute('style')); tabs(b => b.n); return; }
   dock = el('div', 'dock', '<div class="sel" hidden><button class="now"></button></div><div class="time"></div>');
   // each control with the node it goes back in front of (the space after it, which never moves)
-  home = ['#clear', '.yrs', '#play'].map(q => [$(q), $(q).nextSibling]);
-  dock.querySelector('.sel').append($('#clear')); dock.querySelector('.time').append($('#play'), $('.yrs'));
+  home = ['#clear', '#copy', '.yrs', '#play'].map(q => [$(q), $(q).nextSibling]);
+  dock.querySelector('.sel').append($('#copy'), $('#clear')); dock.querySelector('.time').append($('#play'), $('.yrs'));
   dock.querySelector('.now').onclick = () => open(desc(), F());
   next = el('button', 'next'); next.onclick = () => go((st.b + 1) % B.length);
   $('.stage').after(next); $('.foot').after(dock);
@@ -45,8 +46,7 @@ function phone() {
 }
 const tabs = f => $$('nav button').forEach((n, i) => { n.innerHTML = f(B[i]); });
 function phoneRender(es) {
-  const all = allYears() && !st.t && st.k === 'all' && !st.mo && !st.l, on = st.b < 3;
-  dock.hidden = !on; dock.querySelector('.sel').hidden = all || st.run;
+  dock.hidden = st.b > 2;
   dock.querySelector('.now').innerHTML = `<b>${cnt(es.length)}</b><span>${desc()}</span>`;
   // the years' bars: the events of each year under the other filters, on one scale
   const by = YS.map(y => F('y').filter(e => e.y === y).length), mx = Math.max(1, ...by);
@@ -59,19 +59,37 @@ function go(i) {
   // on a phone a new board starts at its headline, under the tabs that stay in view
   if (narrow()) scrollTo(0, Math.min(scrollY, $('.top').offsetHeight - $('nav').offsetHeight));
 }
+/* the headline numbers. On boards 1-3 each is a button that keeps its own events alone, and the same one again brings the rest
+   back. Made anew only for a board with other numbers: the one in focus keeps it, and a click that meets a step of the
+   years is not lost */
+let shape = '';
+function numbers(es) {
+  const rows = kpis(es), tap = st.b < 3, now = tap + rows.map(r => r[1]).join();
+  if (now !== shape) {
+    shape = now;
+    $('.kpi').replaceChildren(...rows.map(([, l, o], i) => {
+      const d = el(tap ? 'button' : 'div', o ? 'o' : '', `<b></b><span>${l}</span>`), k = KINDS[i][0];
+      d.setAttribute('aria-atomic', true); if (tap) d.onclick = () => { st.k = st.k === k ? 'all' : k; render(); };
+      return d; }));
+  }
+  rows.forEach(([n], i) => { const d = $('.kpi').children[i], b = d.firstChild; if (b.textContent !== String(n)) b.textContent = n; if (tap) d.setAttribute('aria-pressed', st.k === KINDS[i][0]); });
+}
+/* what says that something is selected: the lead paragraph, "clear", "copy the link" and the dock's line. On its own because
+   the years, once played to their end, leave the drawing as it is but may leave a topic chosen */
+function marks() {
+  const still = st.run && !st.b; // board 1 while it plays: nobody has selected anything
+  $('.head p').innerHTML = !narrow() && !still && st.b < 3 && desc() !== ALL_EVENTS ? 'العنوان يصف العقد كله، والأرقام الآن لاختيارك: ' + desc() + '.' : B[st.b].p;
+  $('#clear').hidden = still || !chosen(); $('#copy').hidden = st.run || !chosen(); if (dock) dock.querySelector('.sel').hidden = st.run || !chosen();
+}
 function render() {
   phone();
-  const b = B[st.b], es = F(), slim = narrow(), still = st.run && !st.b; // board 1 while it plays: nobody has selected anything
-  $('h1').innerHTML = st.b === 1 ? LENS[st.lens].h : b.h; $('.head p').innerHTML = !slim && !still && st.b < 3 && desc() !== ALL_EVENTS ? 'العنوان يصف العقد كله، والأرقام الآن لاختيارك: ' + desc() + '.' : b.p; $('.foot').innerHTML = FT[st.b];
+  const b = B[st.b], es = F();
+  $('h1').innerHTML = st.b === 1 ? LENS[st.lens].h : b.h; $('.foot').innerHTML = FT[st.b];
   $$('nav button').forEach((n, i) => n.setAttribute('aria-current', i === st.b)); $$('[data-on]').forEach(n => n.style.display = n.dataset.on.split(' ').includes(String(st.b)) ? '' : 'none');
   const press = (q, f) => $$(q + ' button').forEach(n => n.setAttribute('aria-pressed', f(n.dataset.v)));
   press('.lens', v => v === st.lens); press('.age', v => (v === '1') === st.age); press('.kind', v => v === st.k); press('.yrs', v => +v >= st.y0 && +v <= st.y1); $('.yrs').classList.toggle('all', allYears()); $('#topic').value = st.t;
-  $('#list').textContent = 'اعرض الأحداث (' + es.length + ')'; $('#clear').hidden = still || allYears() && !st.t && st.k === 'all' && !st.mo && !st.l;
-  $('.kpi').replaceChildren(...kpis(es).map(([n, l, o], i) => {
-    const tap = slim && st.b < 3, k = tap && KINDS[i][0], d = el(tap ? 'button' : 'div', o ? 'o' : '', `<b>${n}</b><span>${l}</span>`);
-    if (tap) { d.setAttribute('aria-pressed', st.k === k); d.onclick = () => { st.k = st.k === k ? 'all' : k; render(); }; }
-    return d; }));
-  if (slim) phoneRender(es);
+  $('#list').textContent = 'اعرض الأحداث (' + es.length + ')';
+  numbers(es); marks(); if (narrow()) phoneRender(es);
   DRAW[st.b]();
 }
 /* a year button: from the whole decade it picks one year; a second year makes a range; the same year again resets */
@@ -111,7 +129,7 @@ function play(by, tick = TICK) {
   if (st.grow && !allYears()) st.y1++; else { st.y0 = 2016; st.y1 = 2016; resetSeen(); }
   // aria-busy: a screen reader is told the numbers once the years stop, not at every step
   st.grow = st.run = true; render(); $('#play').textContent = STOP; $('#play').classList.toggle('run', narrow()); $('.kpi').setAttribute('aria-busy', 'true');
-  const run = () => { wait = null; timer = setInterval(() => { if (st.y1 >= 2026) return stop(); st.y1++; render(); }, tick); };
+  const run = () => { wait = null; timer = setInterval(() => { if (st.y1 >= 2026) { stop(); return marks(); } st.y1++; render(); }, tick); };
   // on a phone the first year is drawn at once, then the chart is brought between the tabs and the dock, then the years go on
   if (by && narrow()) wait = frame(FRAME[st.b], run); else run();
 }
@@ -120,7 +138,8 @@ function play(by, tick = TICK) {
    waits, the whole decade drawn, until the clock has been scrolled into view, and is dropped if the reader has played or
    picked the years before that. */
 const INTRO = 'ten-years-intro';
-const taken = () => { if (!unwatch) return; unwatch(); unwatch = null; try { sessionStorage.setItem(INTRO, 1); } catch { /* a private window may refuse: the button must still work */ } };
+const spent = () => { try { sessionStorage.setItem(INTRO, 1); } catch { /* a private window may refuse: the button must still work */ } };
+const taken = () => { if (!unwatch) return; unwatch(); unwatch = null; spent(); };
 function intro() {
   const slim = narrow();
   try { if (sessionStorage.getItem(INTRO)) return; if (!slim || st.b) sessionStorage.setItem(INTRO, 1); } catch { return; }
@@ -154,13 +173,14 @@ export function initControls() {
   $('#topic').append(...[['', ALL_TOPICS], ...TP.map(t => [t, D.names[t]])].map(([v, l]) => new Option(l, v))); $('#topic').onchange = ev => { st.t = ev.target.value; render(); };
   $('#list').onclick = () => open(desc(), F());
   $('#clear').onclick = () => { stop(); Object.assign(st, { grow: false, y0: 2016, y1: 2026, t: '', k: 'all', mo: 0, l: '' }); render(); };
-  $('#play').onclick = play; dragYears();
+  $('#copy').onclick = copyLink; $('#play').onclick = play; dragYears();
   // arrows move between boards (in RTL, left is next); not while the dialog or a select has the keys
   addEventListener('keydown', ev => { if ($('#dlg').open || /SELECT|INPUT/.test(ev.target.tagName)) return; const d = { ArrowLeft: 1, ArrowRight: -1 }[ev.key]; if (d && B[st.b + d]) go(st.b + d); });
   // the stage's size changes with the frame (and with portrait/landscape): redraw the board on screen once a frame
   // on a phone only the width counts: the height is the drawing's own
   let rs = 0, size = ''; const watch = new ResizeObserver(([{ contentRect: r }]) => { const now = narrow() ? 'w' + r.width : r.width + 'x' + r.height; if (now === size) return; size = now; cancelAnimationFrame(rs); rs = requestAnimationFrame(() => narrow() === !!dock ? DRAW[st.b]() : render()); });
   // the stage is watched only from the first draw on: a draw inside the observer's own frame is an error in the console
-  // the first draw waits for the fonts, so every measured label has its final width; #2 .. #5 opens that board
-  document.fonts.ready.then(() => go(Math.min(4, Math.max(0, (parseInt(location.hash.slice(1)) || 1) - 1)))).then(() => { watch.observe($('.stage')); intro(); });
+  // the first draw waits for the fonts, so every measured label has its final width; #2 .. #5 opens that board, and a link
+  // may bring a selection with it (share.js): the opening, which starts the years from 2016, would wipe it out
+  document.fonts.ready.then(() => { const b = readLink(); if (chosen()) spent(); go(b); }).then(() => { watch.observe($('.stage')); intro(); });
 }

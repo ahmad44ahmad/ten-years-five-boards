@@ -24,6 +24,8 @@ export const FT = [SRC + RULE + ED + LD, SRC + ED + LD + ' النسب وصف ل�
 
 /* the phone view's last button, after each board */
 export const NEXT = { next: 'اللوحة التالية', first: 'اللوحة الأولى' };
+/* what the page answers when the link to the selection has been copied, or could not be */
+export const SHARE = { done: 'نُسخ رابط العرض', failed: 'تعذّر نسخ الرابط' };
 
 /* the filter bar */
 export const KINDS = [['all', 'كل الأحداث'], ['m', 'نقاط فارقة'], ['x', 'التقاء الإمارة بالوزارة'], ['c', 'تخص المركز']];

@@ -120,14 +120,19 @@ async function settle(p, fake) {
 }
 const DOM = () => {
   const ser = n => {
-    if (n.nodeType === 3) return n.data;
+    if (n.nodeType === 3) return n.nextSibling?.id === 'copy' ? null : n.data;
     if (n.nodeType !== 1 || n.tagName === 'SCRIPT') return null;
     // a board that is not on screen is not compared: v1 itself sometimes draws board 1 there before the first go()
     if (n.matches('section.board') && n.id !== 'b' + document.body.dataset.b) return { t: 'SECTION', a: { id: n.id }, c: [] };
+    // since version 3: "copy the link", with the space before it, is new
+    if (n.id === 'copy') return null;
     const o = { t: n.tagName, a: {} }, cs = getComputedStyle(n);
     for (const at of n.attributes) if (!(n.id === 'play' && (at.name === 'data-on' || (at.name === 'style' && document.body.dataset.b === '0')))) o.a[at.name] = at.value;
     // the drawn colours, opacity and type of every element, exact: what pixels compared with a tolerance cannot prove
     o.s = ['color', 'background-color', 'border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color', 'fill', 'stroke', 'opacity', 'fill-opacity', 'stroke-opacity', 'font-family', 'font-size', 'font-weight', 'visibility'].map(k => cs.getPropertyValue(k)).join('|');
+    // since version 3: a pressed button of the filter bar has colours that can be read, and the headline numbers are buttons
+    if (n.matches('.seg button[aria-pressed=true]') && !n.closest('.yrs.all')) o.s = 'pressed';
+    if (n.parentElement?.matches('.kpi')) { o.t = 'DIV'; delete o.a['aria-pressed']; delete o.a['aria-atomic']; }
     if (n.tagName === 'SELECT') o.v = n.value;
     if (n.tagName === 'DIALOG') o.open = n.open;
     o.c = [...n.childNodes].map(ser).filter(x => x !== null);
@@ -136,11 +141,12 @@ const DOM = () => {
   return { html: [document.documentElement.className, document.documentElement.getAttribute('style')], hash: location.hash, body: ser(document.body), tip: ser(document.getElementById('tip')), kpi: [...document.querySelectorAll('.kpi b')].map(b => b.textContent), dlg: document.querySelectorAll('#dl li').length };
 };
 
-/* What the laptop stage gained after v1, and so is left out of the comparison. Board 1's filter bar gained the play
-   button, which moves its neighbours: its pixels are masked, its DOM is still compared but for the button's own style and
-   data-on. The navy bar runs on beside the stage: that is switched off here, with the body's clipping put back, which
+/* What the laptop stage gained after v1, and so is left out of the comparison. The filter bar gained the play button on
+   board 1, which moves its neighbours, readable pressed buttons and "copy the link": its pixels are masked, its DOM is still
+   compared but for the exceptions named in DOM above. The headline numbers are buttons, compared as they were but for the
+   line under the pressed one, which is switched off here. The navy bar runs on beside the stage: that is switched off here, with the body's clipping put back, which
    draws the one column of pixels where they meet as v1 does. play.mjs checks both. */
-const SHOT = p => ({ animations: 'disabled', caret: 'hide', mask: [p.locator('body[data-b="0"] .ctl')], style: 'html.fit body{overflow:hidden!important}html.fit .top{border-image:none!important}' });
+const SHOT = p => ({ animations: 'disabled', caret: 'hide', mask: [p.locator('.ctl')], style: 'html.fit .kpi>::after{display:none!important}html.fit body{overflow:hidden!important}html.fit .top{border-image:none!important}' });
 
 async function run(browser, url, sc) {
   const ctx = await browser.newContext({ viewport: { width: sc.vp[0], height: sc.vp[1] }, deviceScaleFactor: 1, reducedMotion: 'reduce', locale: 'ar-SA', timezoneId: 'Asia/Riyadh' });
