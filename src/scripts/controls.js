@@ -181,6 +181,10 @@ export function initControls() {
   $('#copy').onclick = copyLink; $('#play').onclick = play; dragYears(); initPrint(each);
   // arrows move between boards (in RTL, left is next); not while a dialog or a select has the keys
   addEventListener('keydown', ev => { if ($('dialog[open]') || /SELECT|INPUT/.test(ev.target.tagName)) return; const d = { ArrowLeft: 1, ArrowRight: -1 }[ev.key]; if (d && B[st.b + d]) go(st.b + d); });
+  // printed from a phone or a narrow window: fit-stage.js puts the stage up for the paper, and the boards are drawn for it; then the column is
+  // back, where the reader was. Its listener came first
+  let was = [0]; addEventListener('beforeprint', () => { was = [scrollY, document.activeElement]; });
+  matchMedia('print').addEventListener('change', ev => { if (narrow() === !!dock) return; render(); if (!ev.matches) { was[1]?.focus({ preventScroll: true }); scrollTo(0, was[0]); } });
   // the stage's size changes with the frame (and with portrait/landscape): redraw the board on screen once a frame
   // on a phone only the width counts: the height is the drawing's own
   let rs = 0, size = ''; const watch = new ResizeObserver(([{ contentRect: r }]) => { const now = narrow() ? 'w' + r.width : r.width + 'x' + r.height; if (now === size) return; size = now; cancelAnimationFrame(rs); rs = requestAnimationFrame(() => narrow() === !!dock ? DRAW[st.b]() : render()); });

@@ -99,7 +99,7 @@ async function suite(browser, url, { views = VIEWS, boards = [1, 2, 3, 4, 5, 0 /
     if (shots && (bad.length > was || log.length || SHOTS)) await shot();
     await done(who);
   }));
-  if (boards.includes(0)) jobs.push(...PAPER({ open, check, kpi }));
+  if (boards.includes(0)) jobs.push(...PAPER({ open, check, kpi }), ...(acts ? NARROW({ open, check, calm }) : []));
   if (acts) jobs.push(...ACTS({ browser, open, check, looks, reads, kpi, dlg, calm }));
   // a few pages at a time: all at once would starve a small machine. A step that cannot be taken at all (a button that is not
   // there) is a failure of its own, and the rest still run
@@ -113,7 +113,7 @@ const ASKED = () => { window.__asked = 0; window.print = () => { window.__asked+
 const unlike = (a, b) => { const p = PNG.sync.read(a), q = PNG.sync.read(b); let n = 0; for (let i = 0; i < 1560 * 898 * 4; i += 4) if ([0, 1, 2].some(c => Math.abs(p.data[i + c] - q.data[i + c]) > 8)) n++; return n; };
 /* the page as the reader has it: the board on screen with its frame, what has the focus, the address, how far it is scrolled */
 const STANDING = () => {
-  const own = document.body.cloneNode(true); own.querySelectorAll('.board').forEach(s => { if (s.id !== 'b' + document.body.dataset.b) s.remove(); }); own.querySelectorAll('[style=""]').forEach(n => n.removeAttribute('style'));
+  const own = document.body.cloneNode(true); own.querySelectorAll('.board').forEach(s => { if (s.id !== 'b' + document.body.dataset.b) s.remove(); }); [own, ...own.querySelectorAll('[style=""]')].forEach(n => n.getAttribute('style') || n.removeAttribute('style'));
   return [own.outerHTML, document.activeElement.id, location.hash, scrollX, scrollY, document.documentElement.className, document.querySelectorAll('.sheets,article').length];
 };
 const PAPER = ({ open, check, kpi }) => [
@@ -142,6 +142,25 @@ const PAPER = ({ open, check, kpi }) => [
   const now = await p.evaluate(STANDING); check(now.join('\n') === was.join('\n'), `${who}: and then the page stands as it was`, now.map((x, i) => x === was[i] ? '' : i ? `${was[i]} -> ${x}` : 'the board').filter(Boolean).join(' | '));
   const one = pagesOf(await p.pdf({ preferCSSPageSize: true })); check(one.length === 1 && one[0].words === own[n - 1].pdf[0].words, `${who}: and Ctrl+P prints one page again`, one.length); await done(who);
 });
+
+/* Ctrl+P from a window that has the column: the paper is that of the stage, by its words in the PDF and by the size every drawing was made for (words alone
+   do not see a clock drawn small), and then the reader has the page as it was. Printed while the years play, nothing is caught fading in */
+const DRAWN = () => [...document.querySelectorAll(`#b${document.body.dataset.b} svg`)].map(s => { const r = s.getBoundingClientRect(), q = document.body.getBoundingClientRect(); return [s.id, s.getAttribute('viewBox'), ...[r.x - q.x, r.y - q.y, r.width, r.height].map(Math.round)].join(' '); }).join(' | ');
+const NARROW = ({ open, check, calm }) => [
+  ...[1, 2, 3, 4, 5].map(n => async () => {
+    const paper = async p => { await p.emulateMedia({ media: 'print' }); await calm(p); const d = await p.evaluate(DRAWN); await p.emulateMedia({ media: null }); await calm(p); return d; }, take = async view => {
+      const { p, done } = await open(n, view); if (n < 4) await p.selectOption('#topic', 'n'); await p.locator('nav button').nth(n - 1).focus(); await p.evaluate(() => scrollTo(0, 300)); await calm(p);
+      const was = await p.evaluate(STANDING), pdf = pagesOf(await p.pdf({ preferCSSPageSize: true })), now = (await calm(p), await p.evaluate(STANDING)), drawn = await paper(p); await done(`board ${n} printed from ${view.join('x')}`); return { pdf, drawn, moved: now.map((x, i) => x === was[i] ? '' : i ? `${was[i]} -> ${x}` : 'the board').filter(Boolean).join(' | ') };
+    }, want = await take([1560, 900]);
+    for (const view of [[1000, 700], [390, 664]]) { const is = await take(view), who = `board ${n} printed from a window of ${view.join('x')}`;
+      check(is.pdf.length === 1 && is.pdf[0].size === PAGE && is.pdf[0].words === want.pdf[0].words && is.pdf[0].words.length > 800, `${who}: one page, with the words of the stage`, `${is.pdf.length} of ${is.pdf[0].size}, ${is.pdf[0].words.length} letters, not ${want.pdf[0].words.length}`);
+      check(is.drawn === want.drawn, `${who}: every drawing made for the stage`, `${is.drawn}, not ${want.drawn}`); check(!is.moved, `${who}: and then the page stands as it was`, is.moved); }
+  }),
+  async () => {
+    const { p, done } = await open(1, [1000, 700], { motion: 'no-preference', fake: true }); await p.locator('#play').click(); await p.clock.runFor(4000); await p.emulateMedia({ media: 'print' });
+    const is = await p.evaluate(() => [document.querySelectorAll('#clock .ring').length, document.getAnimations().filter(a => a.effect.target.matches('.ring')).length].join()); check(is === '12,0', 'printed while the years play: the new ring stands whole on the paper', is); await done('a narrow window printed while the years play');
+  },
+];
 
 /* what a reader does on the laptop stage; compare.mjs watched these against v1 before it left npm test */
 const LAPTOP = [1366, 768];

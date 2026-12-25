@@ -1,4 +1,6 @@
-@media print{@page{size:1560px 900px;margin:0}html,body{height:898px;overflow:hidden}body{-webkit-print-color-adjust:exact;print-color-adjust:exact}.ctl,.print{visibility:hidden}#tip{display:none!important}}
+@media print{@page{size:1560px 900px;margin:0}html,body{height:898px;overflow:hidden}body{-webkit-print-color-adjust:exact;print-color-adjust:exact}.ctl,.print{visibility:hidden}#tip{display:none!important}
+/* a board drawn for the paper, as from a narrow window, must not be printed at the first moment of what fades in */
+.ring,.pop{animation:none!important}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 /* the five boards on five pages (print.js): copies of them after the body, which stays where it was at its own size, unseen: a drawing whose size
    changed would be drawn anew in the middle of the printing. Nothing moves in a copy: what fades in on the screen would be printed at its first moment */

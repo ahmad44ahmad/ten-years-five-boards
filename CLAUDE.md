@@ -121,6 +121,8 @@ How `diff:v1` compares:
   what then stands on the stage into an `article` of `.sheets`, beside the body. The order is the rule: the reader's board is put back first, the copies come in last, and
   nothing is drawn while they are there, for `$$()` would find them. So whatever styles the body for a board must serve the copy: `:is(body,article)[data-b…]`.
 - An id that a drawing refers to (`url(#…)`) must be renamed in the copy (`sheet()` does it for `clipPath`): found twice, the first counts, and that one is hidden.
+- On paper the page is always the stage at its own size (`paper` in fit-stage.js), also from a phone or a narrow window: `render()` runs at the
+  change of medium, both ways (`initControls`). What only the column has must be gone by then, and be back after it.
 - The copies leave at `afterprint`, or at the next press or key. Board 2's pin stays out of the five pages (`unpinned()`, flow.js), and is in Ctrl+P's.
 - In a frame the button is a link (`aim()` renews it at every `render()`): `print()` may be refused there without a word. It is why a link's selection is read on boards 4 and 5 too.
 - `verify` holds each of the five pages to what Ctrl+P prints of its board: the same words, read out of the two PDFs (`pagesOf()`, figures.mjs), and the same picture.
