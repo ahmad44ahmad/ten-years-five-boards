@@ -18,17 +18,25 @@ export const frame = (what, start) => {
   const y = target(what);
   if (Math.abs(scrollY - y) <= NEAR) { start(); return null; }
   if (matchMedia('(prefers-reduced-motion:reduce)').matches) { scrollTo(0, y); start(); return null; }
-  let t = 0, was = scrollY, looks = 0, held = false;
-  const touch = () => { held = true; }, off = () => { clearTimeout(t); removeEventListener('scrollend', end); removeEventListener('touchstart', touch); }, there = () => Math.abs(scrollY - y) <= 2, go = () => { off(); start(); };
+  let t = 0, was = scrollY, looks = 0, stood = 0, held = false, over = false;
+  const touch = () => { held = true; }, there = () => Math.abs(scrollY - y) <= 2, go = () => { off(); start(); };
+  const off = () => { over = true; clearTimeout(t); removeEventListener('scrollend', end); removeEventListener('touchstart', touch); };
   const end = () => { if (there()) go(); }; // the end of an earlier glide is not this one's
+  // look in a drawn frame: a busy phone that draws none tells an old place, and what it has glided meanwhile is added to the place a jump gives
+  const later = (f, ms) => { t = setTimeout(() => requestAnimationFrame(() => { if (!over) f(); }), ms); };
   // not every Safari has scrollend: after 420 ms, look, and look again while the page still moves. A glide that never began, or stopped on
   // its way (a busy phone), is ended here, so that the years never go on out of sight; a finger that has taken the page keeps it
   const look = () => {
-    if (!there() && Math.abs(scrollY - was) >= 1 && ++looks <= 5) { was = scrollY; t = setTimeout(look, 100); return; }
-    if (!there() && !held) scrollTo(0, y);
-    go();
+    if (!there() && Math.abs(scrollY - was) >= 1 && ++looks <= 5) { was = scrollY; later(look, 100); return; }
+    if (there() || held) { go(); return; }
+    removeEventListener('scrollend', end); looks = 0; settle();
   };
-  addEventListener('scrollend', end); addEventListener('touchstart', touch, { passive: true }); t = setTimeout(look, 420); scrollTo({ top: y, behavior: 'smooth' });
+  // a jump into a glide that still runs may land beyond the place: jump again until the page has stood there at two looks, ten jumps at most
+  const settle = () => {
+    if (there()) { if (++stood === 2) { go(); return; } } else { if (held || ++looks > 10) { go(); return; } stood = 0; scrollTo(0, y); }
+    later(settle, 50);
+  };
+  addEventListener('scrollend', end); addEventListener('touchstart', touch, { passive: true }); later(look, 420); scrollTo({ top: y, behavior: 'smooth' });
   return off;
 };
 /* call f once this share of the drawing, or as much as the band can hold, has come to stand in the band: a page that still glides by

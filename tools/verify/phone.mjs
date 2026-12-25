@@ -241,12 +241,27 @@ const TAKEN = { 'a play to its end': p => p.locator('#play').tap().then(() => pl
 /* The chart that plays, brought between the tabs and the dock. The page writes down every step it draws, and where the chart stood in that
    very moment: a slow machine cannot make the check miss one, or see it late. Options: visited (the opening is spent), pace (the steps
    faster or slower than they are), old (an older Safari: no scrollend, nothing that keeps the page in place when a line above it comes or
-   goes), stuck (a glide that stops after its first pixel) */
-const WATCH = ([svg, card, key, { visited = true, pace = 1, old, stuck }]) => {
+   goes), stuck (a glide that stops after its first pixel), busy (a phone with its hands full: the glide starts 250 ms late, then one long frame
+   hides it until after the look at 420 ms; what fell due meanwhile runs first, and the next frame comes that many ms later. Chromium then adds
+   the way it has glided unseen to wherever a jump has put the page), past (the first jump lands that far beyond its place, in any engine),
+   grab (and a finger takes the page there) */
+const WATCH = ([svg, card, key, { visited = true, pace = 1, old, stuck, busy, past, grab }]) => {
   if (location.protocol === 'about:') return;
   const every = window.setInterval, to = window.scrollTo; window.setInterval = (f, ms) => every(f, ms / pace);
   if (visited) sessionStorage.setItem(key, 1);
-  window.__glides = 0; window.scrollTo = (...a) => { const glide = a[0]?.behavior === 'smooth'; if (glide) __glides++; if (glide && stuck) to.call(window, 0, scrollY + 1); else to.apply(window, a); };
+  window.__glides = 0; window.scrollTo = (...a) => {
+    const glide = a[0]?.behavior === 'smooth'; if (glide) { __glides++; __aim = a[0].top; }
+    if (glide && stuck) to.call(window, 0, scrollY + 1); else if (!glide && __glides && past) { to.call(window, 0, a[1] + past); past = 0; if (grab) document.querySelector('.stage').dispatchEvent(new Event('touchstart', { bubbles: true })); } else to.apply(window, a);
+    if (glide && busy) hog();
+  };
+  /* __far: the furthest the page was seen before the years went on */
+  window.__aim = window.__far = 0; addEventListener('scroll', () => { if (__steps.length < 3) __far = Math.max(__far, Math.round(scrollY)); });
+  const due = new Map(), set = window.setTimeout, clear = window.clearTimeout, spin = until => { while (performance.now() < until); };
+  if (busy) { window.setTimeout = (f, ms = 0, ...a) => { const id = set(() => { due.delete(id); f(...a); }, ms); due.set(id, { at: performance.now() + ms, f: () => f(...a) }); return id; }; window.clearTimeout = id => { due.delete(id); clear(id); }; }
+  const hog = () => {
+    const t0 = performance.now(), { port1, port2 } = new MessageChannel(), overdue = () => { for (const [id, x] of [...due]) if (performance.now() >= x.at) { clearTimeout(id); x.f(); } };
+    port1.onmessage = () => { const end = performance.now() + busy; do overdue(); while (performance.now() < end); }; spin(t0 + 250); requestAnimationFrame(() => requestAnimationFrame(() => { port2.postMessage(0); spin(t0 + 440); }));
+  };
   if (old) { addEventListener('scrollend', e => e.stopImmediatePropagation(), true); addEventListener('DOMContentLoaded', () => document.head.append(Object.assign(document.createElement('style'), { textContent: '*{overflow-anchor:none!important}' }))); }
   window.__steps = []; window.__now = () => {
     const q = s => document.querySelector(s).getBoundingClientRect(), s = q(svg), c = q(card), sticky = getComputedStyle(document.querySelector('.top')).position === 'sticky';
@@ -297,11 +312,23 @@ function framing(browser, tag, size) {
       const { p, done } = await page(n); await fresh(p); await p.evaluate(() => new Promise(r => { const b = document.querySelector('#play'); b.click(); setTimeout(() => { b.click(); r(); }, 90); })); await p.waitForTimeout(TICKS[n] + 1100); const s = await p.evaluate(() => __steps), z = await nowAt(p);
       check(s.length === 2 && !z.run && z.kpi === FIRST[n], who(n, 'a second press while the page is on its way calls the start off'), `${s.length} steps, ${say(z)}`);
       await fresh(p); await p.locator('#play').tap(); await steps(p, 3); await p.locator('nav button').nth(n % 5).tap(); await p.waitForTimeout(TICKS[n] + 300); check(!(await nowAt(p)).run, who(n, 'and leaving the board ends it')); await done();
+      // and pressed in the moment between a look's clock and the frame it waits for
+      const q = await page(n, { stuck: true }); await fresh(q.p); const late = await q.p.evaluate(() => new Promise(r => { const b = document.querySelector('#play'), raf = window.requestAnimationFrame; b.click(); window.requestAnimationFrame = f => { window.requestAnimationFrame = raf; const id = raf(f); b.click(); r(true); return id; }; setTimeout(r, 3000, false); }));
+      await q.p.waitForTimeout(TICKS[n] + 300); const w = await nowAt(q.p); check(late && !w.run && w.kpi === FIRST[n], who(n, 'nor does a look that was already due start them after the second press'), `${late ? 'pressed' : 'no look came'}, ${say(w)}`); await q.done();
     },
     async () => {
       const { p, done } = await page(n, { motion: 'reduce' }); const z = await p.evaluate(() => { document.querySelector('#play').click(); return __now(); }); check(z.run && z.kpi === FIRST[n] && framed(n, z), who(n, 'with reduced motion the page is at the chart in the same moment'), say(z)); await done();
       const q = await page(n, { stuck: true }); await fresh(q.p); await q.p.locator('#play').tap(); const s = await steps(q.p, 3); check(framed(n, s[2]), who(n, 'and where the glide stops on its way, it is there before the years go on'), say(s[2])); await q.done();
       const h = await page(n, { stuck: true }); await fresh(h.p); await h.p.evaluate(() => { document.querySelector('#play').click(); document.querySelector('.stage').dispatchEvent(new Event('touchstart', { bubbles: true })); }); const u = await steps(h.p, 3); check(u[2].y === 1, who(n, 'but a finger that has taken the page keeps it'), say(u[2])); await h.done();
+    },
+    ...[1, 200].map(busy => async () => {
+      const { p, done } = await page(n, { busy }); await fresh(p); await p.locator('#play').tap(); const s = await steps(p, 3), [aim, far] = await p.evaluate(() => [__aim, __far]);
+      check(framed(n, s[2]), who(n, `on a busy phone too the page stands at the chart before the years go on, the next frame ${busy} ms after the look`), `aimed at ${aim}: ${say(s[2])}`);
+      check(far <= aim + 3, who(n, `and is never seen beyond it, the next frame ${busy} ms after the look`), `aimed at ${aim}, seen at ${far}`); await done();
+    }),
+    async () => {
+      const { p, done } = await page(n, { stuck: true, past: 200 }); await fresh(p); await p.locator('#play').tap(); const s = await steps(p, 3); check(framed(n, s[2]), who(n, 'a jump that lands beyond the chart is set right before the years go on'), `aimed at ${await p.evaluate(() => __aim)}: ${say(s[2])}`); await done();
+      const g = await page(n, { stuck: true, past: 200, grab: true }); await fresh(g.p); await g.p.locator('#play').tap(); const u = await steps(g.p, 3), at = await g.p.evaluate(() => __far); check(u[2].y === at && !framed(n, u[2]), who(n, 'unless a finger has taken the page there'), `${at}: ${say(u[2])}`); await g.done();
     },
   ]);
   const opening = [

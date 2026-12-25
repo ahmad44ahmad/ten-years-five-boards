@@ -123,6 +123,7 @@ How `diff:v1` compares:
 - On the phone `#play` first draws the first year, then brings the chart into the band between the tabs and the dock, then
   lets the years go on (`core/frame.js`, the same file in the labour dashboard: change both). The opening waits until 70%
   of the clock has come to rest there, and never scrolls by itself. `phone.mjs` checks both (`--only framing`).
+  It reads where the page stands only in a drawn frame: a busy phone tells an old place, and Chromium adds what it has glided since to a jump.
 - `compare.mjs` leaves out by name what the laptop stage gained after v1 (`SHOT`, `DOM`): the filter bar's pixels, the pressed
   buttons' colours, the numbers as buttons, `#copy`, `#ctx`, `#pin` with `aria-pressed` in the chart of board 2, the navy bar's run to the window's edges. Never widen the tolerance.
 - The phone view is judged by `phone.mjs`: no sideways scroll, no label on another, no text under 12 px, every figure
