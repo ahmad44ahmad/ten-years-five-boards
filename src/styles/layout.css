@@ -29,7 +29,6 @@ body[data-b="0"] .kpi .o b{color:var(--or)}
 /* boards 1-3: each number filters to its events; the line under the pressed one takes no room (the phone marks its cards) */
 @media screen{.fit .kpi>[aria-pressed]{position:relative}.fit .kpi>[aria-pressed=true]::after{content:"";position:absolute;inset:auto 0 -.35rem;height:3px;background:currentColor}.fit .kpi>[aria-pressed]:hover span{text-decoration:underline;text-underline-offset:.3em}}
 .hh{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
-.yc .yd{flex:1;min-height:0}
 .ctl{display:flex;flex-wrap:wrap;gap:.5rem 1.1rem;align-items:center;padding:.35rem 2rem .7rem;font-size:var(--s)}
 .seg{display:flex;background:var(--ctl);border-radius:6px;box-shadow:inset 0 0 0 1px var(--rule)}
 .seg button{padding:.35rem .7rem;border-radius:6px}

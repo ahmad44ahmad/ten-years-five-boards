@@ -103,7 +103,19 @@ export const COHORT = {
   list: (v, n, o, k) => `كل أحداث ${form(v, 'برنامج واحد', 'برنامجين', 'برامج', 'برنامجاً', 'برنامج')} من ${n} ${AGE(k)}` + (k ? `، ${EXACT(o, k)}` : ''),
 };
 
-/* board 5: the emirate's published plans. These figures are not in the register: units are drawn one square each */
+/* board 5: the button that leads from the year's card to the register's own events, and the title of the list it opens. The register is
+   another count than the board's: the note under the button says so */
+export const MEET = { button: n => `التقاء الإمارة بالوزارة في سجل القطاع (${n})`, note: 'حصر مستقل عن جدول هذه اللوحة', list: y => `التقاء الإمارة بالوزارة في سجل القطاع، ${y}` };
+export const CLASSES = 'أبرز التصنيفات';
+
+/* the window of events: what sifts it, and what it says of a source. OFFICIAL = the accounts and sites of the emirate, the ministry, its
+   minister and the Saudi Press Agency, as events.json names them (e.s) */
+export const FIND = { find: 'ابحث في الأحداث', points: n => `النقاط الفارقة (${n})`, shown: (k, n) => `المعروض: ${k} من ${n}`, none: 'لا حدث يطابق البحث' };
+export const OFFICIAL = ['Emara_Albaha', 'HRSD_SA', 'SPAregions', 'واس', 'hrsd.gov.sa', 'Ahmed_S_Alrajhi'], SOURCE = ['مصدر علني آخر', 'مصدر رسمي'];
+
+/* board 5: the emirate's published plans. Units are drawn one square each. These figures come from the analysis workbook that the board's
+   footer names (its sheet «المؤشرات الاستراتيجية»), and the register holds each of them among the rows outside the approved list of 242, but for
+   the forum's two, which are in it. check-copy.mjs holds them to a table typed by hand, each with its rows */
 export const PLANS = {
   units: [
     ['استراتيجية الإمارة', 'أُطلقت في 2024، كل مربع وحدة', [[11, 'هدفاً'], [23, 'مؤشراً'], [24, 'مبادرة'], [81, 'مشروعاً']]],
@@ -111,6 +123,6 @@ export const PLANS = {
   ],
   figures: [
     ['المرصد الحضري', 'في 2025', [['500', 'مؤشر رئيس أو أكثر'], ['1,300', 'مؤشر فرعي أو أكثر'], ['17', 'قطاعاً تنموياً']]],
-    ['مبادرات أخرى', 'من 2021 إلى 2026', [['22', 'مليون ريال لاستراتيجية عمرانية في 30 شهراً'], ['100', 'مستفيد من التوطين بالاستثمار الاجتماعي، ثم 100 عقد'], ['4', 'مبادرات في ملتقى الإمارات 2024، و3 في 2026']]],
+    ['مبادرات أخرى', 'من 2021 إلى 2026', [['22', 'مليون ريال لاستراتيجية عمرانية في 30 شهراً'], ['100', 'مستفيد من التوطين بالاستثمار الاجتماعي، ثم 100 عقد'], ['4', 'تجارب في ملتقى الإمارات 2024، و3 مبادرات في 2026']]],
   ],
 };

@@ -111,6 +111,21 @@ await press('#co>button:nth-child(14)', 'Enter'); const its4 = await listed(); a
 check(its4 === 3 && cell4.label === 'فوج 2016، سنة 2016، ظهر 2 من 2، 3 أحداث', `board 4: a cell of the matrix opens its ${its4} events by Enter, and has the focus back («${cell4.label}»)`);
 await page.keyboard.press('Tab'); check(/^فوج 2016، سنة 2017، /.test((await focused()).label || '') && await tipShown(), 'board 4: Tab goes on to the next cell, with its tooltip');
 
+await ready(1);
+await press('#list', 'Enter'); await page.keyboard.press('Tab');
+check(await page.evaluate(() => document.activeElement.id === 'dq' && document.activeElement.getAttribute('aria-label') === 'ابحث في الأحداث' && document.querySelector('#dc').getAttribute('role') === 'status'), 'the window of events: Tab goes from its closing button to the field, which has a name, and its line is a status');
+await page.keyboard.type('ايتام'); await page.keyboard.press('Tab');
+check(await page.evaluate(() => document.activeElement.id === 'dm'), 'the window of events: and then to the turning points');
+const left = () => page.evaluate(() => [...document.querySelectorAll('#dl li')].filter(n => n.getClientRects().length).length), found = await left(); await page.keyboard.press(' '); const only = await left();
+check(found > only && only > 0 && await page.evaluate(() => document.activeElement.id === 'dm' && document.activeElement.getAttribute('aria-pressed') === 'true'), `the window of events: Space leaves ${only} turning points of ${found} events, and keeps the focus`);
+await page.keyboard.press('Escape'); check(await page.evaluate(() => !document.querySelector('#dlg').open && document.activeElement.id === 'list'), 'the window of events: Escape closes it and gives the focus back');
+
+await ready(5);
+check(await tabTo('lens', 'button'), 'board 5: Tab reaches the years'); await page.keyboard.press('Tab'); await page.keyboard.press('Enter'); const yr = await focused();
+check(yr.id === 'lens' && yr.label === 'سنة 2017' && await page.evaluate(() => document.querySelector('#yc .yy').textContent === '2017'), `board 5: Enter chooses the year, and the focus stays on it («${yr.label}»)`);
+await press('#yc .clr', 'Enter'); const its5 = await listed(); await page.keyboard.press('Escape');
+check(its5 === 2 && await page.evaluate(() => document.activeElement.matches('#yc .clr')), `board 5: the card's button opens the register's ${its5} events of that year by Enter, and has the focus back`);
+
 check(errors.length === 0, 'no console errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 await browser.close();
 console.log(`\n${bad ? 'FAIL' : 'PASS'}: keyboard and names, ${bad} failed.`);

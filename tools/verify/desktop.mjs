@@ -1,7 +1,7 @@
 // The laptop stage (1560x900, scaled to the window) and print, judged by rules of their own and not by v1's picture.
 // At the opening, all five boards at three window sizes and in print: no console error, no outside request, nothing scrolls, no
 // chart label on another, no text under 12px on the stage, nothing cut off by its card or the stage, every pressed button
-// readable, and the figures of the approved list. Then what a reader does there: the events' dialog, the lenses, board 3's
+// readable, and the figures of the approved list. Then what a reader does there: the events' dialog and what sifts it, board 5's years, the lenses, board 3's
 // years, the order by age, the arrows between boards, the tooltip, a window that grows out of the phone view, the headline
 // numbers as filters, and the link to a selection: made, copied (never to the machine's own clipboard) and opened again.
 //   node tools/verify/desktop.mjs [--new FILE|URL] [--self-test] [--shots DIR]
@@ -14,7 +14,7 @@ import { chromium } from 'playwright';
 import { ROOT } from '../build.mjs';
 import * as copy from '../../src/data/copy.js';
 import { ARGS } from './compare.mjs';
-import { CARDS, CLIPBOARD, CROSSED, FAINT, FEW, FLOWS, KIT, MAPS, MEAN, OPENS, ORDER, PINNED, PUBLISHED, READ, REF, SAID, STANDS, THICK, WINDOW, differ, expected, headline, load, misflow, mismap, misopened, misplaced, misread, misshown, selections, spots, topicOrder, uneven } from './figures.mjs';
+import { CARDS, CLIPBOARD, CROSSED, FAINT, FEW, FLOWS, KIT, LISTED, MAPS, MEAN, OPENS, ORDER, PINNED, PUBLISHED, READ, REF, SAID, SEARCHES, SIFT, STANDS, THICK, WINDOW, differ, expected, headline, load, meets, misflow, mislisted, mismap, misopened, misplaced, misread, misshown, selections, spots, topicOrder, uneven, yearCard } from './figures.mjs';
 
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : args[i + 1]; };
 const file = opt('new', join(ROOT, 'dist', 'index.html')), href = f => /^https?:/.test(f) ? f : pathToFileURL(resolve(f)).href;
@@ -87,6 +87,12 @@ async function suite(browser, url, { views = VIEWS, boards = [1, 2, 3, 4, 5], ac
     if (n === 4) { const on = await p.evaluate(CROSSED); check(!on.length, `${who}: no word of the curve on its lines`, on.join(' | ')); }
     if (n === 1 && !v[2]) { const wrong = misread(load(), [{}], await p.evaluate(CARDS, [[{}], copy.LEAD])); check(!wrong.length, `${who}: the reading card in five lines at most`, wrong.join(' | ')); }
     if (n === 1 && !v[2]) { await p.locator('#official').click(); const off = misshown(await p.evaluate(WINDOW)); check(!off.length, `${who}: every official figure with its period and source`, off.slice(0, 4).join(' | ')); await p.locator('#ctx header button').click(); check(!(await p.evaluate(WINDOW)).open, `${who}: and its button closes the window`); }
+    if (n === 1 && !v[2]) {
+      // the window of all the events: under each search, and with the turning points alone
+      const D = load(), wrong = []; await p.locator('#list').click();
+      for (const [find, only] of SEARCHES.flatMap(q => [[q, false], [q, true]])) { await p.evaluate(SIFT, [find, only]); wrong.push(...mislisted(D, D.ev, await p.evaluate(LISTED), find, only)); }
+      check(!wrong.length, `${who}: the window of events under ${SEARCHES.length} searches, by year, each event with its badge`, `${wrong.length}: ` + wrong.slice(0, 3).join(' | ')); const faint = await p.evaluate(FAINT); check(!faint.length, `${who}: the pressed button of the window can be read`, faint.join(' | ')); await p.locator('#dx').click();
+    }
     const shot = () => p.screenshot({ path: join(shots && bad.length > was || log.length ? OUT : SHOTS, `desktop-${n}@${v.join('x')}.png`) });
     if (shots && (bad.length > was || log.length || SHOTS)) await shot();
     await done(who);
@@ -108,6 +114,31 @@ const ACTS = ({ browser, open, check, looks, reads, kpi, dlg, calm }) => [
     await list(); await p.keyboard.press('ArrowLeft'); check(/#1$/.test(p.url()), 'the arrows do not change the board behind it', p.url());
     await p.keyboard.press('Escape'); check(await dlg(p) === 0, 'Escape closes it');
     await list(); await p.mouse.click(1340, 400); check(await dlg(p) === 0, 'and so does a click beside it'); await done('the dialog');
+  },
+  async () => {
+    // what sifts the window: typed by hand and pressed; both start afresh at each opening; Escape in the field closes the window, the arrows in it stay in it
+    const { p, done } = await open(1, LAPTOP), D = load(), see = () => p.evaluate(LISTED), q = p.locator('#dq'), m = p.locator('#dm'), fresh = async who => { const s = await see(), wrong = mislisted(D, D.ev, s); check(!wrong.length && s.field === '' && !s.on, `${who}: every event is there, the field is empty and the button is up`, wrong[0] || JSON.stringify([s.field, s.on])); };
+    await p.locator('#list').click(); await fresh('the window at its opening'); check(await p.evaluate(() => document.activeElement.id) === 'dx', 'the window opens on its closing button, not in the field', await p.evaluate(() => document.activeElement.id));
+    await q.click(); await p.keyboard.type('ايتام'); await p.keyboard.press('ArrowLeft'); let s = await see(); check(!mislisted(D, D.ev, s, 'ايتام').length && /#1$/.test(p.url()), 'a word typed by hand leaves its events alone', mislisted(D, D.ev, s, 'ايتام').join(' | ') || p.url());
+    await m.click(); s = await see(); check(s.on && !mislisted(D, D.ev, s, 'ايتام', true).length, 'and the button keeps the turning points among them', mislisted(D, D.ev, s, 'ايتام', true).join(' | ')); await m.click(); s = await see(); check(!s.on && !mislisted(D, D.ev, s, 'ايتام').length, 'pressed again it brings the others back');
+    await m.click(); await q.click(); await p.keyboard.press('Escape'); check(await dlg(p) === 0, 'Escape in the field closes the window'); await p.locator('#list').click(); await fresh('opened again');
+    await p.evaluate(() => { document.querySelector('#dlg').scrollTop = 900; }); await q.focus(); await p.keyboard.type('2'); check(await p.evaluate(() => document.querySelector('#dlg').scrollTop) === 0, 'a search is read from its first event'); await p.locator('#dx').click();
+    // lists that need less: only turning points, none of them, one year, one event
+    const small = async (who, ev, want) => { const s = await see(), wrong = mislisted(D, ev, s), is = [s.points, Object.keys(s.years).length, s.field !== null].join(); check(!wrong.length && is === want, `${who}: ${want}`, `${is} ${wrong.slice(0, 2).join(' | ')}`); await p.locator('#dx').click(); };
+    await p.locator('.kpi button').nth(1).click(); await p.locator('#list').click(); await small('a list of turning points has no button for them', D.ev.filter(e => e.m), ',11,true'); await p.locator('#clear').click();
+    await p.locator('.yrs button[data-v="2020"]').click(); await p.locator('#list').click(); await small('a list of one year has no headings', D.ev.filter(e => e.y === 2020), `النقاط الفارقة (${D.ev.filter(e => e.y === 2020 && e.m).length}),0,true`); await p.locator('#clear').click();
+    await p.locator('nav button').nth(2).click(); await p.locator('#map g[data-p="gz"] text').first().click(); await small('a list of one event has nothing to sift', D.ev.filter(e => e.p === 'gz'), ',0,false'); await done('what sifts the window');
+  },
+  async () => {
+    // board 5, year by year: its card, and the button that opens the register's own events, whose title says which count they are of
+    const { p, done } = await open(5, LAPTOP), D = load();
+    for (const [i, { y }] of D.xl.entries()) {
+      await p.locator('#lens rect[fill="transparent"]').nth(i).click(); await p.mouse.move(10, 10); await reads(p, 5, `board 5, ${y}`, { ...WANT[5], ...yearCard(D, y) }); await looks(p, `board 5, ${y}`);
+      const ev = meets(D, y), b = p.locator('#yc .clr'); check(await b.textContent() === copy.MEET.button(ev.length) && await p.locator('#yc .ft .note').textContent() === copy.MEET.note, `board 5, ${y}: the button says of which count it is`, await b.textContent());
+      await b.click(); const s = await p.evaluate(LISTED), wrong = mislisted(D, ev, s); check(!wrong.length && s.title.startsWith(`التقاء الإمارة بالوزارة في سجل القطاع، ${y}: `), `board 5, ${y}: and opens its ${ev.length} events`, `${s.title} ${wrong.slice(0, 2).join(' | ')}`); await p.keyboard.press('Escape');
+      check(await p.evaluate(() => document.activeElement.matches('#yc .clr')), `board 5, ${y}: closed, the button has the focus again`);
+    }
+    await done('board 5, year by year');
   },
   async () => {
     const { p, done } = await open(2, LAPTOP);
@@ -344,6 +375,14 @@ const FAULTS = [
   ['the curve by its older definition alone', 4, h => swap(h, /\|\|\w+\.z>=2025/, ''), 'curve: the page reads'],
   ['an event of two programmes counted twice', 4, h => swap(h, /=>\[\.\.\.new Set\((\w+)\)\]/, '=>[...$1]'), 'cells «2019 2019»'],
   ['a word of the curve on its line', 4, h => swap(h, /-1\.15:1\.35/, '-1.15:0'), 'no word of the curve on its lines'],
+  ['circles by their width, not by their area', 5, h => swap(h, /=>([\w$]+)\*Math\.sqrt\(([\w$]+)\/([\w$]+)\);/, '=>$1*($2/$3);'), 'discs: the page reads'],
+  ['columns on a scale that is not their number', 5, h => swap(h, /(\w+)=>(\w+)\*\1\/(\w+)(?=,[\w$]+=Math\.min\()/, '$1=>$2*Math.sqrt($1/$3)'), 'columns: the page reads'],
+  ['circles that rise above their columns', 5, h => swap(h, /-5\)\/\(2\*Math\.sqrt/, '-5)/(1*Math.sqrt'), 'loose: the page reads'],
+  ['the bars of the classes all of one length', 5, css('.cl u{width:50%!important}'), 'classes «'],
+  ['a button that counts every event of the year', 5, h => swap(h, /(\w+)\.y===(\w+)\.y&&\1\.x===1/, '$1.y===$2.y'), 'met: the page reads'],
+  ['a search that minds the hamza', 1, h => once(h, '.replace(/[أإآ]/g,"ا")', ''), 'the window of events under'],
+  ['an official source taken for another', 1, h => once(h, '"SPAregions","واس"', '"واس"'), 'the window of events under'],
+  ['a year without its heading', 1, css('#dl h3:nth-of-type(4){display:none}'), 'the window of events under'],
   ['a picture asked from outside', 4, h => h.replace('</body>', '<img alt="" src="https://example.invalid/x.png"></body>'), 'no console errors or outside requests'],
 ];
 

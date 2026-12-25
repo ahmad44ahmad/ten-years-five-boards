@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT } from '../build.mjs';
-import { B, CARAVAN, COHORT, FT, GROUPS, LENS, MAPS, NONE, NPO_LEAD, PL, READS, ROLE, SCARP, UNCOUNTED } from '../../src/data/copy.js';
+import { B, CARAVAN, CLASSES, COHORT, FIND, FT, GROUPS, LENS, MAPS, MEET, NONE, NPO_LEAD, OFFICIAL, PL, PLANS, READS, ROLE, SCARP, SOURCE, UNCOUNTED } from '../../src/data/copy.js';
 import { CONTEXT, GOV, GOV_SOURCE, LINE } from '../../src/data/context.js';
 import { sum, pc, nf } from '../../src/scripts/core/format.js';
 import { cells, drift, load, points } from './figures.mjs';
@@ -56,6 +56,8 @@ const checks = [
   [B[4].h, 'منذ 2023 صارت الوزارة حاضرة في ' + pc(span(7, 11, 'x'), span(7, 11, 'v')), X[7].y, 2023],
   [B[4].h, 'بعد ' + pc(span(0, 7, 'x'), span(0, 7, 'v')) + ' قبلها', X[0].y + ':' + X[6].y, '2016:2022'],
   [FT[4], 'ومجموع جدوله 3,398', nf(span(0, 11, 'p')), '3,398'],
+  [HTML, 'منشورات مفحوصة: ارتفاع العمود، وأعلاه 434', Math.max(...X.map(r => r.p)), 434],
+  [HTML, 'أحداث موثقة: مساحة الدائرة، وأكبرها 23', Math.max(...X.map(r => r.v)), 23],
 ];
 
 /* the official figures for context (src/data/context.js): each share, change, density and sum, computed from its own parts */
@@ -157,6 +159,26 @@ const waves = [
   ['no fatha, no square and no middle dot in its words', [COHORT.name(2019, 8), COHORT.cell(2019, 2020), COHORT.seen(4, 8), ...ages.flatMap(k => [COHORT.share(9, 13, k), COHORT.says(9, 13, 6, k), COHORT.list(9, 13, 6, k)]), HTML.match(/<section class="board" id="b3">[\s\S]*?<\/section>/)[0]].filter(t => /[·²\u064E]/.test(t)).length, 0],
 ];
 
+/* board 5's plans: neither events.json nor its table holds them. They come from the workbook that the board's footer names («ملف تحليل القطاع التنموي»), its sheet
+   «المؤشرات الاستراتيجية», read on 2026-12-25; the rows beside them are those of the register's workbook, the whole list of 1,107, that say the same. Typed by hand from
+   there, so that a slip in copy.js does not pass unseen. The register's row 850 has the 1,300 without «or more», and its row 759, of the approved list, says «تجارب» */
+const SHEET = [
+  ['استراتيجية الإمارة، 2024', '11 هدفاً، 23 مؤشراً، 24 مبادرة، 81 مشروعاً', 767], ['الخطة التشغيلية، 2024', '23 إدارة، 59 هدفاً، 94 مبادرة', 707],
+  ['المرصد الحضري، 2025', '500 مؤشر رئيس أو أكثر، 1,300 مؤشر فرعي أو أكثر، 17 قطاعاً تنموياً', 850],
+  ['مبادرات أخرى، 2021 2026', '22 مليون ريال لاستراتيجية عمرانية في 30 شهراً، 100 مستفيد من التوطين بالاستثمار الاجتماعي، ثم 100 عقد، 4 تجارب في ملتقى الإمارات 2024، و3 مبادرات في 2026', '431, 807, 838, 759, 1005'],
+], printed = [...PLANS.units, ...PLANS.figures].map(([t, sub, a]) => [`${t}، ${sub.match(/\d{4}/g).join(' ')}`, a.map(([k, l]) => k + ' ' + l).join('، ')]);
+const by = f => EV.reduce((o, e) => { const k = f(e); o[k] = (o[k] || 0) + 1; return o; }, {}), src = by(e => e.s), official = EV.filter(e => OFFICIAL.includes(e.s)).length, classes = X.map(r => [...r.k.matchAll(/([^،()]+) \((\d+)\)/g)].map(a => +a[2]));
+const lensed = [
+  ...SHEET.map(([t, a, row], i) => [`the plans, «${t}» (register: ${row})`, printed[i]?.join(': '), `${t}: ${a}`]), ['no plan besides them', printed.length, SHEET.length],
+  ['the two of them that are events of the approved list', [759, 1005].map(i => BY.get(i)).map(e => `${e.y} ${/بأربع تجارب/.test(e.e) ? '4 تجارب' : /ثلاث مبادرات/.test(e.e) ? '3 مبادرات' : '?'}`).join(), '2024 4 تجارب,2026 3 مبادرات'],
+  ['the meetings of the emirate and the ministry in the register, by year: what the card\'s button counts', X.map(r => EV.filter(e => e.x && e.y === r.y).length).join(), '2,2,1,8,6,4,5,11,6,13,6'],
+  ['which is another count than the board\'s own', X.map(r => r.x).join() + ' ' + MEET.note, '5,4,3,2,5,3,4,8,9,8,8 حصر مستقل عن جدول هذه اللوحة'],
+  ['three leading classes for every year, largest first, and the largest of all', classes.every(v => v.length === 3 && v[0] >= v[1] && v[1] >= v[2]) + ':' + Math.max(...classes.flat()), 'true:7'],
+  ['the official sources, event by event', OFFICIAL.map(s => `${s} ${src[s]}`).join(', '), 'Emara_Albaha 143, HRSD_SA 5, SPAregions 4, واس 3, hrsd.gov.sa 3, Ahmed_S_Alrajhi 1'],
+  ['the events under each badge', `${SOURCE[1]} ${official}, ${SOURCE[0]} ${EV.length - official}`, 'مصدر رسمي 159, مصدر علني آخر 83'],
+  ['no fatha, no square and no middle dot in its words', [CLASSES, MEET.button(6), MEET.note, MEET.list(2024), FIND.find, FIND.points(54), FIND.shown(12, 242), FIND.none, ...SOURCE, ...printed.flat(), HTML.match(/<section class="board" id="b4">[\s\S]*?<\/section>/)[0]].filter(t => /[·²\u064E]/.test(t)).join(' | '), ''],
+];
+
 let bad = slips.length;
 console.log(slips.length ? 'FAIL  the data part from the approved register: ' + slips.join('; ') : 'ok    the data meet the totals of the approved register, group by group and year by year');
 for (const [copy, says, is, want] of checks) {
@@ -169,7 +191,8 @@ for (const [what, is, want] of card) { const ok = is === want; if (!ok) bad++; c
 for (const [what, is, want] of lens) { const ok = is === want; if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'}  the emirate's role: ${what}${ok ? '' : `: ${is}, not ${want}`}`); }
 for (const [what, is, want] of map) { const ok = is === want; if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'}  the map: ${what}${ok ? '' : `: ${is}, not ${want}`}`); }
 for (const [what, is, want] of waves) { const ok = is === want; if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'}  the waves: ${what}${ok ? '' : `: ${is}, not ${want}`}`); }
+for (const [what, is, want] of lensed) { const ok = is === want; if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'}  board 5 and the window: ${what}${ok ? '' : `: ${is}, not ${want}`}`); }
 const wrong = checks.filter(([copy, says, is, want]) => !copy.includes(says) || is !== want).length;
-console.log(`\n${bad ? 'FAIL' : 'PASS'}: ${checks.length - wrong} of ${checks.length} quoted figures agree with the data, and ${rules.length} rules of the context figures, ${card.length} of the reading card, ${lens.length} of the emirate's role, ${map.length} of the map and ${waves.length} of the waves were read.`);
-console.log('Not checkable from the data: the cover\'s 3,428 posts and the plans on board 5.');
+console.log(`\n${bad ? 'FAIL' : 'PASS'}: ${checks.length - wrong} of ${checks.length} quoted figures agree with the data, and ${rules.length} rules of the context figures, ${card.length} of the reading card, ${lens.length} of the emirate's role, ${map.length} of the map, ${waves.length} of the waves and ${lensed.length} of board 5 and the window were read.`);
+console.log('Not in src/data: the cover\'s 3,428 posts, and board 5\'s plans, held to a table typed by hand from their workbook.');
 process.exit(bad ? 1 : 0);

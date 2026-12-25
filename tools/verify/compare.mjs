@@ -124,8 +124,8 @@ const DOM = () => {
     if (n.nodeType !== 1 || n.tagName === 'SCRIPT') return null;
     // a board that is not on screen is not compared: v1 itself sometimes draws board 1 there before the first go()
     if (n.matches('section.board') && n.id !== 'b' + document.body.dataset.b) return { t: 'SECTION', a: { id: n.id }, c: [] };
-    // since version 3: "copy the link" and the window of official figures, each with the space before it, and board 2's pin are new
-    if (['copy', 'ctx', 'pin'].includes(n.id)) return null;
+    // since version 3: "copy the link" and the window of official figures, each with the space before it, board 2's pin, and what sifts the window of events are new
+    if (['copy', 'ctx', 'pin', 'find'].includes(n.id)) return null;
     const o = { t: n.tagName, a: {} }, cs = getComputedStyle(n);
     for (const at of n.attributes) if (!(n.id === 'play' && (at.name === 'data-on' || (at.name === 'style' && document.body.dataset.b === '0')))) o.a[at.name] = at.value;
     // the drawn colours, opacity and type of every element, exact: what pixels compared with a tolerance cannot prove
@@ -137,6 +137,8 @@ const DOM = () => {
     if (n.tagName === 'SELECT') o.v = n.value;
     if (n.tagName === 'DIALOG') o.open = n.open;
     o.c = [...n.childNodes].map(ser).filter(x => x !== null);
+    // since version 3 the events stand under a heading for each year; v1 had one list of them
+    if (n.id === 'dl') { o.t = 'OL'; o.c = [...n.querySelectorAll('li')].map(ser); }
     return o;
   };
   return { html: [document.documentElement.className, document.documentElement.getAttribute('style')], hash: location.hash, body: ser(document.body), tip: ser(document.getElementById('tip')), kpi: [...document.querySelectorAll('.kpi b')].map(b => b.textContent), dlg: document.querySelectorAll('#dl li').length };

@@ -192,6 +192,39 @@ export function misopened(D, is) {
 /* runs inside the page, on board 4: the words of the curve that lie on one of its two lines */
 export const CROSSED = () => { const K = window.__K || 1, words = [...document.querySelectorAll('#surv text')].map(t => [t.textContent, t.getBoundingClientRect()]), hit = new Set(); document.querySelectorAll('#surv .counted,#surv .exact').forEach(w => { const m = w.getScreenCTM(), L = w.getTotalLength(); for (let d = 0; d <= L; d += 2) { const q = w.getPointAtLength(d).matrixTransform(m); /* a line box is taller than its letters */ words.forEach(([a, r]) => { const lift = .18 * r.height; if (q.x > r.left - K && q.x < r.right + K && q.y > r.top + lift && q.y < r.bottom - lift) hit.add(`«${a}» on the line ${w.getAttribute('class')}`); }); } }); return [...hit]; };
 
+/* board 5, the card of a year: its four figures and the share in its ring; its three leading classes, each with the length of its bar in hundredths of the
+   largest class of any year; and the events of the register in which the emirate meets the ministry, which are another count */
+const klass = r => [...r.k.matchAll(/([^،()]+) \((\d+)\)/g)].map(a => [a[1].trim(), +a[2]]);
+export const meets = (D, y) => D.ev.filter(e => e.y === y && e.x);
+export const yearCard = (D, y) => { const r = D.xl.find(a => a.y === y), top = Math.max(...D.xl.flatMap(klass).map(a => a[1])); return { year: y, card: [r.p, r.v, r.x, (100 * r.v / r.p).toFixed(1)].map(Number), ring: pct(r.x, r.v), classes: Object.fromEntries(klass(r).map(([name, v]) => [name, [v, pct(v, top)]])), met: n(meets(D, y)) }; };
+
+/* the window of events. What an event says there, word for word, and the badge of its source: OFFICIAL is typed by hand here too */
+const OFFICIAL = ['Emara_Albaha', 'HRSD_SA', 'SPAregions', 'واس', 'hrsd.gov.sa', 'Ahmed_S_Alrajhi'], bare = s => s.replace(/<[^>]+>/g, '');
+const says = (D, e) => [bare(e.e), bare([e.w, D.names[e.t], e.m ? 'نقطة فارقة' : '', e.n].filter(Boolean).join(' · ')), `المصدر: ${e.s} ${OFFICIAL.includes(e.s) ? 'مصدر رسمي' : 'مصدر علني آخر'}`];
+/* one spelling for several, by a table of its own */
+const ALIKE = Object.fromEntries(['أا', 'إا', 'آا', 'ةه', 'ىي', ...[...'0123456789'].flatMap((d, i) => [String.fromCharCode(0x660 + i) + d, String.fromCharCode(0x6F0 + i) + d])].map(([a, b]) => [a, b])), alike = s => [...s.toLowerCase()].filter(c => !/[\u0640\u064B-\u0652]/.test(c)).map(c => ALIKE[c] ?? c).join('');
+export const SEARCHES = ['', 'أمير منطقة الباحة', 'امير منطقه الباحه', 'أَمِير', '2024', '٢٠٢٤', '12/2023', 'نقطة فارقة', 'مصدر رسمي', 'علني اخر', 'emara_albaha', 'ذوي  الإعاقة قلوة', 'الأسرة المنتجة', 'مبـــادرة', 'لا يوجد هذا'];
+/* what the list must hold for these events, a search and the turning points alone: each year with its count and its events, and the line that counts them */
+export function listed(D, ev, find = '', only = false) {
+  const words = alike(find).split(/\s+/).filter(Boolean), on = ev.filter(e => (!only || e.m) && words.every(w => alike(says(D, e).join(' ')).includes(w))), years = [...new Set(ev.map(e => e.y))];
+  return { years: years.length > 1 ? Object.fromEntries(years.map(y => [y, n(on.filter(e => e.y === y))]).filter(a => a[1])) : {}, events: on.map(e => says(D, e).join(' | ')).sort(), line: !words.length && !only ? '' : n(on) ? `المعروض: ${n(on)} من ${n(ev)}` : 'لا حدث يطابق البحث', points: [0, n(ev)].includes(m(ev)) ? '' : `النقاط الفارقة (${m(ev)})` };
+}
+/* runs inside the page: the same as a reader sees it, and how it stands. __sift types a search and presses the turning points' button when it has to */
+export const LISTED = () => {
+  const d = document.querySelector('#dlg'), q = s => d.querySelector(s), seen = x => x.getClientRects().length > 0, txt = x => x.textContent.replace(/\s+/g, ' ').trim(), num = s => /حدث واحد/.test(s) ? 1 : /حدثان/.test(s) ? 2 : +s.match(/\d+/)[0];
+  // a year's events are those between its heading and the next, in the order of their dates
+  const years = {}, order = []; let y = ''; [...d.querySelectorAll('#dl h3,#dl li')].filter(seen).forEach(x => { if (x.tagName === 'H3') { const [a, b] = txt(x).split(': '); y = a; years[y] = num(b); order.push([y, 0]); } else if (y) order.at(-1)[1]++; });
+  const li = [...d.querySelectorAll('#dl li')].filter(seen), day = li.map(x => x.children[1].textContent.match(/\d+\/\d+\/\d{4}/)[0].split('/').reverse().map(v => v.padStart(2, '0')).join('')), K = window.__K || 1;
+  return { years, events: li.map(x => [...x.children].map(txt).join(' | ')).sort(), line: txt(q('#dc')), points: seen(q('#dm')) ? txt(q('#dm')) : '', title: txt(q('#dt')), open: d.open, field: seen(q('#dq')) ? q('#dq').value : null, on: q('#dm').getAttribute('aria-pressed') === 'true',
+    held: order.every(([y, c]) => years[y] === c) && day.every((v, i) => !i || day[i - 1] <= v), wide: d.scrollWidth - d.clientWidth, small: [...d.querySelectorAll('*')].filter(x => seen(x) && [...x.childNodes].some(c => c.nodeType === 3 && c.data.trim()) && parseFloat(getComputedStyle(x).fontSize) < 12).length, cut: [...d.querySelectorAll('header *,h3,.tag')].filter(x => seen(x) && getComputedStyle(x).display !== 'inline' && x.scrollWidth > x.clientWidth + 1).map(txt).join(' | ') };
+};
+export const SIFT = ([find, only]) => { const q = s => document.querySelector(s); q('#dq').value = find; q('#dq').dispatchEvent(new Event('input')); if ((q('#dm').getAttribute('aria-pressed') === 'true') !== only) q('#dm').click(); };
+/* what is wrong with it, a line each */
+export function mislisted(D, ev, is, find = '', only = false) {
+  const { title, open, field, on, held, wide, small, cut, ...rest } = is, who = `«${find}»${only ? ' with the turning points alone' : ''}`;
+  return [...differ(rest, listed(D, ev, find, only)), !open && 'it is not open', !held && 'a year\'s heading and its events part, or the dates are out of order', wide > 0 && `it scrolls sideways, ${wide}px`, small && `${small} texts under 12px`, cut && `cut off: ${cut}`].filter(Boolean).map(w => `${who} ${w.slice(0, 260)}`);
+}
+
 /* names the page gives the groups; copy = src/data/copy.js, which is data, not drawing */
 export function expected(D, copy) {
   const EV = D.ev.filter(e => e.t), BY = new Map(D.ev.map(e => [e.i, e])), { LEAD, PL, MO } = copy;
@@ -226,7 +259,9 @@ export function expected(D, copy) {
       curve: ages.map(k => n(old.filter(t => t.z - t.a >= k || t.z >= 2025)) + ' of ' + n(old)), exact: ages.map(k => n(old.filter(t => t.c[t.a + k]))),
       drawn: ages.map(k => [old.filter(t => t.z - t.a >= k || t.z >= 2025), old.filter(t => t.c[t.a + k])].map(v => pct(n(v), n(old)))), marks: ['10 من 13', '9 من 13', '6 من 13'],
     },
-    5: { kpi: ['p', 'v', 'x'].map(k => D.xl.reduce((s, r) => s + r[k], 0)), posts: Object.fromEntries(D.xl.map(r => [r.y, r.p])), card: (r => [r.p, r.v, r.x, (100 * r.v / r.p).toFixed(1)].map(Number))(D.xl.find(r => r.y === 2024)) },
+    5: { kpi: ['p', 'v', 'x'].map(k => D.xl.reduce((s, r) => s + r[k], 0)), posts: Object.fromEntries(D.xl.map(r => [r.y, r.p])), ...yearCard(D, 2024),
+      // the columns by their height, on the posts' own scale; the circles by their area, in hundredths of the largest year of events; and the years whose circles stand out of their columns
+      columns: D.xl.map(r => r.p), discs: D.xl.map(r => [r.v, r.x].map(v => pct(v, Math.max(...D.xl.map(a => a.v))))), loose: [] },
   };
 }
 
@@ -260,7 +295,14 @@ export const READ = () => {
       curve: all('#surv [fill="transparent"]').map(x => { const a = nums(x.getAttribute('aria-label').split('، ')[1]); return a[0] + ' of ' + a[1]; }), exact: all('#surv [fill="transparent"]').map(x => { const s = x.getAttribute('aria-label'); return +(s.match(/وظهر (\d+) منها/)?.[1] ?? nums(s.split('، ')[1])[0]); }),
       // the two lines as they are drawn, in the shares of their scale
       drawn: (() => { const y = q => document.querySelector('#surv .' + q).getAttribute('d').match(/-?[\d.]+ -?[\d.]+/g).map(a => +a.split(' ')[1]), g = all('#surv line').map(l => +l.getAttribute('y1')), foot = Math.max(...g), head = Math.min(...g), [a, b] = ['counted', 'exact'].map(q => y(q).map(v => Math.round(100 * (foot - v) / (foot - head)))); return a.map((v, i) => [v, b[i]]); })(), marks: all('#surv text').map(txt).filter(s => /^\d+ من \d+$/.test(s)).sort((a, b) => nums(b)[0] - nums(a)[0]) }; }
-  return { kpi, posts: Object.fromEntries(all('#lens > g').map(g => [...g.querySelectorAll('text')].map(txt)).filter(a => a.length === 2).map(([p, y]) => [y, +p])), card: all('#yc dd').map(x => +txt(x)) };
+  return { kpi, posts: Object.fromEntries(all('#lens > g').map(g => [...g.querySelectorAll('text')].map(txt)).filter(a => a.length === 2).map(([p, y]) => [y, +p])), card: all('#yc dd').map(x => +txt(x)), year: +txt(document.querySelector('#yc .yy')), ring: num(txt(document.querySelector('#yc .yd'))), met: num(txt(document.querySelector('#yc .clr'))),
+    classes: Object.fromEntries(all('#yc .cl li').map(x => [txt(x.querySelector('span')), [+txt(x.querySelector('b')), Math.round(100 * x.querySelector('u').getBoundingClientRect().width / x.querySelector('i').getBoundingClientRect().width)]])),
+    ...(() => {
+      const at = (x, ...k) => k.map(a => +x.getAttribute(a)), g = all('#lens > g').filter(x => x.querySelector('.posts')).map(x => ({ y: txt(x.querySelectorAll('text')[1]), p: +txt(x.querySelector('text')), c: at(x.querySelector('.posts'), 'x', 'y', 'width', 'height'), e: at(x.querySelector('.events'), 'cx', 'cy', 'r'), s: at(x.querySelector('.shared'), 'cx', 'cy', 'r') }));
+      const most = Math.max(...g.map(a => a.p)), tall = Math.max(...g.map(a => a.c[3])), wide = Math.max(...g.map(a => a.e[2]));
+      return { columns: g.map(a => Math.round(most * a.c[3] / tall)), discs: g.map(a => [a.e, a.s].map(d => Math.round(100 * (d[2] / wide) ** 2))),
+        loose: g.filter(({ c: [x, y, w, h], e: [cx, cy, r], s: [sx, sy, t] }) => cx - r < x || cx + r > x + w || cy - r < y || cy + r > y + h || Math.hypot(cx - sx, cy - sy) + t > r + .1).map(a => a.y) };
+    })() };
 };
 
 /* what FLOWS and MAPS need in the page before they run */

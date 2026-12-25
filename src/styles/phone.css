@@ -99,10 +99,11 @@
  #b3 .side .draw{flex:none;height:17rem;margin-block-start:.5rem}
 
  /* board 5 */
- #b4 .big .draw{flex:none;height:25rem;margin-block-start:.4rem}
+ #b4 .big .draw{flex:none;height:28rem;margin-block-start:.4rem}
  .yc .yy{font-size:1.75rem}
  .yc dl{grid-template-columns:1fr 1fr;column-gap:1.25rem}
- .yc .yd{flex:none;height:9rem}
+ .yc .ft{flex:none;height:9rem}
+ .yc .ft .clr{min-height:2.75rem}
  .st{grid-template-columns:minmax(0,1fr);gap:1.4rem;padding-block:1rem .2rem}
 
  /* a chevron, drawn: this row opens its events */
@@ -144,14 +145,16 @@
  #tip{max-width:min(20rem,calc(100vw - 16px))}
 
  /* the events open as a sheet from the bottom */
- dialog{width:100%;max-width:40rem;height:auto;max-height:88vh;max-height:88dvh;margin:auto auto 0;inset:auto 0 0;border-radius:16px 16px 0 0;overscroll-behavior:contain}
+ dialog{width:100%;max-width:40rem;height:var(--tall,auto);max-height:88vh;max-height:88dvh;margin:auto auto 0;inset:auto 0 0;border-radius:16px 16px 0 0;overscroll-behavior:contain}
  dialog[open]{animation:sheet .28s cubic-bezier(.2,.8,.2,1)}
  dialog h2:focus{outline:0}
  dialog header{padding:.8rem 1rem;align-items:center;z-index:1}
  dialog header button{flex:none;min-height:2.5rem;padding:.3rem 1rem}
  dialog li{padding:.9rem 1rem}
- #ctx .lead,#ctx h3{padding-inline:1rem}
- dialog ol,#cl{padding-block-end:env(safe-area-inset-bottom)}
+ #ctx .lead,#ctx h3,#dlg h3{padding-inline:1rem}
+ .find input{min-height:2.75rem}
+ .find p{margin-inline-start:auto}
+ #dl,#cl{padding-block-end:env(safe-area-inset-bottom)}
 }
 /* small phones: every other year is named over the narrow columns of board 3 */
 @media screen and (max-width:409px){.pm .yl:nth-child(odd){visibility:hidden}}
