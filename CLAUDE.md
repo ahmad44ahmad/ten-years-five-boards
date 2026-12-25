@@ -104,6 +104,19 @@ How `diff:v1` compares:
 - At 360 px those cells are 24.2 px wide, with nothing to spare: no gap in the grid (it is drawn inside the cell) and the year alone before the row. Anything
   added there needs `verify:phone`, which taps all 45 of them 9 px off their middle.
 - `cells()`, `points()` and `LISTS` in figures.mjs compute board 4 apart from the page; a new cell, point or definition changes both.
+- Board 5's chart has two scales that do not compare, and the key says so: the height of a column for the posts (largest 434), the area of a circle for the
+  events (largest 23). `rm` in emirate.js is the largest radius at which every year's circle stands inside its own column: 2016 decides it. The bars of the
+  classes share a third scale, the largest class of any year (7).
+- `lens()` fills the texts (`plans()`, `card()`) before it measures the drawing: their height is what decides the drawing's.
+- The button in board 5's card counts events of the register (`x` of events.json), another count than the board's (`xl`): the note under it says so. Never add the two.
+- `PLANS` (copy.js) is not in events.json, but for events 759 and 1005. `check-copy` holds it to a table typed by hand from the workbook that the board's footer
+  names, each line with the register's rows that say the same.
+- The window of events (`evidence.js`): `#dl` holds an `<h3>` and an `<ol>` for each year. Only events are `li`, and an event's text is its first `p`: the checks count on
+  both. What sifts it (`#find`) stands after `#dx`, for `sheet()` takes the header's first button as the closing one. Search and button start afresh at each opening.
+- The search reads every word that stands on an event, badge included. `fold()` gives several spellings one; `alike()` in figures.mjs does it apart from the page, by a table
+  of its own: a new spelling changes both. On a phone `--tall` holds the sheet's height while it is sifted, or the field would sink under the keyboard.
+- The badge «مصدر رسمي» belongs to six names (`OFFICIAL`, copy.js, and typed again in figures.mjs): 159 events; the other 83 say «مصدر علني آخر», which is no judgement:
+  a few of those accounts are of public bodies. A source new to the register is «آخر» until Ahmad says otherwise.
 - A dialog opens and closes through `core/sheet.js` (Back on the phone, the click beside it). The arrow keys rest while any is open.
 - HRSD Gov draws «·» on the baseline, where it reads as a decimal point: never put it between two numbers. Its «²» is an empty glyph
   in all three weights, which the build's guard (is the character in the font?) does not see: write «متر مربع».
@@ -125,7 +138,8 @@ How `diff:v1` compares:
   of the clock has come to rest there, and never scrolls by itself. `phone.mjs` checks both (`--only framing`).
   It reads where the page stands only in a drawn frame: a busy phone tells an old place, and Chromium adds what it has glided since to a jump.
 - `compare.mjs` leaves out by name what the laptop stage gained after v1 (`SHOT`, `DOM`): the filter bar's pixels, the pressed
-  buttons' colours, the numbers as buttons, `#copy`, `#ctx`, `#pin` with `aria-pressed` in the chart of board 2, the navy bar's run to the window's edges. Never widen the tolerance.
+  buttons' colours, the numbers as buttons, `#copy`, `#ctx`, `#find` (and `#dl` is read as v1's one list), `#pin` with `aria-pressed` in the chart of board 2, the navy bar's run to the window's edges. Never widen the tolerance.
+  The filter bar's mask lies over an open dialog too: in that strip a change shows in the DOM alone.
 - The phone view is judged by `phone.mjs`: no sideways scroll, no label on another, no text under 12 px, every figure
   as computed from the data, every sentence as the copy has it. Look at it in WebKit too: most readers open the link on an iPhone.
 - `box()` divides measured sizes by `__K`; `#tip` lives outside the body.
