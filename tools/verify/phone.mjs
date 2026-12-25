@@ -139,15 +139,16 @@ async function keys(browser, tag, size) {
    or higher is drawn anew for its size: scaled instead, its text would be smaller than its own font says. And a board that comes up is drawn once: drawn
    again at once, the dots of the map would not be seen to come in */
 async function low(browser, tag, size, windows) {
-  const { ctx, at, log } = await phone(browser, size); tag += size[2] ? ' by the mouse,' : ' by touch,';
+  // a slow machine draws the new size late (Safari's engine on GitHub's: more than 150 ms), so the drawing itself is waited for: one that never comes still fails
+  const { ctx, at, log } = await phone(browser, size), fits = async (p, q, w, h) => { const from = Date.now(); await p.setViewportSize({ width: w, height: h }); await p.waitForFunction(([q, h]) => { const s = document.querySelector(q); return innerHeight === h && Math.abs(s.getBoundingClientRect().width - s.viewBox.baseVal.width) <= 1; }, [q, h], { polling: 50, timeout: 3000 }).catch(() => {}); return Date.now() - from; }; tag += size[2] ? ' by the mouse,' : ' by touch,';
   for (const [n, q] of [[1, '#clock'], [3, '#map']]) {
     const p = await at(n), see = () => p.evaluate(q => { const s = document.querySelector(q), r = s.getBoundingClientRect(), nav = document.querySelector('nav').getBoundingClientRect().bottom, dock = document.querySelector('.dock').getBoundingClientRect().top; return { wide: Math.round(r.width), drawn: Math.round(s.viewBox.baseVal.width), whole: r.top >= nav && r.bottom <= dock }; }, q), sizes = [];
-    for (const h of size[2] ? [500, 700, 440, 600] : [560, 700, 520, 600]) { await p.setViewportSize({ width: 1023, height: h }); await p.waitForTimeout(150); const s = await see(); sizes.push(s.wide); check(Math.abs(s.wide - s.drawn) <= 1, `${tag} board ${n} in a window made ${h} px high: drawn for its size`, JSON.stringify(s)); }
+    for (const h of size[2] ? [500, 700, 440, 600] : [560, 700, 520, 600]) { const ms = await fits(p, q, 1023, h), s = { ...await see(), ms }; sizes.push(s.wide); check(Math.abs(s.wide - s.drawn) <= 1, `${tag} board ${n} in a window made ${h} px high: drawn for its size`, JSON.stringify(s)); }
     check(sizes[2] < sizes[0] && sizes[0] < sizes[1], `${tag} board ${n}: a lower window has a smaller chart`, sizes.join());
-    for (const [w, h] of windows) { await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(150); await p.evaluate(() => scrollTo(0, 0)); await p.locator('#play').click(); const s = await see(); check(s.whole, `${tag} board ${n} in a window of ${w}x${h}: played, the whole chart is between the tabs and the dock`, JSON.stringify(s)); await p.locator('#play').click(); }
+    for (const [w, h] of windows) { await fits(p, q, w, h); await p.evaluate(() => scrollTo(0, 0)); await p.locator('#play').click(); const s = await see(); check(s.whole, `${tag} board ${n} in a window of ${w}x${h}: played, the whole chart is between the tabs and the dock`, JSON.stringify(s)); await p.locator('#play').click(); }
     await p.close();
   }
-  const p = await at(1); await p.setViewportSize({ width: 900, height: 800 }); await calm(p); await p.waitForTimeout(150);
+  const p = await at(1); await fits(p, '#clock', 900, 800); await calm(p);
   for (const n of [2, 3, 4, 5, 1]) {
     const times = await p.evaluate(async n => { const s = document.querySelector(['#clock', '#flow', '#map', '#surv', '#lens'][n - 1]); let k = 0; const o = new MutationObserver(l => { k += l.length; }); o.observe(s, { attributes: true, attributeFilter: ['viewBox'] }); document.querySelectorAll('nav button')[n - 1].click(); await new Promise(r => setTimeout(r, 300)); k += o.takeRecords().length; o.disconnect(); return k; }, n);
     check(times === 1, `${tag} board ${n} is drawn once when it comes up`, `${times} times`);
